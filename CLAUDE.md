@@ -7,10 +7,10 @@
 Cross-cutting platform libraries (`Platform.Shared.*`) used by the services of a platform. Provides capabilities (base classes, interceptors, helpers), never domain features.
 
 ## Technology Stack
-- **Runtime:** .NET 9, C# 13
-- **Persistence:** EF Core 9, Npgsql (PostgreSQL 16+), xmin concurrency
-- **Messaging:** MassTransit 8 + Kafka (Transactional Outbox)
-- **CQRS:** MediatR 12 (commands/queries only, NOT notifications)
+- **Runtime:** .NET 10, C# 14
+- **Persistence:** EF Core 10, Npgsql (PostgreSQL 16+), xmin concurrency
+- **Messaging:** MassTransit 8.3 + Kafka (Transactional Outbox)
+- **CQRS:** MediatR 12.4 (commands/queries only, NOT notifications)
 - **Storage:** AWSSDK.S3 (S3-compatible API; MinIO in all environments)
 - **Validation:** FluentValidation
 - **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (PostgreSQL)
