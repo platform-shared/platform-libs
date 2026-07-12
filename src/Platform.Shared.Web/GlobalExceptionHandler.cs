@@ -33,7 +33,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                     ?? new Dictionary<string, string[]>(),
                 null),
 
-            DomainException dex => (409, dex.Message, dex.ErrorCode, null, dex.Parameters),
+            DomainException dex => (dex.ErrorCode.EndsWith(".NotFound") ? 404 : 409,
+                dex.Message, dex.ErrorCode, null, dex.Parameters),
+
+            Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException => (409,
+                "Concurrency conflict — data was modified by another operation", "General.ConcurrencyConflict", null, null),
 
             UnauthorizedAccessException => (403, "Forbidden", "General.Forbidden", null, null),
 
