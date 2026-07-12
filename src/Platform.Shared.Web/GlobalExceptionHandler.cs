@@ -25,18 +25,19 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken ct)
     {
-        var (statusCode, title, errorCode, errors) = exception switch
+        var (statusCode, title, errorCode, errors, parameters) = exception switch
         {
             ValidationException vex => (400, "Validation Error", "General.Validation",
                 vex.ValidationResult?.MemberNames
                     .ToDictionary(m => m, _ => new[] { vex.ValidationResult.ErrorMessage ?? "Invalid value" })
-                    ?? new Dictionary<string, string[]>()),
+                    ?? new Dictionary<string, string[]>(),
+                null),
 
-            DomainException dex => (409, dex.Message, dex.ErrorCode, null),
+            DomainException dex => (409, dex.Message, dex.ErrorCode, null, dex.Parameters),
 
-            UnauthorizedAccessException => (403, "Forbidden", "General.Forbidden", null),
+            UnauthorizedAccessException => (403, "Forbidden", "General.Forbidden", null, null),
 
-            _ => (500, "Internal Server Error", "General.Internal", null)
+            _ => (500, "Internal Server Error", "General.Internal", null, null)
         };
 
         var problem = new ProblemDetails
@@ -54,6 +55,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         if (errors is not null)
         {
             problem.Extensions["errors"] = errors;
+        }
+
+        if (parameters is not null)
+        {
+            problem.Extensions["params"] = parameters;
         }
 
         // Stack trace only in Development
