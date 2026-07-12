@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Kernel</RootNamespace>
+    <AssemblyName>Platform.Shared.Kernel</AssemblyName>
+    <Description>DDD building blocks: Entity, AggregateRoot, ValueObject, Result, DomainEvent</Description>
+    <PackageId>Platform.Shared.Kernel</PackageId>
+  </PropertyGroup>
+
+</Project>

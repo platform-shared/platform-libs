@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Contracts</RootNamespace>
+    <AssemblyName>Platform.Shared.Contracts</AssemblyName>
+    <Description>Kafka integration event contracts</Description>
+    <PackageId>Platform.Shared.Contracts</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Platform.Shared.Kernel" />
+  </ItemGroup>
+
+</Project>

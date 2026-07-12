@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Storage</RootNamespace>
+    <AssemblyName>Platform.Shared.Storage</AssemblyName>
+    <Description>S3-compatible object storage abstraction (MinIO via AWS S3 SDK)</Description>
+    <PackageId>Platform.Shared.Storage</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Platform.Shared.Kernel" />
+    <PackageReference Include="AWSSDK.S3" />
+  </ItemGroup>
+
+</Project>

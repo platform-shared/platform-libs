@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Messaging</RootNamespace>
+    <AssemblyName>Platform.Shared.Messaging</AssemblyName>
+    <Description>MassTransit/Kafka configuration helpers, ConsumerDefinition base, message headers</Description>
+    <PackageId>Platform.Shared.Messaging</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Platform.Shared.Kernel" />
+    <PackageReference Include="MassTransit" />
+    <PackageReference Include="MassTransit.Kafka" />
+  </ItemGroup>
+
+</Project>
