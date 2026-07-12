@@ -12,6 +12,9 @@ public static class MassTransitExtensions
     /// <summary>
     /// Adds MassTransit with Kafka rider for both producing and consuming integration events.
     /// </summary>
+    /// <summary>
+    /// Adds MassTransit with Kafka rider for producing and consuming integration events.
+    /// </summary>
     public static IServiceCollection AddPlatformKafka(
         this IServiceCollection services,
         string kafkaBootstrapServers,

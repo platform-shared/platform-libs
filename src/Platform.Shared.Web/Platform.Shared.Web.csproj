@@ -11,8 +11,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore" />
   </ItemGroup>
 
   <!-- Framework reference for ASP.NET Core -->
@@ -20,4 +21,11 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+  </ItemGroup>
 </Project>
+
+
+

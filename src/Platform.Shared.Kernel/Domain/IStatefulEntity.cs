@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Domain;
 
 /// <summary>
 /// Marker interface for stateful entities (state machines).

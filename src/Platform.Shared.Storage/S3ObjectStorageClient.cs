@@ -46,7 +46,7 @@ public sealed class S3ObjectStorageClient : IObjectStorageClient
             await _s3.GetObjectMetadataAsync(bucket, key, ct);
             return true;
         }
-        catch (Amazon.S3.Model.AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (Amazon.S3.AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             return false;
         }

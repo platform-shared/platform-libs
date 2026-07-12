@@ -11,6 +11,9 @@ public static class SecurityServiceCollectionExtensions
     /// <summary>
     /// Registers IUserContext, ICurrentUserProvider (same instance), and auth services.
     /// </summary>
+    /// <summary>
+    /// Registers IUserContext, ICurrentUserProvider, JWT auth, and admin authorization.
+    /// </summary>
     public static IServiceCollection AddPlatformSecurity(
         this IServiceCollection services,
         string authority,

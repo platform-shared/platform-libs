@@ -11,8 +11,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <PackageReference Include="AWSSDK.S3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+  </ItemGroup>
 </Project>
+
+
+

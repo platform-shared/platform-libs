@@ -7,7 +7,7 @@ namespace Platform.Shared.Tests.Kernel.Domain;
 [TestFixture]
 public class EntityTests
 {
-    private sealed record TestId(Guid Value) : notnull;
+    private sealed record TestId(Guid Value);
 
     private sealed class TestEntity : Entity<TestId>
     {

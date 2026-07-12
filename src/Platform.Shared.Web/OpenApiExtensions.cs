@@ -5,12 +5,12 @@ using Microsoft.Extensions.Hosting;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// OpenAPI / Swagger setup. Enabled only in Development environment.
+/// OpenAPI / Swagger setup. Swagger UI is enabled only in Development environment.
 /// </summary>
 public static class OpenApiExtensions
 {
     /// <summary>
-    /// Adds OpenAPI/Swagger services. Called in Program.cs unconditionally.
+    /// Adds OpenAPI/Swagger services.
     /// </summary>
     public static IServiceCollection AddPlatformOpenApi(this IServiceCollection services)
     {
@@ -26,12 +26,8 @@ public static class OpenApiExtensions
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
-            app.UseSwaggerUI(options =>
-            {
-                options.SwaggerEndpoint("/openapi/v1.json", "API v1");
-            });
+            app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API v1"));
         }
-
         return app;
     }
 }

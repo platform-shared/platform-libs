@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Domain;
 
 /// <summary>
 /// Base class for value objects. Value objects are immutable and compared by their attributes.

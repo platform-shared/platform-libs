@@ -9,8 +9,14 @@ public interface IObjectStorageClient
     /// <summary>
     /// Upload an object to the specified bucket.
     /// </summary>
+    /// <summary>
+    /// Upload an object to the specified bucket.
+    /// </summary>
     Task PutObjectAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default);
 
+    /// <summary>
+    /// Download an object from the specified bucket.
+    /// </summary>
     /// <summary>
     /// Download an object from the specified bucket.
     /// </summary>
@@ -19,8 +25,14 @@ public interface IObjectStorageClient
     /// <summary>
     /// Delete an object from the specified bucket.
     /// </summary>
+    /// <summary>
+    /// Delete an object from the specified bucket.
+    /// </summary>
     Task DeleteObjectAsync(string bucket, string key, CancellationToken ct = default);
 
+    /// <summary>
+    /// Check whether an object exists in the specified bucket.
+    /// </summary>
     /// <summary>
     /// Check whether an object exists in the specified bucket.
     /// </summary>

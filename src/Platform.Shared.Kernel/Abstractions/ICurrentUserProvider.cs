@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Abstractions;
 
 /// <summary>
 /// Provides the current user's ID for audit purposes.

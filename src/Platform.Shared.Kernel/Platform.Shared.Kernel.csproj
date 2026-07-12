@@ -10,4 +10,10 @@
     <PackageId>Platform.Shared.Kernel</PackageId>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Domain" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+  </ItemGroup>
+
 </Project>

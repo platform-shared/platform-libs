@@ -7,24 +7,24 @@ namespace Platform.Shared.Security;
 /// Default implementation of IUserContext. Reads claims from the current HttpContext.
 /// Also implements ICurrentUserProvider for infrastructure audit interceptor.
 /// </summary>
-public sealed class UserContext : IUserContext, Platform.Shared.Kernel.ICurrentUserProvider
-{
-    private readonly IHttpContextAccessor _httpContextAccessor;
-
-    public UserContext(IHttpContextAccessor httpContextAccessor)
+public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstractions.ICurrentUserProvider
     {
-        _httpContextAccessor = httpContextAccessor;
-    }
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-    private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
+        public UserContext(IHttpContextAccessor httpContextAccessor)
+        {
+            _httpContextAccessor = httpContextAccessor;
+        }
 
-    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+        private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
-    public string? UserId => User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 
-    public string? UserName => User?.FindFirstValue(ClaimTypes.Name);
+        public string? UserId => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    string? Platform.Shared.Kernel.ICurrentUserProvider.CurrentUserId => UserId;
+        public string? UserName => User?.FindFirstValue(ClaimTypes.Name);
+
+        string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
 
     public bool HasScope(string scope)
     {

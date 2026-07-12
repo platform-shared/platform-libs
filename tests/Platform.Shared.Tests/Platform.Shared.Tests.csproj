@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
@@ -17,4 +17,11 @@
     <PackageReference Include="FluentAssertions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Domain" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+  </ItemGroup>
+
 </Project>
+

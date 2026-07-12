@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Abstractions;
 
 /// <summary>
 /// Opt-in interface for entities that support soft deletion.

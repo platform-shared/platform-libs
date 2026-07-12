@@ -15,6 +15,9 @@ public sealed class PlatformAdminRequirement : IAuthorizationRequirement
 /// </summary>
 public sealed class PlatformAdminAuthorizationHandler : AuthorizationHandler<PlatformAdminRequirement>
 {
+    /// <summary>
+    /// Succeeds if the JWT scope claim contains "platform.admin".
+    /// </summary>
     protected override Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         PlatformAdminRequirement requirement)

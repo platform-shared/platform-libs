@@ -11,9 +11,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
+    <ProjectReference Include="..\Platform.Shared.Contracts\Platform.Shared.Contracts.csproj" />
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.Kafka" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+    <Using Include="Platform.Shared.Kernel.Domain" />
+  </ItemGroup>
+
 </Project>
+
+

@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
 /// Discriminated union representing either a successful result or a failure with errors.

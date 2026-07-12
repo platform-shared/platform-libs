@@ -1,27 +1,25 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Standard health check endpoint registration.
+/// Standard health check endpoints: /health (liveness, no external deps) and /ready (readiness, checks PostgreSQL/Kafka/Redis).
 /// </summary>
 public static class HealthCheckExtensions
 {
     /// <summary>
-    /// Registers /health (liveness) and /ready (readiness) endpoints.
-    /// /health must be fast and have no external dependencies.
-    /// /ready checks PostgreSQL, Kafka, Redis — registered per service.
+    /// Maps /health (liveness — no external dependencies) and /ready (readiness — checks DB/Kafka/Redis).
     /// </summary>
     public static WebApplication MapPlatformHealthChecks(this WebApplication app)
     {
-        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
-            .WithTags("Health");
+        app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).WithTags("Health");
 
-        app.MapGet("/ready", async (HealthCheckService healthCheck) =>
+        app.MapGet("/ready", async (HealthCheckService hc) =>
         {
-            var report = await healthCheck.CheckHealthAsync();
+            var report = await hc.CheckHealthAsync();
             return report.Status == HealthStatus.Healthy
                 ? Results.Ok(new { status = "ready" })
                 : Results.StatusCode(503);

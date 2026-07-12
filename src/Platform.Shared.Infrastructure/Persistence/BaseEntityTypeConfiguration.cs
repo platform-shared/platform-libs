@@ -4,24 +4,21 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Base entity type configuration. Applies snake_case naming, xmin concurrency token,
-/// and configures Guid primary keys to use UUIDv7.
+/// Base entity type configuration. Applies snake_case naming and xmin concurrency token.
 /// </summary>
 public abstract class BaseEntityTypeConfiguration<TEntity> : IEntityTypeConfiguration<TEntity>
     where TEntity : class
 {
     public virtual void Configure(EntityTypeBuilder<TEntity> builder)
     {
-        // Use xmin for optimistic concurrency (PostgreSQL internal)
-        builder.UseXminAsConcurrencyToken();
+        // xmin concurrency via shadow property
+        builder.Property<uint>("xmin").IsRowVersion().IsConcurrencyToken();
 
-        // Apply snake_case naming convention
+        // snake_case naming
         builder.ToTable(GetTableName());
 
         foreach (var property in builder.Metadata.GetProperties())
-        {
             property.SetColumnName(ToSnakeCase(property.Name));
-        }
 
         ConfigureEntity(builder);
     }

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 
@@ -11,6 +12,9 @@ public static class JwtConfigurationExtensions
 {
     /// <summary>
     /// Adds standard JWT Bearer authentication with scope-based authorization.
+    /// </summary>
+    /// <summary>
+    /// Adds standard JWT Bearer authentication with Issuer/Audience/Lifetime validation.
     /// </summary>
     public static IServiceCollection AddPlatformAuthentication(
         this IServiceCollection services,
@@ -38,6 +42,9 @@ public static class JwtConfigurationExtensions
 
     /// <summary>
     /// Adds platform authorization policies, including the admin scope policy.
+    /// </summary>
+    /// <summary>
+    /// Adds platform authorization policies including platform.admin scope policy.
     /// </summary>
     public static IServiceCollection AddPlatformAuthorization(
         this IServiceCollection services)

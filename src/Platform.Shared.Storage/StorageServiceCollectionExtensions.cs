@@ -16,6 +16,10 @@ public static class StorageServiceCollectionExtensions
     ///   - AccessKey
     ///   - SecretKey
     /// </summary>
+    /// <summary>
+    /// Registers IObjectStorageClient backed by S3-compatible storage (MinIO or AWS S3).
+    /// Config from "ObjectStorage" section: ServiceUrl, AccessKey, SecretKey.
+    /// </summary>
     public static IServiceCollection AddPlatformObjectStorage(
         this IServiceCollection services,
         IConfiguration configuration)

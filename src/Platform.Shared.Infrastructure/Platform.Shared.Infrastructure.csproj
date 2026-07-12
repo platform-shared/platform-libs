@@ -1,22 +1,27 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Infrastructure</RootNamespace>
     <AssemblyName>Platform.Shared.Infrastructure</AssemblyName>
-    <Description>EF Core interceptors (Audit, SoftDelete, Outbox, StateHistory), base configurations, migration helpers</Description>
+    <Description>EF Core interceptors, base configurations, migration helpers</Description>
     <PackageId>Platform.Shared.Infrastructure</PackageId>
   </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.EntityFrameworkCore" />
   </ItemGroup>
-
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Platform.Shared.Kernel.Abstractions" />
+    <Using Include="Platform.Shared.Kernel.Primitives" />
+    <Using Include="Platform.Shared.Kernel.Domain" />
+  </ItemGroup>
 </Project>

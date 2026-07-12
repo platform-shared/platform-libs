@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Domain;
 
 /// <summary>
 /// Base class for aggregate roots. Aggregates are the transactional consistency boundary.

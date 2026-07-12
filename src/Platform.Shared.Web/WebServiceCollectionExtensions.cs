@@ -1,33 +1,33 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Platform.Shared.Kernel;
 
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Registration helpers for Platform.Shared.Web services.
+/// Registration helpers: AddPlatformWeb registers IExceptionHandler and ProblemDetails.
+/// UsePlatformWeb maps health checks and exception handler middleware.
 /// </summary>
 public static class WebServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers all standard platform web services: ProblemDetails, ExceptionHandler.
+    /// Registers standard platform web services: ProblemDetails and ExceptionHandler.
     /// </summary>
     public static IServiceCollection AddPlatformWeb(this IServiceCollection services)
     {
         services.AddPlatformProblemDetails();
         services.AddSingleton<IExceptionHandler, GlobalExceptionHandler>();
-
         return services;
     }
 
     /// <summary>
-    /// Maps standard platform endpoints: health checks.
+    /// Maps standard platform endpoints: exception handler middleware and health checks.
     /// </summary>
     public static WebApplication UsePlatformWeb(this WebApplication app)
     {
         app.UseExceptionHandler();
         app.MapPlatformHealthChecks();
-
         return app;
     }
 }

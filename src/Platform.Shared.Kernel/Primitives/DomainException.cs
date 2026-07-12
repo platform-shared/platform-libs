@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
 /// Base exception for domain-level errors. Carries a typed error code and optional parameters for frontend localization.

@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
 /// Represents a typed error with a code, developer message, and parameters for frontend localization.

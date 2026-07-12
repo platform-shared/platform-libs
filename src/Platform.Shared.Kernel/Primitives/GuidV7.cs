@@ -1,4 +1,4 @@
-namespace Platform.Shared.Kernel;
+namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
 /// Centralized GUID factory. Generates UUIDv7 (RFC 9562) for all entity primary keys.
