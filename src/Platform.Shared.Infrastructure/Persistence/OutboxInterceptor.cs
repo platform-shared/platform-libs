@@ -27,7 +27,9 @@ public sealed class OutboxInterceptor : SaveChangesInterceptor
         var intResult = await base.SavingChangesAsync(eventData, result, ct);
 
         if (eventData.Context is null)
+        {
             return intResult;
+        }
 
         var aggregates = eventData.Context.ChangeTracker
             .Entries<AggregateRoot<Guid>>()

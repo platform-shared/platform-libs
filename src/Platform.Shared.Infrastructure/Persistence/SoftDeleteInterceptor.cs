@@ -16,12 +16,16 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
         CancellationToken ct = default)
     {
         if (eventData.Context is null)
+        {
             return base.SavingChangesAsync(eventData, result, ct);
+        }
 
         foreach (var entry in eventData.Context.ChangeTracker.Entries<ISoftDeletable>())
         {
             if (entry.State != EntityState.Deleted)
+            {
                 continue;
+            }
 
             entry.State = EntityState.Modified;
             entry.Entity.IsDeleted = true;

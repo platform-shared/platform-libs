@@ -12,7 +12,7 @@ namespace Platform.Shared.Web;
 /// No try/catch in endpoints — all errors flow through this single handler.
 /// Stack traces are only included in Development environment.
 /// </summary>
-public sealed class GlobalExceptionHandler( IHostEnvironment env ) : IExceptionHandler
+public sealed class GlobalExceptionHandler(IHostEnvironment env) : IExceptionHandler
 {
     /// <summary>
     /// Maps exceptions to ProblemDetails: ValidationException→400, DomainException→404/409,
@@ -47,13 +47,25 @@ public sealed class GlobalExceptionHandler( IHostEnvironment env ) : IExceptionH
         var problem = new ProblemDetails
         {
             Type = $"https://developer.platform.com/errors/{errorCode.ToLowerInvariant().Replace('.', '/')}",
-            Title = title, Status = statusCode,
+            Title = title,
+            Status = statusCode,
             Extensions = new Dictionary<string, object?> { ["errorCode"] = errorCode, ["traceId"] = httpContext.TraceIdentifier }
         };
 
-        if (errors is { Count: > 0 }) problem.Extensions["errors"] = errors;
-        if (parameters is not null) problem.Extensions["params"] = parameters;
-        if (env.IsDevelopment()) problem.Extensions["stackTrace"] = exception.ToString();
+        if (errors is { Count: > 0 })
+        {
+            problem.Extensions["errors"] = errors;
+        }
+
+        if (parameters is not null)
+        {
+            problem.Extensions["params"] = parameters;
+        }
+
+        if (env.IsDevelopment())
+        {
+            problem.Extensions["stackTrace"] = exception.ToString();
+        }
 
         httpContext.Response.StatusCode = statusCode;
         await httpContext.Response.WriteAsJsonAsync(problem, ct);
