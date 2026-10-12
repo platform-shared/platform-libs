@@ -8,28 +8,32 @@ namespace Platform.Shared.Security;
 /// Also implements ICurrentUserProvider for infrastructure audit interceptor.
 /// </summary>
 public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstractions.ICurrentUserProvider
+{
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public UserContext(IHttpContextAccessor httpContextAccessor)
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
+        _httpContextAccessor = httpContextAccessor;
+    }
 
-        public UserContext(IHttpContextAccessor httpContextAccessor)
-        {
-            _httpContextAccessor = httpContextAccessor;
-        }
+    private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
-        private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
+    public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 
-        public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
+    public string? UserId => User?.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        public string? UserId => User?.FindFirstValue(ClaimTypes.NameIdentifier);
+    public string? UserName => User?.FindFirstValue(ClaimTypes.Name);
 
-        public string? UserName => User?.FindFirstValue(ClaimTypes.Name);
-
-        string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
+    string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
 
     public bool HasScope(string scope)
     {
         var scopeClaim = User?.FindFirst("scope")?.Value;
-        if (string.IsNullOrEmpty(scopeClaim)) return false;
+        if (string.IsNullOrEmpty(scopeClaim))
+        {
+            return false;
+        }
+
         return scopeClaim.Split(' ').Contains(scope);
     }
 

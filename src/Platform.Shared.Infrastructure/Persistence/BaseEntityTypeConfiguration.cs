@@ -18,7 +18,9 @@ public abstract class BaseEntityTypeConfiguration<TEntity> : IEntityTypeConfigur
         builder.ToTable(GetTableName());
 
         foreach (var property in builder.Metadata.GetProperties())
+        {
             property.SetColumnName(ToSnakeCase(property.Name));
+        }
 
         ConfigureEntity(builder);
     }

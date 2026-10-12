@@ -12,9 +12,14 @@ public class Result
     protected Result(bool isSuccess, IReadOnlyList<Error> errors)
     {
         if (isSuccess && errors.Count > 0)
+        {
             throw new ArgumentException("A successful result cannot have errors.", nameof(errors));
+        }
+
         if (!isSuccess && errors.Count == 0)
+        {
             throw new ArgumentException("A failed result must have at least one error.", nameof(errors));
+        }
 
         IsSuccess = isSuccess;
         Errors = errors;

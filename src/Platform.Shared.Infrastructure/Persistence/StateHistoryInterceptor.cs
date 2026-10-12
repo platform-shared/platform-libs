@@ -26,7 +26,9 @@ public sealed class StateHistoryInterceptor : SaveChangesInterceptor
         var intResult = await base.SavingChangesAsync(eventData, result, ct);
 
         if (eventData.Context is null || _writer is null)
+        {
             return intResult;
+        }
 
         var statefulEntities = eventData.Context.ChangeTracker
             .Entries<IStatefulEntity>()

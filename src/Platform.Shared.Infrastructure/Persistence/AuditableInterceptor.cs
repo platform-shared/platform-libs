@@ -23,7 +23,9 @@ public sealed class AuditableInterceptor : SaveChangesInterceptor
         CancellationToken ct = default)
     {
         if (eventData.Context is null)
+        {
             return base.SavingChangesAsync(eventData, result, ct);
+        }
 
         var now = DateTime.UtcNow;
         var userId = _currentUser.CurrentUserId;
