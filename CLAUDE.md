@@ -21,7 +21,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 |---|---|---|
 | `Platform.Shared.Kernel` | None | Entity, AggregateRoot, IDomainEvent, Result, Error, IAuditable, ISoftDeletable, IStatefulEntity, DomainException |
 | `Platform.Shared.Contracts` | Kernel | IntegrationEvent base, all Kafka integration event records |
-| `Platform.Shared.Infrastructure` | Kernel + EF Core + MassTransit + Npgsql | AuditableInterceptor, SoftDeleteInterceptor, OutboxInterceptor, StateHistoryInterceptor, BaseEntityTypeConfiguration, MigrationExtensions |
+| `Platform.Shared.Infrastructure` | Kernel + EF Core + MassTransit + Npgsql | AuditableInterceptor, SoftDeleteInterceptor, StateHistoryInterceptor, DomainEventDispatcherInterceptor, IDomainEventMapper, BaseEntityTypeConfiguration, MigrationExtensions |
 | `Platform.Shared.Web` | Kernel + ASP.NET Core | GlobalExceptionHandler (IExceptionHandler), PageResult, HealthChecks, ProblemDetails, OpenAPI |
 | `Platform.Shared.Security` | Kernel + ASP.NET Core Auth | IUserContext, PlatformAdminRequirement+Handler, JWT helpers |
 | `Platform.Shared.Messaging` | Kernel + MassTransit + Kafka | MassTransit Kafka config, ConsumerDefinition base, MessageHeaders |

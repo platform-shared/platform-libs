@@ -9,6 +9,20 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- `AddPlatformInfrastructure()` now registers `AuditableInterceptor`, `SoftDeleteInterceptor`, `StateHistoryInterceptor` and a default `IDomainEventMapper` as **scoped** (were singletons — captive dependency on scoped `IPublishEndpoint`/`ICurrentUserProvider`).
+- Replaced `OutboxInterceptor` with `DomainEventDispatcherInterceptor` + `IDomainEventMapper`: domain events are mapped to `IntegrationEvent` (envelope filled by the interceptor) and published via the MassTransit EF Bus Outbox.
+- `AddPlatformMassTransit<TContext>()` replaces `AddPlatformKafka()`: wires `AddEntityFrameworkOutbox<TContext>(UsePostgres + UseBusOutbox)` + Kafka rider; removed `UsingInMemory` stub.
+- `AddPlatformDbContext<TContext>()` replaces `UsePlatformDbContext<TContext>()`: single entry point that wires Npgsql + all interceptors.
+- `SaveChangesBehavior` now constrained to `ICommand<TResponse>` (new Kernel marker) so queries never trigger persistence.
+
+### Added
+
+- `ICommand<TResponse>` marker in `Platform.Shared.Kernel` (no external dependencies).
+- `IDomainEventMapper` / `NullDomainEventMapper` in `Platform.Shared.Infrastructure`.
+- `DomainEventDispatcherInterceptor` in `Platform.Shared.Infrastructure`.
+
 ## [1.1.0] - 2026-08
 
 ### Added

@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
+    <ProjectReference Include="..\Platform.Shared.Contracts\Platform.Shared.Contracts.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />

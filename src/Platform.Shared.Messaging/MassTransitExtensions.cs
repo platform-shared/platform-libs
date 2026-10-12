@@ -1,43 +1,57 @@
 using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Platform.Shared.Contracts;
+using Platform.Shared.Infrastructure.Persistence;
 
 namespace Platform.Shared.Messaging;
 
 /// <summary>
-/// Extension methods for configuring MassTransit with Kafka.
+/// Extension methods for configuring MassTransit with Kafka and the EF Core
+/// transactional outbox (Bus Outbox).
 /// </summary>
 public static class MassTransitExtensions
 {
     /// <summary>
-    /// Adds MassTransit with Kafka rider for both producing and consuming integration events.
+    /// Adds MassTransit with the EF Core transactional outbox (Bus Outbox) and a Kafka
+    /// rider for producing and consuming integration events.
+    /// The Bus Outbox (<c>UseBusOutbox</c>) replaces the scoped <c>IPublishEndpoint</c>
+    /// with a proxy that writes published messages into the OutboxMessage table within
+    /// the same transaction; the background <c>BusOutboxDeliveryService</c> delivers them
+    /// to Kafka after commit. The service's DbContext must call
+    /// <c>modelBuilder.AddTransactionalOutboxEntities()</c> in OnModelCreating.
+    /// Producers and consumers are service-specific: register producers/consumers via
+    /// <paramref name="configureRider"/> (e.g. <c>rider.AddProducer&lt;T&gt;(topic)</c>)
+    /// and topic endpoints via <paramref name="configureKafka"/>
+    /// (e.g. <c>kafka.TopicEndpoint&lt;T&gt;(topic, group, e =&gt; e.ConfigureConsumer&lt;C&gt;(ctx))</c>).
     /// </summary>
-    /// <summary>
-    /// Adds MassTransit with Kafka rider for producing and consuming integration events.
-    /// </summary>
-    public static IServiceCollection AddPlatformKafka(
+    public static IServiceCollection AddPlatformMassTransit<TContext>(
         this IServiceCollection services,
         string kafkaBootstrapServers,
         string consumerGroup,
-        Action<IRiderRegistrationContext, IKafkaFactoryConfigurator>? configureRider = null)
+        Action<IRiderRegistrationConfigurator>? configureRider = null,
+        Action<IRiderRegistrationContext, IKafkaFactoryConfigurator>? configureKafka = null)
+        where TContext : DbContext
     {
+        services.AddScoped<DomainEventDispatcherInterceptor>();
+
         services.AddMassTransit(x =>
         {
-            x.UsingInMemory((ctx, cfg) =>
+            x.AddEntityFrameworkOutbox<TContext>(o =>
             {
-                cfg.ConfigureEndpoints(ctx);
+                o.UsePostgres();
+                o.UseBusOutbox();
             });
 
             x.AddRider(rider =>
             {
-                rider.AddProducer<IntegrationEvent>("default");
+                configureRider?.Invoke(rider);
 
                 rider.UsingKafka((ctx, kafka) =>
                 {
                     kafka.Host(kafkaBootstrapServers);
                     kafka.ClientId = consumerGroup;
 
-                    configureRider?.Invoke(ctx, kafka);
+                    configureKafka?.Invoke(ctx, kafka);
                 });
             });
         });

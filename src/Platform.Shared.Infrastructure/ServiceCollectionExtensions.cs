@@ -1,10 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Infrastructure.Persistence;
-using Platform.Shared.Kernel;
 
 namespace Platform.Shared.Infrastructure;
 
@@ -14,14 +13,21 @@ namespace Platform.Shared.Infrastructure;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the standard platform interceptors: Auditable, SoftDelete, Outbox.
-    /// StateHistory requires a service-specific IStateHistoryWriter — register separately.
+    /// Registers the standard platform interceptors as scoped: Auditable, SoftDelete,
+    /// StateHistory, plus the default no-op <see cref="IDomainEventMapper"/>.
+    /// <see cref="DomainEventDispatcherInterceptor"/> is registered by
+    /// <c>AddPlatformMassTransit</c> (it depends on MassTransit's <c>IPublishEndpoint</c>).
+    /// Interceptors are scoped because they depend on scoped services
+    /// (<c>ICurrentUserProvider</c>, <c>IPublishEndpoint</c>); registering them as
+    /// singletons would create a captive dependency.
     /// </summary>
     public static IServiceCollection AddPlatformInfrastructure(
         this IServiceCollection services)
     {
-        services.AddSingleton<AuditableInterceptor>();
-        services.AddSingleton<SoftDeleteInterceptor>();
+        services.AddScoped<AuditableInterceptor>();
+        services.AddScoped<SoftDeleteInterceptor>();
+        services.AddScoped<StateHistoryInterceptor>();
+        services.AddScoped<IDomainEventMapper, NullDomainEventMapper>();
 
         return services;
     }
@@ -31,6 +37,8 @@ public static class ServiceCollectionExtensions
     /// LoggingBehavior (entry/exit/duration of every request) and
     /// SaveChangesBehavior (single SaveChangesAsync at the end of a command).
     /// Registration order matters: Logging → SaveChanges → (service Validation) → Handler.
+    /// SaveChangesBehavior is constrained to <see cref="Platform.Shared.Kernel.Abstractions.ICommand{TResponse}"/>
+    /// so queries never trigger persistence.
     /// </summary>
     public static IServiceCollection AddPlatformBehaviors(
         this IServiceCollection services)
@@ -42,25 +50,43 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Configures the DbContext to use all standard platform interceptors and PostgreSQL.
+    /// Single entry point for registering a service DbContext with PostgreSQL and all
+    /// standard platform interceptors. Services must never call bare
+    /// <c>UseNpgsql</c> — this method wires Audit, SoftDelete and StateHistory
+    /// interceptors, plus the domain-event dispatcher when MassTransit is configured.
     /// </summary>
-    public static DbContextOptionsBuilder UsePlatformDbContext<TContext>(
-        this DbContextOptionsBuilder options,
+    public static IServiceCollection AddPlatformDbContext<TContext>(
+        this IServiceCollection services,
         string connectionString)
         where TContext : DbContext
     {
-        var sp = options.Options.FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider
-            ?? throw new InvalidOperationException("Service provider not available. Call after services are built.");
-
-        return options
-            .UseNpgsql(connectionString, npgsqlOptions =>
+        services.AddDbContext<TContext>((sp, options) =>
+        {
+            options.UseNpgsql(connectionString, npgsqlOptions =>
             {
                 npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "public");
-            })
-            .AddInterceptors(
+            });
+
+            var interceptors = new List<IInterceptor>
+            {
                 sp.GetRequiredService<AuditableInterceptor>(),
                 sp.GetRequiredService<SoftDeleteInterceptor>(),
-                sp.GetRequiredService<OutboxInterceptor>()
-            );
+                sp.GetRequiredService<StateHistoryInterceptor>()
+            };
+
+            // Registered by AddPlatformMassTransit; absent when the service has no bus.
+            var dispatcher = sp.GetService<DomainEventDispatcherInterceptor>();
+            if (dispatcher is not null)
+            {
+                interceptors.Add(dispatcher);
+            }
+
+            options.AddInterceptors(interceptors);
+        });
+
+        // Register the base DbContext type so SaveChangesBehavior can resolve it.
+        services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
+
+        return services;
     }
 }
