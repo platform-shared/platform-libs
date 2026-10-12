@@ -1,6 +1,6 @@
 # Platform Shared Libraries
 
-Shared platform libraries. Published as NuGet packages to GitHub Packages with lockstep versioning.
+Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blocks, interceptors, and helpers for .NET microservices. Published as NuGet packages to GitHub Packages with lockstep versioning.
 
 ## Libraries
 

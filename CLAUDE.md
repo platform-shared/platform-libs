@@ -4,7 +4,7 @@
 **.NET 9 Shared Library repository** — publishes NuGet packages to GitHub Packages.
 
 ## Purpose
-Cross-cutting platform libraries (`Platform.Shared.*`) used by the services of a platform. Provides capabilities (base classes, interceptors, helpers), never domain features.
+Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities (base classes, interceptors, helpers) for .NET microservices. Provides capabilities, never domain features.
 
 ## Technology Stack
 - **Runtime:** .NET 10, C# 14
