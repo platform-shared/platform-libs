@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-10-12
+
 ### Changed
 
 - `AddPlatformInfrastructure()` now registers `AuditableInterceptor`, `SoftDeleteInterceptor`, `StateHistoryInterceptor` and a default `IDomainEventMapper` as **scoped** (were singletons — captive dependency on scoped `IPublishEndpoint`/`ICurrentUserProvider`).
@@ -45,6 +47,7 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/platform-shared/platform-libs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/platform-shared/platform-libs/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/platform-shared/platform-libs/releases/tag/v1.0.0
