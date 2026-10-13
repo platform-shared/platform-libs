@@ -1,7 +1,7 @@
 namespace Platform.Shared.Contracts;
 
 /// <summary>
-/// Base record for all integration events published to Kafka.
+/// Base record for all integration events published to RabbitMQ.
 /// Every event carries a mandatory envelope for idempotency, tracing, and correlation.
 /// </summary>
 public abstract record IntegrationEvent

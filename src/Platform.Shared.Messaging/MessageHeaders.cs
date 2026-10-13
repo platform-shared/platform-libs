@@ -1,7 +1,7 @@
 namespace Platform.Shared.Messaging;
 
 /// <summary>
-/// Typed constants for Kafka message headers (TraceId, CorrelationId, etc.).
+/// Typed constants for RabbitMQ message headers (TraceId, CorrelationId, etc.).
 /// Never use magic strings for header keys.
 /// </summary>
 public static class MessageHeaders

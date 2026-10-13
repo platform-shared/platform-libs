@@ -26,9 +26,9 @@
     <PackageVersion Include="FluentValidation" Version="11.11.0" />
     <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
 
-    <!-- MassTransit + Kafka -->
+    <!-- MassTransit + RabbitMQ -->
     <PackageVersion Include="MassTransit" Version="8.3.4" />
-    <PackageVersion Include="MassTransit.Kafka" Version="8.3.4" />
+    <PackageVersion Include="MassTransit.RabbitMQ" Version="8.3.4" />
     <PackageVersion Include="MassTransit.EntityFrameworkCore" Version="8.3.4" />
 
     <!-- Storage (S3) -->

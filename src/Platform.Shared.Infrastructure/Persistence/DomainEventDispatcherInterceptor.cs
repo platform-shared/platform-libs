@@ -14,7 +14,7 @@ namespace Platform.Shared.Infrastructure.Persistence;
 /// through MassTransit <see cref="IPublishEndpoint"/>.
 /// Because the MassTransit EF Bus Outbox is configured (<c>UseBusOutbox</c>), these
 /// <c>Publish</c> calls write into the OutboxMessage table within the same transaction
-/// instead of going directly to Kafka. The background <c>BusOutboxDeliveryService</c>
+/// instead of going directly to RabbitMQ. The background <c>BusOutboxDeliveryService</c>
 /// delivers them after commit.
 /// <see cref="IPublishEndpoint"/> is resolved lazily (not in the constructor) to avoid a
 /// circular dependency: the Bus Outbox's scoped publish endpoint depends on the DbContext,
