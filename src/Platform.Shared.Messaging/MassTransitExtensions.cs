@@ -36,6 +36,11 @@ public static class MassTransitExtensions
 
         services.AddMassTransit(x =>
         {
+            // The in-memory bus hosts the Bus Outbox (IBusControl/IBus). Kafka is a
+            // rider on top of it: producers/consumers go through the rider, while the
+            // outbox delivery service needs a bus to publish from.
+            x.UsingInMemory();
+
             x.AddEntityFrameworkOutbox<TContext>(o =>
             {
                 o.UsePostgres();
