@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-10-13
+
+### Changed
+
+- **Message broker switched from Kafka to RabbitMQ.** `AddPlatformMassTransit<TContext>()` now configures `UsingRabbitMq` + `ConfigureEndpoints` instead of a Kafka rider. Rationale: MassTransit 8.3.4 (last Apache 2.0 version) does not support the transactional outbox with Kafka (Kafka outbox requires v9, which is commercial). RabbitMQ gives native Bus Outbox support on 8.3.4.
+- `Platform.Shared.Messaging` now references `MassTransit.RabbitMQ` instead of `MassTransit.Kafka`.
+- Producers no longer need explicit registration — publishing via `IPublishEndpoint` routes by message type through the exchange.
+
 ## [1.3.0] - 2026-10-12
 
 ### Added
