@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Contracts</RootNamespace>
     <AssemblyName>Platform.Shared.Contracts</AssemblyName>
-    <Description>Kafka integration event contracts</Description>
+    <Description>RabbitMQ integration event contracts</Description>
     <PackageId>Platform.Shared.Contracts</PackageId>
   </PropertyGroup>
 

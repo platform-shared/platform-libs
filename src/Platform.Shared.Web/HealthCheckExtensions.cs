@@ -6,12 +6,12 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Standard health check endpoints: /health (liveness, no external deps) and /ready (readiness, checks PostgreSQL/Kafka/Redis).
+/// Standard health check endpoints: /health (liveness, no external deps) and /ready (readiness, checks PostgreSQL/RabbitMQ/Redis).
 /// </summary>
 public static class HealthCheckExtensions
 {
     /// <summary>
-    /// Maps /health (liveness — no external dependencies) and /ready (readiness — checks DB/Kafka/Redis).
+    /// Maps /health (liveness — no external dependencies) and /ready (readiness — checks DB/RabbitMQ/Redis).
     /// </summary>
     public static WebApplication MapPlatformHealthChecks(this WebApplication app)
     {
