@@ -20,23 +20,18 @@ public static class MigrationExtensions
     /// </summary>
     public static void MigrateWithAdvisoryLock(this DatabaseFacade database, long lockId = 42_000_001)
     {
-        var strategy = database.CreateExecutionStrategy();
+        // Session-level advisory lock: held until explicitly released, so Migrate()
+        // (which manages its own transactions) is not nested inside an outer transaction.
+        database.ExecuteSqlRaw("SELECT pg_advisory_lock({0})", lockId);
 
-        strategy.Execute(() =>
+        try
         {
-            // Session-level advisory lock: held until explicitly released, so Migrate()
-            // (which opens its own transactions) is not nested inside an outer transaction.
-            database.ExecuteSqlRaw("SELECT pg_advisory_lock({0})", lockId);
-
-            try
-            {
-                database.Migrate();
-            }
-            finally
-            {
-                database.ExecuteSqlRaw("SELECT pg_advisory_unlock({0})", lockId);
-            }
-        });
+            database.Migrate();
+        }
+        finally
+        {
+            database.ExecuteSqlRaw("SELECT pg_advisory_unlock({0})", lockId);
+        }
     }
 
     /// <summary>
