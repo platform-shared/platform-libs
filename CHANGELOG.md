@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-10-14
+
+### Fixed
+
+- `MigrateWithAdvisoryLock()` no longer wraps `Migrate()` in an outer transaction (which caused `25P02: current transaction is aborted` because `Migrate()` manages its own transactions). It now uses a session-level advisory lock (`pg_advisory_lock`/`pg_advisory_unlock`) released explicitly, so migrations apply cleanly.
+
 ## [1.4.0] - 2026-10-13
 
 ### Changed
