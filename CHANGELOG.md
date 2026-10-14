@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-10-14
+
+### Changed
+
+- Bumped dependency versions: `Microsoft.*` 10.0.9 → 10.0.13, Serilog 4.2.0 → 4.4.0, Serilog.Sinks.Console 6.0.0 → 6.1.1, Serilog.Settings.Configuration 9.0.0 → 10.0.1, Serilog.Extensions.Hosting 9.0.0 → 10.0.0, OpenTelemetry.Extensions.Hosting 1.11.1 → 1.19.1, FluentValidation 11.11.0 → 12.2.0, Swashbuckle.AspNetCore 7.3.1 → 10.3.0, FluentAssertions 7.1.0 → 7.2.2, Testcontainers 4.2.0 → 4.16.0, NUnit.Analyzers 4.6.0 → 4.15.0.
+
 ## [1.5.2] - 2026-10-14
 
 ### Added
