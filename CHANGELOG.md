@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-10-14
+
+### Fixed
+
+- `MigrateWithAdvisoryLock()` no longer wraps `Migrate()` in an execution-strategy callback (which silently prevented migrations from applying). It now acquires a session-level advisory lock, calls `Migrate()` directly, and releases the lock in a `finally` block.
+
 ## [1.5.0] - 2026-10-14
 
 ### Fixed
