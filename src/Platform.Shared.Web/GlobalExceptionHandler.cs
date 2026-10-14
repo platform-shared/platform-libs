@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Web;
@@ -12,7 +13,7 @@ namespace Platform.Shared.Web;
 /// No try/catch in endpoints — all errors flow through this single handler.
 /// Stack traces are only included in Development environment.
 /// </summary>
-public sealed class GlobalExceptionHandler(IHostEnvironment env) : IExceptionHandler
+public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     /// <summary>
     /// Maps exceptions to ProblemDetails: ValidationException→400, DomainException→404/409,
@@ -42,6 +43,18 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env) : IExceptionHan
             default:
                 statusCode = 500; title = "Internal Server Error"; errorCode = "General.Internal";
                 break;
+        }
+
+        // Log the exception so it is observable in logs (not just masked in the response).
+        if (statusCode >= 500)
+        {
+            logger.LogError(exception, "Unhandled exception while processing {Method} {Path}",
+                httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else
+        {
+            logger.LogWarning(exception, "Handled {ErrorCode} while processing {Method} {Path}",
+                errorCode, httpContext.Request.Method, httpContext.Request.Path);
         }
 
         var problem = new ProblemDetails

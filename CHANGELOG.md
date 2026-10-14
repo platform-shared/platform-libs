@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-10-14
+
+### Added
+
+- `GlobalExceptionHandler` now logs every handled exception (Error for 5xx, Warning for 4xx) with the request method/path, so failures are observable in logs instead of being silently masked in the ProblemDetails response.
+
 ## [1.5.1] - 2026-10-14
 
 ### Fixed
