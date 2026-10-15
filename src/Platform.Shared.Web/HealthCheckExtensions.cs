@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -17,7 +18,7 @@ public static class HealthCheckExtensions
     {
         app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).WithTags("Health");
 
-        app.MapGet("/ready", async (HealthCheckService hc) =>
+        app.MapGet("/ready", async ([FromServices] HealthCheckService hc) =>
         {
             var report = await hc.CheckHealthAsync();
             return report.Status == HealthStatus.Healthy

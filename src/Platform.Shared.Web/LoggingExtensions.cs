@@ -1,4 +1,7 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using Serilog.Events;
 
@@ -17,11 +20,18 @@ public static class LoggingExtensions
     /// </summary>
     public static void ConfigurePlatformBootstrapLogger()
     {
+        // The bootstrap logger runs before the host is built: no DI, no Seq sink, no
+        // builder.Environment. It only writes to Console and captures the earliest
+        // startup failures. The application name is taken from the entry assembly
+        // (static, no DI needed).
+        var applicationName = Assembly.GetEntryAssembly()?.GetName().Name ?? "unknown";
+
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
             .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
             .Enrich.FromLogContext()
-            .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}")
+            .Enrich.WithProperty("Application", applicationName)
+            .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Application} {Message:lj}{NewLine}{Exception}")
             .CreateBootstrapLogger();
     }
 
@@ -33,8 +43,32 @@ public static class LoggingExtensions
         builder.Host.UseSerilog((ctx, services, cfg) => cfg
             .ReadFrom.Configuration(ctx.Configuration)
             .ReadFrom.Services(services)
-            .Enrich.FromLogContext());
+            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+            .Enrich.FromLogContext()
+            .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
+            .Enrich.With(new PlatformLogEnricher(services.GetRequiredService<IHttpContextAccessor>())));
 
         return builder;
+    }
+
+    /// <summary>
+    /// Adds Serilog request logging (method, path, status, elapsed, client IP) with
+    /// the trace correlation properties from <see cref="PlatformLogEnricher"/>.
+    /// Call after <c>UsePlatformSerilog</c> and before endpoint mapping.
+    /// </summary>
+    public static WebApplication UsePlatformRequestLogging(this WebApplication app)
+    {
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.MessageTemplate =
+                "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.000} ms";
+            options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+            {
+                diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString());
+                diagnosticContext.Set("RequestHost", httpContext.Request.Host.Value);
+            };
+        });
+
+        return app;
     }
 }
