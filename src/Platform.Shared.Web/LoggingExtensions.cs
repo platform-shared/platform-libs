@@ -43,10 +43,13 @@ public static class LoggingExtensions
         builder.Host.UseSerilog((ctx, services, cfg) => cfg
             .ReadFrom.Configuration(ctx.Configuration)
             .ReadFrom.Services(services)
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .Enrich.FromLogContext()
             .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
-            .Enrich.With(new PlatformLogEnricher(services.GetRequiredService<IHttpContextAccessor>())));
+            .Enrich.With(new PlatformLogEnricher(services.GetRequiredService<IHttpContextAccessor>()))
+            // Must come AFTER ReadFrom.Configuration, otherwise the config's global
+            // MinimumLevel (Information) resets these overrides.
+            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+            .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning));
 
         return builder;
     }
