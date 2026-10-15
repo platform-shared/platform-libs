@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-10-15
+
+### Added
+
+- `RateLimitingExtensions` in `Platform.Shared.Web`: `AddPlatformRateLimiting(IConfiguration)` + `UsePlatformRateLimiting()`. A global fixed-window limiter applies to write methods (POST/PUT/DELETE) on `/api` paths, keyed by authenticated user id (fallback: client IP). Limits are configurable via the `RateLimiting` section (`PermitLimit`, `WindowSeconds`) — never hardcoded.
+
 ## [1.5.3] - 2026-10-14
 
 ### Changed
