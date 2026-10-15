@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -16,6 +17,7 @@ public static class WebServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddPlatformWeb(this IServiceCollection services)
     {
+        services.AddHttpContextAccessor();
         services.AddPlatformProblemDetails();
         services.AddSingleton<IExceptionHandler, GlobalExceptionHandler>();
         return services;
