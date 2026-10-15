@@ -48,8 +48,6 @@ public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
             .Where(e => e.Entity.DomainEvents.Count > 0)
             .ToList();
 
-        Console.WriteLine($"[DomainEventDispatcher] SavingChanges: {aggregates.Count} aggregate(s) with events");
-
         if (aggregates.Count == 0)
         {
             return intResult;

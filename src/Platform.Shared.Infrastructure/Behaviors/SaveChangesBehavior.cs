@@ -28,8 +28,6 @@ public sealed class SaveChangesBehavior<TRequest, TResponse>(
         var changed = dbContext.ChangeTracker.Entries()
             .Count(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
 
-        Console.WriteLine($"[SaveChangesBehavior] {typeof(TRequest).Name}: {changed} changed entries");
-
         if (changed == 0)
         {
             return response;
