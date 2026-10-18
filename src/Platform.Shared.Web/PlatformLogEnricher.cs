@@ -33,7 +33,9 @@ public sealed class PlatformLogEnricher : ILogEventEnricher
         }
 
         var user = _httpContextAccessor.HttpContext?.User;
-        var userId = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+        // See Platform.Shared.Security.UserContext.UserId for why both the legacy
+        // ClaimTypes URI and the raw OAuth "sub" claim must be checked.
+        var userId = user?.FindFirstValue(ClaimTypes.NameIdentifier) ?? user?.FindFirstValue("sub");
         if (!string.IsNullOrEmpty(userId))
         {
             logEvent.AddPropertyIfAbsent(propertyFactory.CreateProperty("UserId", userId));
