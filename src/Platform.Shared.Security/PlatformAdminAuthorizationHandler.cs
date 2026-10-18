@@ -22,9 +22,12 @@ public sealed class PlatformAdminAuthorizationHandler : AuthorizationHandler<Pla
         AuthorizationHandlerContext context,
         PlatformAdminRequirement requirement)
     {
-        var scopeClaim = context.User?.FindFirst("scope")?.Value;
-        if (!string.IsNullOrEmpty(scopeClaim) &&
-            scopeClaim.Split(' ').Contains(PlatformAdminRequirement.RequiredScope))
+        // OpenIddict normalizes the JWT "scope" claim into one claim per scope, so
+        // FindFirst("scope") would only return the first scope. Check all of them.
+        var hasScope = context.User?.FindAll("scope")
+            .Any(c => c.Value.Split(' ').Contains(PlatformAdminRequirement.RequiredScope)) == true;
+
+        if (hasScope)
         {
             context.Succeed(requirement);
         }
