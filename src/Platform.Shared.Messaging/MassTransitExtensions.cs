@@ -44,7 +44,14 @@ public static class MassTransitExtensions
             x.UsingRabbitMq((ctx, cfg) =>
             {
                 cfg.Host(rabbitMqHost);
-                cfg.ConfigureEndpoints(ctx);
+
+                // Include the namespace in endpoint names so each service gets its own
+                // queue per consumer. Without this, two services consuming the same
+                // message type (e.g. OrderPlaced in Billing + Shipping) would share
+                // one queue and round-robin messages — only one of them would receive
+                // each event. The namespace already contains the service name, so
+                // endpoint names become unique per service automatically.
+                cfg.ConfigureEndpoints(ctx, new DefaultEndpointNameFormatter(includeNamespace: true));
             });
         });
 
