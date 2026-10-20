@@ -16,8 +16,9 @@ namespace Platform.Shared.Web;
 public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     /// <summary>
-    /// Maps exceptions to ProblemDetails: ValidationException→400, DomainException→404/409,
-    /// UnauthorizedAccessException→403, all others→500. Stack traces only in Development.
+    /// Maps exceptions to ProblemDetails: FluentValidation/DataAnnotations ValidationException→400,
+    /// DbUpdateConcurrencyException→409, DomainException→404/409, UnauthorizedAccessException→403,
+    /// all others→500. Stack traces only in Development.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -27,11 +28,23 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
 
         switch (exception)
         {
+            // FluentValidation is what the Application ValidationBehavior throws (not the
+            // DataAnnotations type) — this is the common 400 path for request validation.
+            case FluentValidation.ValidationException fvex:
+                statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
+                errors = fvex.Errors
+                    .GroupBy(e => e.PropertyName)
+                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
+                break;
             case ValidationException vex:
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
                 errors = vex.ValidationResult?.MemberNames
                     .ToDictionary(m => m, _ => new[] { vex.ValidationResult!.ErrorMessage ?? "Invalid value" })
                     ?? [];
+                break;
+            // Optimistic concurrency (xmin) lost-update → 409 (blueprint §10.3).
+            case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
+                statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
                 break;
             case DomainException dex:
                 statusCode = dex.ErrorCode.EndsWith(".NotFound") ? 404 : 409;
