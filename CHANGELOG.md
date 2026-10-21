@@ -9,9 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- `CacheKey.Of` no longer prepends a product root — keys are now `{service}:{entity}:…`. A product root belongs to the product, not to the generic library; a separate Redis per product/environment makes a cross-product root unnecessary.
+
+## [1.6.10] - 2026-10-21
+
 ### Added
 
-- `CacheKey` in `Platform.Shared.Caching`: builds namespaced cache keys `{root}:{service}:{entity}:…` — one place for the platform root and delimiter, so every key in the shared Redis is consistently namespaced and collision-free. Services wrap it in their own type-safe key factories.
+- `CacheKey` in `Platform.Shared.Caching`: builds colon-delimited namespaced cache keys in one place, so every key in the shared Redis is consistently namespaced and collision-free. Services wrap it in their own type-safe key factories.
 
 ## [1.6.9] - 2026-10-21
 

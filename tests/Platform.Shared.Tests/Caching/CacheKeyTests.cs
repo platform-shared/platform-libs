@@ -9,15 +9,15 @@ namespace Platform.Shared.Tests.Caching;
 public class CacheKeyTests
 {
     [Test]
-    public void Of_joins_segments_under_the_platform_root()
+    public void Of_joins_segments_with_a_colon()
     {
-        CacheKey.Of("orders", "order", "abc").Should().Be("platform:orders:order:abc");
+        CacheKey.Of("orders", "order", "abc").Should().Be("orders:order:abc");
     }
 
     [Test]
-    public void Of_supports_a_single_segment_group()
+    public void Of_supports_a_two_segment_key()
     {
-        CacheKey.Of("catalog", "featured").Should().Be("platform:catalog:featured");
+        CacheKey.Of("catalog", "featured").Should().Be("catalog:featured");
     }
 
     [Test]
