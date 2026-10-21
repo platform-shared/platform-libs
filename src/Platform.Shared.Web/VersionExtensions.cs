@@ -1,0 +1,89 @@
+using System.Reflection;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Hosting;
+
+namespace Platform.Shared.Web;
+
+/// <summary>
+/// Immutable build/version metadata for a running service. Computed once at startup
+/// (version metadata never changes for the lifetime of a process) and served as-is.
+/// </summary>
+public sealed record PlatformVersionInfo(
+    string Service,
+    string Version,
+    string? Commit,
+    DateTimeOffset? BuildTimeUtc,
+    string Environment);
+
+/// <summary>
+/// Standard version endpoint: <c>GET /version</c> returns the service's name, version,
+/// git commit, build time and environment. The data comes from the entry assembly's
+/// <see cref="AssemblyInformationalVersionAttribute"/> (stamped by CI as
+/// <c>&lt;version&gt;+&lt;gitSha&gt;</c>), is computed once at startup, and is public
+/// operational metadata alongside <c>/health</c>. An operations overview can fan these out across
+/// services to show which versions run together.
+/// </summary>
+public static class VersionExtensions
+{
+    /// <summary>
+    /// Maps <c>GET /version</c>. The version info is built once here (at startup) and
+    /// captured, so requests never recompute it. Pass <paramref name="serviceName"/> to
+    /// override the name derived from the entry assembly.
+    /// </summary>
+    public static IEndpointRouteBuilder MapPlatformVersion(
+        this WebApplication app,
+        string? serviceName = null)
+    {
+        var info = BuildVersionInfo(serviceName, app.Environment.EnvironmentName);
+        app.MapGet("/version", () => Results.Ok(info)).WithTags("Version").AllowAnonymous();
+        return app;
+    }
+
+    private static PlatformVersionInfo BuildVersionInfo(string? serviceName, string environment)
+    {
+        var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
+        var name = serviceName ?? assembly.GetName().Name ?? "unknown";
+
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString()
+            ?? "0.0.0";
+
+        var (version, commit) = ParseInformationalVersion(informational);
+
+        DateTimeOffset? buildTimeUtc = null;
+        try
+        {
+            var location = assembly.Location;
+            if (!string.IsNullOrEmpty(location) && File.Exists(location))
+            {
+                buildTimeUtc = File.GetLastWriteTimeUtc(location);
+            }
+        }
+        catch
+        {
+            // Build time is best-effort metadata — never fail the endpoint over it.
+        }
+
+        return new PlatformVersionInfo(name, version, commit, buildTimeUtc, environment);
+    }
+
+    /// <summary>
+    /// Splits an informational version into its SemVer part and the optional git commit.
+    /// CI stamps the attribute as <c>&lt;version&gt;+&lt;gitSha&gt;</c>; a bare version
+    /// yields a null commit.
+    /// </summary>
+    public static (string Version, string? Commit) ParseInformationalVersion(string informational)
+    {
+        if (string.IsNullOrWhiteSpace(informational))
+        {
+            return ("0.0.0", null);
+        }
+
+        var plus = informational.IndexOf('+');
+        return plus < 0
+            ? (informational, null)
+            : (informational[..plus], informational[(plus + 1)..]);
+    }
+}
