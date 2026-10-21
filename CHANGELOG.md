@@ -11,6 +11,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- `CacheKey` in `Platform.Shared.Caching`: builds namespaced cache keys `{root}:{service}:{entity}:…` — one place for the platform root and delimiter, so every key in the shared Redis is consistently namespaced and collision-free. Services wrap it in their own type-safe key factories.
+
+## [1.6.9] - 2026-10-21
+
+### Added
+
 - `Platform.Shared.Caching`: new package with shared Redis plumbing. `AddPlatformRedis(IConfiguration)` registers one pooled `IConnectionMultiplexer`, an `IDistributedCache` over the same connection, and a typed read-through `IPlatformCache` (JSON get / set / get-or-set / remove). For sorted sets, counters or pub/sub, inject `IConnectionMultiplexer` directly.
 - `ICacheEvictionCollector` (in `Platform.Shared.Caching`) + `CacheInvalidationBehavior` (in `Platform.Shared.Infrastructure`), enabled via `AddPlatformBehaviors(withCacheInvalidation: true)`: command handlers collect cache keys to evict, and the behavior flushes them after the command commits (registered outside `SaveChangesBehavior`), so eviction never races the commit. Flushing is best-effort — failures are logged, not thrown (entries expire by TTL regardless).
 - `MapPlatformVersion()` in `Platform.Shared.Web`: standard `GET /version` endpoint returning `{ service, version, commit, buildTimeUtc, environment }`, built once at startup from the entry assembly's `AssemblyInformationalVersion` (stamped by CI as `<version>+<gitSha>`). Public operational metadata alongside `/health`; an operations overview can fan these out across services to show which versions run together.
