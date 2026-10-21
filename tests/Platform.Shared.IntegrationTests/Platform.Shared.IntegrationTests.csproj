@@ -14,15 +14,18 @@
     <ProjectReference Include="..\..\src\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Contracts\Platform.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Infrastructure\Platform.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Caching\Platform.Shared.Caching.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.Redis" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="MassTransit" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
   </ItemGroup>
 
 </Project>

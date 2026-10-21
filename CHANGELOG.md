@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- `Platform.Shared.Caching`: new package with shared Redis plumbing. `AddPlatformRedis(IConfiguration)` registers one pooled `IConnectionMultiplexer`, an `IDistributedCache` over the same connection, and a typed read-through `IPlatformCache` (JSON get / set / get-or-set / remove). For sorted sets, counters or pub/sub, inject `IConnectionMultiplexer` directly.
+- `ICacheEvictionCollector` (in `Platform.Shared.Caching`) + `CacheInvalidationBehavior` (in `Platform.Shared.Infrastructure`), enabled via `AddPlatformBehaviors(withCacheInvalidation: true)`: command handlers collect cache keys to evict, and the behavior flushes them after the command commits (registered outside `SaveChangesBehavior`), so eviction never races the commit. Flushing is best-effort — failures are logged, not thrown (entries expire by TTL regardless).
 ## [1.6.0] - 2026-10-15
 
 ### Added
