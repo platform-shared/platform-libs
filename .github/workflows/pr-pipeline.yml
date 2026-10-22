@@ -4,21 +4,31 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
+  build-test-format:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Restore
         run: dotnet restore
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
+
+      - name: Verify formatting (whitespace)
+        run: dotnet format whitespace --verify-no-changes --no-restore
+
+      - name: Verify formatting (style)
+        run: dotnet format style --verify-no-changes --no-restore
 
       - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal
