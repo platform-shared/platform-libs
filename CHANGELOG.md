@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.6.12] - 2026-10-22
+
+### Added
+
+- `RedisPlatformCache` logs cache hits and misses at `Debug` level (`Cache hit/miss for key {CacheKey}`), so cache activity is visible in Seq during development without adding noise in production. No behavioural change; `ILogger<RedisPlatformCache>` is resolved from DI.
+
+## [1.6.11] - 2026-10-21
+
 ### Changed
 
 - `CacheKey.Of` no longer prepends a product root — keys are now `{service}:{entity}:…`. A product root belongs to the product, not to the generic library; a separate Redis per product/environment makes a cross-product root unnecessary.
@@ -109,7 +117,11 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...HEAD
+[1.6.12]: https://github.com/platform-shared/platform-libs/compare/v1.6.11...v1.6.12
+[1.6.11]: https://github.com/platform-shared/platform-libs/compare/v1.6.10...v1.6.11
+[1.6.10]: https://github.com/platform-shared/platform-libs/compare/v1.6.9...v1.6.10
+[1.6.9]: https://github.com/platform-shared/platform-libs/compare/v1.6.0...v1.6.9
 [1.3.0]: https://github.com/platform-shared/platform-libs/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/platform-shared/platform-libs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/platform-shared/platform-libs/compare/v1.0.0...v1.1.0
