@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace Platform.Shared.Caching;
@@ -9,7 +10,7 @@ namespace Platform.Shared.Caching;
 /// StackExchange.Redis drives cancellation through its own connection timeouts, so
 /// the <see cref="CancellationToken"/> is honoured on entry only.
 /// </summary>
-public sealed class RedisPlatformCache(IConnectionMultiplexer connection) : IPlatformCache
+public sealed class RedisPlatformCache(IConnectionMultiplexer connection, ILogger<RedisPlatformCache> logger) : IPlatformCache
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -19,9 +20,14 @@ public sealed class RedisPlatformCache(IConnectionMultiplexer connection) : IPla
     {
         ct.ThrowIfCancellationRequested();
         var value = await Db.StringGetAsync(key);
-        return value.IsNullOrEmpty
-            ? default
-            : JsonSerializer.Deserialize<T>((string)value!, SerializerOptions);
+        if (value.IsNullOrEmpty)
+        {
+            logger.LogDebug("Cache miss for key {CacheKey}", key);
+            return default;
+        }
+
+        logger.LogDebug("Cache hit for key {CacheKey}", key);
+        return JsonSerializer.Deserialize<T>((string)value!, SerializerOptions);
     }
 
     public Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)

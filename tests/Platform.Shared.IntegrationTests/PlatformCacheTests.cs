@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 using Platform.Shared.Caching;
 using StackExchange.Redis;
@@ -22,7 +23,7 @@ public sealed class PlatformCacheTests
     private sealed record Payload(Guid Id, string Name);
 
     private static IPlatformCache NewCache()
-        => new RedisPlatformCache(ConnectionMultiplexer.Connect(Conn));
+        => new RedisPlatformCache(ConnectionMultiplexer.Connect(Conn), NullLogger<RedisPlatformCache>.Instance);
 
     [Test]
     public async Task Get_missing_key_returns_default()
@@ -132,6 +133,7 @@ public sealed class PlatformCacheTests
             .Build();
 
         var services = new ServiceCollection();
+        services.AddLogging(); // a real host always registers logging; RedisPlatformCache depends on ILogger<T>
         services.AddPlatformRedis(configuration);
         using var provider = services.BuildServiceProvider();
 
