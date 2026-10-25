@@ -78,7 +78,7 @@ public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
                 };
 
                 // Publish by runtime type so consumers subscribe to the concrete
-                // event (e.g. InviteAcceptedEvent), not the IntegrationEvent base.
+                // integration event, not the IntegrationEvent base.
                 await publishEndpoint.Publish(integrationEvent, integrationEvent.GetType(), ct);
             }
         }

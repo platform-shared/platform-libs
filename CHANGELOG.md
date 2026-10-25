@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-10-25
+
+### Changed
+
+- **`Platform.Shared.Contracts` holds the generic `IntegrationEvent` envelope only:** the concrete integration events
+  of a product belong in that product's own contracts package, which references this one for the envelope.
+
 ## [1.6.12] - 2026-10-22
 
 ### Added
@@ -117,7 +124,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...v1.7.0
 [1.6.12]: https://github.com/platform-shared/platform-libs/compare/v1.6.11...v1.6.12
 [1.6.11]: https://github.com/platform-shared/platform-libs/compare/v1.6.10...v1.6.11
 [1.6.10]: https://github.com/platform-shared/platform-libs/compare/v1.6.9...v1.6.10
