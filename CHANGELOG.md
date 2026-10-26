@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-10-26
+
+### Added
+
+- **Typed error contract (i18n-ready).** `DomainErrorKind` (Kernel) classifies every domain error — `Conflict`/`Validation`/`NotFound`/`Forbidden`/`Unauthorized` — without the domain knowing anything about HTTP; `Error` and `DomainException` now carry it. `Platform.Shared.Web` maps the kind to the HTTP status in ONE place and renders RFC 7807 `ProblemDetails` with a machine-readable `errorCode`, a flat `params` dictionary, and a `traceId`. New `ResultExtensions.ToProblem(this Result/Result<T>, HttpContext)` so endpoints returning a `Result` emit the exact same envelope as a thrown `DomainException`.
+
+### Changed
+
+- The centralized `IExceptionHandler` now derives the HTTP status from `DomainException.Kind` instead of inferring it from the error-code string (no more suffix matching). The response `traceId` is now the W3C `Activity.Current` trace id, so it correlates with the `TraceId` written to the Seq logs (was the connection-level request id).
+
 ## [1.7.0] - 2026-10-25
 
 ### Changed
@@ -124,7 +134,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...v1.7.0
 [1.6.12]: https://github.com/platform-shared/platform-libs/compare/v1.6.11...v1.6.12
 [1.6.11]: https://github.com/platform-shared/platform-libs/compare/v1.6.10...v1.6.11
