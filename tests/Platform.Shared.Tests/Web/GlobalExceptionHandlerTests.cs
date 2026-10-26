@@ -36,7 +36,7 @@ public class GlobalExceptionHandlerTests
         app.MapGet("/fluent-validation", IResult () =>
             throw new ValidationException([new ValidationFailure("Email", "Email is required")]));
         app.MapGet("/domain-not-found", IResult () =>
-            throw new DomainException("Order.NotFound", "Order not found"));
+            throw new DomainException("Order.NotFound", "Order not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/domain-conflict", IResult () =>
             throw new DomainException("Order.AlreadyShipped", "Already shipped"));
         app.MapGet("/concurrency", IResult () => throw new DbUpdateConcurrencyException());
@@ -67,12 +67,13 @@ public class GlobalExceptionHandlerTests
     }
 
     [Test]
-    public async Task DomainNotFound_ShouldReturn404()
+    public async Task DomainNotFound_ShouldReturn404_WithTraceId()
     {
         var (status, body) = await CallAsync("/domain-not-found");
 
         status.Should().Be(HttpStatusCode.NotFound);
         body.GetProperty("errorCode").GetString().Should().Be("Order.NotFound");
+        body.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty("every error carries a correlation id");
     }
 
     [Test]

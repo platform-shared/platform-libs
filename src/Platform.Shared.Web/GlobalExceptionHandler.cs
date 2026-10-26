@@ -17,8 +17,8 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
 {
     /// <summary>
     /// Maps exceptions to ProblemDetails: FluentValidation/DataAnnotations ValidationException→400,
-    /// DbUpdateConcurrencyException→409, DomainException→404/409, UnauthorizedAccessException→403,
-    /// all others→500. Stack traces only in Development.
+    /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
+    /// UnauthorizedAccessException→403, all others→500. Stack traces only in Development.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -46,8 +46,10 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
                 break;
+            // A DomainException carries its own DomainErrorKind, mapped to a status in one place —
+            // the same mapping ResultExtensions uses for a typed Result/Error. No code-string parsing.
             case DomainException dex:
-                statusCode = dex.ErrorCode.EndsWith(".NotFound") ? 404 : 409;
+                statusCode = PlatformProblem.StatusFor(dex.Kind);
                 title = dex.Message; errorCode = dex.ErrorCode; parameters = dex.Parameters;
                 break;
             case UnauthorizedAccessException:
@@ -70,22 +72,11 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
                 errorCode, httpContext.Request.Method, httpContext.Request.Path);
         }
 
-        var problem = new ProblemDetails
-        {
-            Type = $"https://developer.platform.com/errors/{errorCode.ToLowerInvariant().Replace('.', '/')}",
-            Title = title,
-            Status = statusCode,
-            Extensions = new Dictionary<string, object?> { ["errorCode"] = errorCode, ["traceId"] = httpContext.TraceIdentifier }
-        };
+        var problem = PlatformProblem.Create(statusCode, title, errorCode, parameters, httpContext);
 
         if (errors is { Count: > 0 })
         {
             problem.Extensions["errors"] = errors;
-        }
-
-        if (parameters is not null)
-        {
-            problem.Extensions["params"] = parameters;
         }
 
         if (env.IsDevelopment())

@@ -16,7 +16,7 @@ public static class ProblemDetailsExtensions
         services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = ctx =>
-                ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier;
+                ctx.ProblemDetails.Extensions["traceId"] = PlatformProblem.TraceId(ctx.HttpContext);
         });
         return services;
     }
