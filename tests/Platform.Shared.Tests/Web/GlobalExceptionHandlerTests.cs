@@ -17,8 +17,8 @@ namespace Platform.Shared.Tests.Web;
 
 /// <summary>
 /// Verifies the centralized <see cref="GlobalExceptionHandler"/> maps exceptions to the
-/// right HTTP status + ProblemDetails shape, over the real exception-handler pipeline
-/// (AddPlatformWeb + UseExceptionHandler). Covers the paths that previously fell through
+/// right HTTP status + ProblemDetails shape, over the real platform pipeline
+/// (AddPlatformWeb + UsePlatformWeb). Covers the paths that previously fell through
 /// to 500: FluentValidation validation and EF Core concurrency conflicts.
 /// </summary>
 [TestFixture]
@@ -31,7 +31,7 @@ public class GlobalExceptionHandlerTests
         builder.Services.AddPlatformWeb();
 
         var app = builder.Build();
-        app.UseExceptionHandler();
+        app.UsePlatformWeb();
 
         app.MapGet("/fluent-validation", IResult () =>
             throw new ValidationException([new ValidationFailure("Email", "Email is required") { ErrorCode = "NotEmptyValidator" }]));

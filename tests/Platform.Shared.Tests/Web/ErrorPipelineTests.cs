@@ -1,0 +1,206 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NUnit.Framework;
+using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Web;
+
+namespace Platform.Shared.Tests.Web;
+
+/// <summary>
+/// Verifies the platform error pipeline as a service wires it (<c>AddPlatformWeb</c> + <c>UsePlatformWeb</c>
+/// first): a request the framework cannot bind gets a 400 problem naming the field in every environment;
+/// an error status written without a body (auth challenge, unknown route, wrong method, a bare status
+/// result) gets a problem with errorCode + traceId; a failure in a later middleware is still a problem;
+/// and an incoming W3C <c>traceparent</c> is the traceId the client gets back, on every error path.
+/// </summary>
+[TestFixture]
+public class ErrorPipelineTests
+{
+    private static WebApplication BuildApp(string environment)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
+        builder.Services.AddAuthorization();
+
+        var app = builder.Build();
+        app.UsePlatformWeb();
+
+        // A middleware registered after the error pipeline, like authentication or the proxy in a service.
+        app.Use((context, next) => context.Request.Path == "/middleware-boom"
+            ? throw new InvalidOperationException("middleware failed")
+            : next(context));
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapPost("/typed", (TypedRequest request) => Results.Ok());
+        app.MapGet("/domain", IResult () =>
+            throw new DomainException("Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound));
+        app.MapGet("/result", (HttpContext http) =>
+            Result.Failure(new Error("Sample.Conflict", "Conflict", kind: DomainErrorKind.Conflict)).ToProblem(http));
+        app.MapGet("/bare-forbidden", () => Results.StatusCode(StatusCodes.Status403Forbidden));
+        app.MapGet("/protected", () => Results.Ok()).RequireAuthorization();
+
+        return app;
+    }
+
+    private static HttpRequestMessage Request(string method, string path, string? json = null, string mediaType = "application/json")
+        => new(new HttpMethod(method), path)
+        {
+            Content = json is null ? null : new StringContent(json, Encoding.UTF8, mediaType)
+        };
+
+    private static async Task<(HttpResponseMessage Response, JsonElement Body)> SendAsync(
+        HttpRequestMessage request, string environment = "Production")
+    {
+        await using var app = BuildApp(environment);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        return (response, body);
+    }
+
+    [TestCase("Production")]
+    [TestCase("Development")]
+    public async Task MalformedJson_ShouldReturn400Problem_InEveryEnvironment(string environment)
+    {
+        var (response, body) = await SendAsync(Request("POST", "/typed", "{ not json"), environment);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "an unreadable body is the client's mistake, never a 500");
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        body.GetProperty("errorCode").GetString().Should().Be("General.BadRequest");
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        error.GetProperty("code").GetString().Should().Be("Request.InvalidJson");
+        error.GetProperty("field").ValueKind.Should().Be(JsonValueKind.Null, "a syntax error names no field");
+    }
+
+    [TestCase("""{"count":"abc","kind":"Alpha"}""", "count")]
+    [TestCase("""{"count":1,"kind":"Gamma"}""", "kind")]
+    [TestCase("""{"count":1,"kind":"Alpha","items":[{"row":"x"}]}""", "items[0].row")]
+    public async Task WrongValue_ShouldNameTheFieldAsTheClientSentIt(string json, string field)
+    {
+        var (response, body) = await SendAsync(Request("POST", "/typed", json));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        error.GetProperty("field").GetString().Should().Be(field);
+        error.GetProperty("code").GetString().Should().Be("Request.InvalidJson");
+        error.GetProperty("message").GetString().Should().NotContain("System.", "server type names never leak");
+    }
+
+    [Test]
+    public async Task MissingBody_ShouldReturn400Problem()
+    {
+        var (response, body) = await SendAsync(Request("POST", "/typed", ""));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body.GetProperty("errorCode").GetString().Should().Be("General.BadRequest");
+        body.TryGetProperty("errors", out _).Should().BeFalse("only a JSON failure names a field");
+    }
+
+    [Test]
+    public async Task WrongContentType_ShouldReturn415Problem()
+    {
+        var (response, body) = await SendAsync(Request("POST", "/typed", "count=1", "text/plain"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        body.GetProperty("errorCode").GetString().Should().Be("General.UnsupportedMediaType");
+    }
+
+    [TestCase("GET", "/no-such-route", HttpStatusCode.NotFound, "General.NotFound")]
+    [TestCase("POST", "/domain", HttpStatusCode.MethodNotAllowed, "General.MethodNotAllowed")]
+    [TestCase("GET", "/bare-forbidden", HttpStatusCode.Forbidden, "General.Forbidden")]
+    [TestCase("GET", "/protected", HttpStatusCode.Unauthorized, "General.Unauthorized")]
+    public async Task ErrorStatusWithoutABody_ShouldGetAProblemBody(
+        string method, string path, HttpStatusCode status, string errorCode)
+    {
+        var (response, body) = await SendAsync(Request(method, path));
+
+        response.StatusCode.Should().Be(status);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        body.GetProperty("errorCode").GetString().Should().Be(errorCode);
+        body.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
+    }
+
+    [Test]
+    public async Task FailureInALaterMiddleware_ShouldStillReturnAProblem()
+    {
+        var (response, body) = await SendAsync(Request("GET", "/middleware-boom"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        body.GetProperty("errorCode").GetString().Should().Be("General.Internal");
+    }
+
+    [TestCase("/domain")]
+    [TestCase("/result")]
+    public async Task OwnErrors_ShouldKeepTheirCode_AndAnswerWithProblemJson(string path)
+    {
+        var (response, body) = await SendAsync(Request("GET", path));
+
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        body.GetProperty("errorCode").GetString().Should().StartWith("Sample.", "a status-derived code never replaces the platform's own");
+    }
+
+    [TestCase("GET", "/domain", null)]
+    [TestCase("GET", "/result", null)]
+    [TestCase("GET", "/no-such-route", null)]
+    [TestCase("GET", "/protected", null)]
+    [TestCase("POST", "/typed", "{ not json")]
+    public async Task IncomingTraceparent_ShouldBeTheTraceIdOfTheError(string method, string path, string? json)
+    {
+        var traceId = ActivityTraceId.CreateRandom().ToHexString();
+        var request = Request(method, path, json);
+        request.Headers.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom().ToHexString()}-01");
+
+        var (_, body) = await SendAsync(request);
+
+        body.GetProperty("traceId").GetString().Should().Be(traceId,
+            "the caller's trace continues through the service, so the id the client shows finds the request in Seq");
+    }
+
+    [Test]
+    public async Task WithoutTraceparent_TheServiceShouldStartAW3CTrace()
+    {
+        var (_, body) = await SendAsync(Request("GET", "/domain"));
+
+        body.GetProperty("traceId").GetString().Should().MatchRegex("^[0-9a-f]{32}$",
+            "a W3C trace id the logs carry too, not the connection-level request id");
+    }
+
+    public enum SampleKind
+    {
+        Alpha,
+        Beta
+    }
+
+    public sealed record SampleItem(int Row);
+
+    public sealed record TypedRequest(int Count, SampleKind Kind, IReadOnlyList<SampleItem>? Items);
+
+    /// <summary>An authentication scheme that never finds credentials — every protected call is challenged.</summary>
+    private sealed class NoCredentialsHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string SchemeName = "NoCredentials";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+            => Task.FromResult(AuthenticateResult.NoResult());
+    }
+}

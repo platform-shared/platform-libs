@@ -1,7 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using System.Net.Mime;
+using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Platform.Shared.Kernel.Primitives;
@@ -17,6 +20,7 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
 {
     /// <summary>
     /// Maps exceptions to ProblemDetails: FluentValidation/DataAnnotations ValidationException→400,
+    /// BadHttpRequestException (a request that could not be bound)→its status (400/413/415),
     /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
     /// UnauthorizedAccessException→403, all others→500. Stack traces only in Development.
     /// </summary>
@@ -38,6 +42,15 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
             case ValidationException vex:
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
                 errors = ValidationErrors.From(vex.ValidationResult);
+                break;
+            // A request the framework could not bind: malformed JSON, a value of the wrong type, an unknown
+            // enum member, a missing body, an oversized body, a wrong content type. AddPlatformWeb makes
+            // Minimal APIs throw this in every environment, so it never leaves as an empty 400 (or, in
+            // Development, as a 500). The exception carries the status (400/413/415).
+            case BadHttpRequestException bhex:
+                statusCode = bhex.StatusCode; title = ReasonPhrases.GetReasonPhrase(statusCode);
+                errorCode = PlatformProblem.CodeForStatus(statusCode);
+                errors = BindingErrors.From(bhex);
                 break;
             // Optimistic concurrency (xmin) lost-update → 409 (blueprint §10.3).
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
@@ -77,8 +90,10 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
             problem.Extensions["stackTrace"] = exception.ToString();
         }
 
+        // Written directly (not through IProblemDetailsService, which skips clients whose Accept header
+        // names neither JSON type) so an error always has a body; serialized with the platform JSON policy.
         httpContext.Response.StatusCode = statusCode;
-        await httpContext.Response.WriteAsJsonAsync(problem, ct);
+        await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, MediaTypeNames.Application.ProblemJson, ct);
         return true;
     }
 }
