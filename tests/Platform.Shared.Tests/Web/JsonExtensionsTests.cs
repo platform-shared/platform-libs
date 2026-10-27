@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Web;
@@ -64,5 +66,20 @@ public class JsonExtensionsTests
 
         fresh.WriteIndented.Should().BeTrue();
         fresh.PropertyNamingPolicy.Should().Be(JsonNamingPolicy.CamelCase);
+    }
+
+    [Test]
+    public void AddPlatformJsonProtocol_applies_the_policy_and_the_override_to_signalr_payloads()
+    {
+        var services = new ServiceCollection().AddPlatformJson(o => o.WriteIndented = true);
+        services.AddSignalR().AddPlatformJsonProtocol();
+        using var provider = services.BuildServiceProvider();
+
+        var payload = provider.GetRequiredService<IOptions<JsonHubProtocolOptions>>().Value.PayloadSerializerOptions;
+
+        payload.PropertyNamingPolicy.Should().Be(JsonNamingPolicy.CamelCase);
+        payload.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.WhenWritingNull);
+        payload.Converters.OfType<JsonStringEnumConverter>().Should().ContainSingle();
+        payload.WriteIndented.Should().BeTrue("the central override reaches SignalR too");
     }
 }
