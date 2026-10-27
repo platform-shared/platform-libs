@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-10-27
+
+### Changed
+
+- **Explicit nulls in the platform JSON policy.** `PlatformJson` now writes null properties explicitly (`"field": null`) instead of omitting them, on every channel that uses the policy — HTTP, the message bus, SignalR, the Redis cache and any component injecting the shared options. A nullable property is therefore always present, matching the schemas generated from the C# contracts (`T | null`, required). The value is set explicitly, so it also overrides a framework-owned default that skips nulls. Readers are unaffected: a missing property and an explicit `null` deserialize the same way, so messages and cache entries written by 1.9.0 stay readable.
+
 ## [1.9.0] - 2026-10-27
 
 ### Added
@@ -145,7 +151,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/platform-shared/platform-libs/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/platform-shared/platform-libs/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...v1.7.0
