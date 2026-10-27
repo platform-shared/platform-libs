@@ -9,7 +9,8 @@ namespace Platform.Shared.Messaging;
 /// <summary>
 /// Extension methods for configuring MassTransit with RabbitMQ: the platform JSON policy, one queue per
 /// consumer per service, the configurable consumer retry policy (<see cref="ConsumerRetryOptions"/>) on every
-/// endpoint, and — for a service that publishes — the EF Core transactional outbox (Bus Outbox).
+/// endpoint, one trace across the broker (<see cref="BusTracing"/>), and — for a service that publishes —
+/// the EF Core transactional outbox (Bus Outbox).
 /// </summary>
 public static class MassTransitExtensions
 {
@@ -33,6 +34,7 @@ public static class MassTransitExtensions
         where TContext : DbContext
     {
         services.AddScoped<DomainEventDispatcherInterceptor>();
+        BusTracing.Register(services);
 
         services.AddMassTransit(x =>
         {
@@ -61,6 +63,8 @@ public static class MassTransitExtensions
         string rabbitMqHost,
         Action<IBusRegistrationConfigurator> configureConsumers)
     {
+        BusTracing.Register(services);
+
         services.AddMassTransit(x =>
         {
             configureConsumers(x);

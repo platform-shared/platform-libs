@@ -16,6 +16,8 @@
     <ProjectReference Include="..\Platform.Shared.Infrastructure\Platform.Shared.Infrastructure.csproj" />
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.RabbitMQ" />
+    <!-- Listens to MassTransit's activity source so the trace context crosses the broker (BusTracing). -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
   </ItemGroup>
 
   <ItemGroup>
