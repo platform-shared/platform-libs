@@ -56,6 +56,8 @@ public class GlobalExceptionHandlerTests
             throw new DomainException("Order.AlreadyShipped", "Already shipped"));
         app.MapGet("/concurrency", IResult () => throw new DbUpdateConcurrencyException());
         app.MapGet("/forbidden", IResult () => throw new UnauthorizedAccessException());
+        app.MapGet("/upstream", IResult () => throw new UpstreamException(
+            "email-provider", "Provider rejected the call: invalid API key re_secret_123"));
         app.MapGet("/boom", IResult () => throw new InvalidOperationException("boom"));
 
         return app;
@@ -142,6 +144,17 @@ public class GlobalExceptionHandlerTests
 
         status.Should().Be(HttpStatusCode.Forbidden);
         body.GetProperty("errorCode").GetString().Should().Be("General.Forbidden");
+    }
+
+    [Test]
+    public async Task UpstreamFailure_ShouldReturn502_NamingOnlyTheDependency()
+    {
+        var (status, body) = await CallAsync("/upstream");
+
+        status.Should().Be(HttpStatusCode.BadGateway);
+        body.GetProperty("errorCode").GetString().Should().Be("General.UpstreamFailure");
+        body.GetProperty("params").GetProperty("dependency").GetString().Should().Be("email-provider");
+        body.GetRawText().Should().NotContain("re_secret_123", "the dependency's own message never reaches the client");
     }
 
     [Test]

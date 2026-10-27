@@ -22,7 +22,7 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
     /// Maps exceptions to ProblemDetails: FluentValidation/DataAnnotations ValidationException→400,
     /// BadHttpRequestException (a request that could not be bound)→its status (400/413/415),
     /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
-    /// UnauthorizedAccessException→403, all others→500. Stack traces only in Development.
+    /// UnauthorizedAccessException→403, UpstreamException→502, all others→500. Stack traces only in Development.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -64,6 +64,12 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
                 break;
             case UnauthorizedAccessException:
                 statusCode = 403; title = "Forbidden"; errorCode = "General.Forbidden";
+                break;
+            // An external dependency failed (an email provider, an object store). Only its name reaches the
+            // client; its own message, which can carry provider internals, stays in the error log below.
+            case UpstreamException uex:
+                statusCode = 502; title = "Bad Gateway"; errorCode = "General.UpstreamFailure";
+                parameters = new Dictionary<string, object> { ["dependency"] = uex.Dependency };
                 break;
             default:
                 statusCode = 500; title = "Internal Server Error"; errorCode = "General.Internal";
