@@ -9,6 +9,17 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-10-27
+
+### Added
+
+- **Unified platform JSON policy.** `PlatformJson` (Kernel) holds the one canonical policy — camelCase names, case-insensitive reads, nulls omitted on write, enums as strings — and `PlatformJsonPolicy` captures it plus an application's central override. `AddPlatformJson(configure)` (Web) registers the policy and one shared `JsonSerializerOptions` singleton (inject it wherever JSON is (de)serialized) and applies the same policy to Minimal API JSON; `AddPlatformJsonProtocol()` applies it to SignalR's JSON hub protocol. Options are configured centrally at registration, never baked into a component.
+
+### Changed
+
+- `AddPlatformMassTransit` configures the bus serializer from the registered `PlatformJsonPolicy` (falls back to the defaults when `AddPlatformJson` was not called). Wire-compatible: enums are now written as strings, but readers still accept numbers.
+- `RedisPlatformCache` serializes with the injected `JsonSerializerOptions` instead of its own `JsonSerializerDefaults.Web`; `AddPlatformRedis` registers the defaults as a fallback. Entries written by the previous version stay readable. `Platform.Shared.Caching` now references `Platform.Shared.Kernel`.
+
 ## [1.8.0] - 2026-10-26
 
 ### Added
