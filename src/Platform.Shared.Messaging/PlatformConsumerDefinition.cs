@@ -3,8 +3,13 @@ using MassTransit;
 namespace Platform.Shared.Messaging;
 
 /// <summary>
-/// Base consumer definition with sensible defaults: idempotency, retry, DLQ.
+/// Superseded: never applied by the platform, and it did not do what it described (only the last retry
+/// call takes effect; <c>ConcurrentMessageLimit = 1</c> serializes delivery rather than making a consumer
+/// idempotent; <c>ConfigureDeadLetter</c> handles skipped, not faulted, messages). Every endpoint now gets
+/// the configurable retry policy (<see cref="ConsumerRetryOptions"/>) from the bus entry points.
+/// Kept only for compatibility; removed in 2.0.
 /// </summary>
+[Obsolete("Every receive endpoint gets the configurable consumer retry policy (ConsumerRetryOptions, Messaging:Retry) from AddPlatformMassTransit / AddPlatformMassTransitConsumers. Removed in 2.0.")]
 public abstract class PlatformConsumerDefinition<TConsumer> : ConsumerDefinition<TConsumer>
     where TConsumer : class, IConsumer
 {

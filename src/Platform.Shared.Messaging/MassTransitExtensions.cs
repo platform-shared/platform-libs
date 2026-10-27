@@ -7,8 +7,9 @@ using Platform.Shared.Kernel.Serialization;
 namespace Platform.Shared.Messaging;
 
 /// <summary>
-/// Extension methods for configuring MassTransit with RabbitMQ and the EF Core
-/// transactional outbox (Bus Outbox).
+/// Extension methods for configuring MassTransit with RabbitMQ: the platform JSON policy, one queue per
+/// consumer per service, the configurable consumer retry policy (<see cref="ConsumerRetryOptions"/>) on every
+/// endpoint, and — for a service that publishes — the EF Core transactional outbox (Bus Outbox).
 /// </summary>
 public static class MassTransitExtensions
 {
@@ -21,7 +22,8 @@ public static class MassTransitExtensions
     /// <c>modelBuilder.AddTransactionalOutboxEntities()</c> in OnModelCreating.
     /// Consumers are registered via <paramref name="configureConsumers"/> and their
     /// receive endpoints are configured with <c>ConfigureEndpoints</c> (routing by
-    /// message type). Producers need no explicit registration — publishing via
+    /// message type), each with the consumer retry policy from <c>Messaging:Retry</c>.
+    /// Producers need no explicit registration — publishing via
     /// <c>IPublishEndpoint</c> routes by message type through the exchange.
     /// </summary>
     public static IServiceCollection AddPlatformMassTransit<TContext>(
@@ -42,28 +44,53 @@ public static class MassTransitExtensions
                 o.UseBusOutbox();
             });
 
-            x.UsingRabbitMq((ctx, cfg) =>
-            {
-                cfg.Host(rabbitMqHost);
-
-                // The bus serializes with the one platform JSON policy (resolved from DI; falls back to
-                // the defaults if AddPlatformJson was not called), so bus payloads match HTTP and SignalR.
-                cfg.ConfigureJsonSerializerOptions(options =>
-                {
-                    (ctx.GetService<PlatformJsonPolicy>() ?? PlatformJsonPolicy.Default).Apply(options);
-                    return options;
-                });
-
-                // Include the namespace in endpoint names so each service gets its own
-                // queue per consumer. Without this, two services consuming the same
-                // message type (e.g. OrderPlaced in Billing + Shipping) would share
-                // one queue and round-robin messages — only one of them would receive
-                // each event. The namespace already contains the service name, so
-                // endpoint names become unique per service automatically.
-                cfg.ConfigureEndpoints(ctx, new DefaultEndpointNameFormatter(includeNamespace: true));
-            });
+            ConsumerRetry.Register(services, x);
+            x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
         });
 
         return services;
+    }
+
+    /// <summary>
+    /// Adds MassTransit with RabbitMQ for a consumer-only service (it publishes nothing, so it needs no
+    /// outbox): the same JSON policy, endpoint naming and consumer retry policy as
+    /// <see cref="AddPlatformMassTransit{TContext}"/>.
+    /// </summary>
+    public static IServiceCollection AddPlatformMassTransitConsumers(
+        this IServiceCollection services,
+        string rabbitMqHost,
+        Action<IBusRegistrationConfigurator> configureConsumers)
+    {
+        services.AddMassTransit(x =>
+        {
+            configureConsumers(x);
+
+            ConsumerRetry.Register(services, x);
+            x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
+        });
+
+        return services;
+    }
+
+    private static void ConfigureRabbitMq(
+        IBusRegistrationContext ctx, IRabbitMqBusFactoryConfigurator cfg, string rabbitMqHost)
+    {
+        cfg.Host(rabbitMqHost);
+
+        // The bus serializes with the one platform JSON policy (resolved from DI; falls back to
+        // the defaults if AddPlatformJson was not called), so bus payloads match HTTP and SignalR.
+        cfg.ConfigureJsonSerializerOptions(options =>
+        {
+            (ctx.GetService<PlatformJsonPolicy>() ?? PlatformJsonPolicy.Default).Apply(options);
+            return options;
+        });
+
+        // Include the namespace in endpoint names so each service gets its own
+        // queue per consumer. Without this, two services consuming the same
+        // message type (e.g. OrderPlaced in Billing + Shipping) would share
+        // one queue and round-robin messages — only one of them would receive
+        // each event. The namespace already contains the service name, so
+        // endpoint names become unique per service automatically.
+        cfg.ConfigureEndpoints(ctx, new DefaultEndpointNameFormatter(includeNamespace: true));
     }
 }

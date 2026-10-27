@@ -1,34 +1,53 @@
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
 
 namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
-/// Starts one real PostgreSQL container and one real Redis container for the whole
+/// Starts one real PostgreSQL, one real Redis and one real RabbitMQ container for the whole
 /// assembly and creates the test schema once. Interceptor tests build their own
 /// DbContext (with the specific interceptor under test) against the shared Postgres
-/// connection; caching tests use the shared Redis connection. Unique ids/keys per test.
+/// connection; caching tests use the shared Redis connection; messaging tests build their
+/// own bus host against the shared broker. Unique ids/keys per test.
 /// </summary>
 [SetUpFixture]
 public sealed class IntegrationTestFixture
 {
+    public const string BrokerUser = "platform";
+    public const string BrokerPassword = "platform";
+    private const int BrokerManagementPort = 15672;
+
     private static PostgreSqlContainer _postgres = null!;
     private static RedisContainer _redis = null!;
+    private static RabbitMqContainer _rabbitMq = null!;
 
     public static string ConnectionString { get; private set; } = null!;
 
     public static string RedisConnectionString { get; private set; } = null!;
+
+    public static string RabbitMqConnectionString { get; private set; } = null!;
+
+    /// <summary>The broker's management API (queue depths), authenticated with <see cref="BrokerUser"/>.</summary>
+    public static Uri RabbitMqManagementUri { get; private set; } = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
         _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
         _redis = new RedisBuilder("redis:7-alpine").Build();
-        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync());
+        _rabbitMq = new RabbitMqBuilder("rabbitmq:3-management")
+            .WithUsername(BrokerUser)
+            .WithPassword(BrokerPassword)
+            .WithPortBinding(BrokerManagementPort, true)
+            .Build();
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
         ConnectionString = _postgres.GetConnectionString();
         RedisConnectionString = _redis.GetConnectionString();
+        RabbitMqConnectionString = _rabbitMq.GetConnectionString();
+        RabbitMqManagementUri = new Uri($"http://{_rabbitMq.Hostname}:{_rabbitMq.GetMappedPublicPort(BrokerManagementPort)}");
 
         await using var ctx = TestDb.Create(ConnectionString);
         await ctx.Database.EnsureCreatedAsync();
@@ -45,6 +64,11 @@ public sealed class IntegrationTestFixture
         if (_redis is not null)
         {
             await _redis.DisposeAsync();
+        }
+
+        if (_rabbitMq is not null)
+        {
+            await _rabbitMq.DisposeAsync();
         }
     }
 }

@@ -1,0 +1,225 @@
+using System.Collections.Concurrent;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using MassTransit;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NUnit.Framework;
+using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Messaging;
+
+namespace Platform.Shared.IntegrationTests;
+
+/// <summary>
+/// Proves the consumer retry policy against a real RabbitMQ broker, with the ladder taken from configuration
+/// (<c>Messaging:Retry:Intervals</c>) the way a service sets it: a transient failure is retried until it
+/// succeeds; a permanent one uses up exactly the configured retries, faults and lands in the endpoint's
+/// <c>_error</c> queue; a domain rejection is not retried; a bad ladder stops the service at startup.
+/// </summary>
+[TestFixture]
+public sealed class ConsumerRetryTests
+{
+    // Two retries, short enough for a test; the count of entries is the count of retries.
+    private static readonly string[] Ladder = ["00:00:00.050", "00:00:00.100"];
+
+    private IHost _host = null!;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        _host = BuildHost(new Dictionary<string, string?>
+        {
+            ["Messaging:Retry:Intervals:0"] = Ladder[0],
+            ["Messaging:Retry:Intervals:1"] = Ladder[1]
+        });
+        await _host.StartAsync();
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        if (_host is not null)
+        {
+            await _host.StopAsync();
+            _host.Dispose();
+        }
+    }
+
+    private static IHost BuildHost(Dictionary<string, string?> settings)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Configuration.AddInMemoryCollection(settings);
+        builder.Services.AddPlatformMassTransitConsumers(IntegrationTestFixture.RabbitMqConnectionString, bus =>
+        {
+            bus.AddConsumer<FlakyConsumer>();
+            bus.AddConsumer<BrokenConsumer>();
+            bus.AddConsumer<RejectingConsumer>();
+            bus.AddConsumer<FaultRecorder>();
+        });
+
+        // Publish only once every queue is bound, or the first messages would have nowhere to go.
+        builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
+        return builder.Build();
+    }
+
+    private Task PublishAsync<T>(T message) where T : class
+        => _host.Services.GetRequiredService<IBus>().Publish(message);
+
+    [Test]
+    public async Task TransientFailure_ShouldBeRetried_UntilItSucceeds()
+    {
+        var id = Guid.NewGuid();
+
+        await PublishAsync(new FlakyMessage(id, FailTimes: 2));
+
+        (await Eventually.TrueAsync(() => FlakyConsumer.Succeeded.ContainsKey(id))).Should().BeTrue();
+        Attempts.Of(id).Should().Be(3, "two failures, then the second retry succeeds");
+    }
+
+    [Test]
+    public async Task PermanentFailure_ShouldUseUpTheConfiguredRetries_ThenLandInTheErrorQueue()
+    {
+        var id = Guid.NewGuid();
+
+        await PublishAsync(new BrokenMessage(id));
+
+        (await Eventually.TrueAsync(() => FaultRecorder.Faulted.ContainsKey(id))).Should().BeTrue("MassTransit gives up and publishes a Fault");
+        Attempts.Of(id).Should().Be(1 + Ladder.Length, "one delivery plus one retry per configured interval");
+        (await Eventually.TrueAsync(async () => await ErrorQueueDepthAsync<BrokenConsumer>() > 0, TimeSpan.FromSeconds(30)))
+            .Should().BeTrue("the exhausted message is kept in the endpoint's _error queue for an operator");
+    }
+
+    [Test]
+    public async Task DomainRejection_ShouldNotBeRetried()
+    {
+        var id = Guid.NewGuid();
+
+        await PublishAsync(new RejectedMessage(id));
+
+        (await Eventually.TrueAsync(() => FaultRecorder.Faulted.ContainsKey(id))).Should().BeTrue();
+        Attempts.Of(id).Should().Be(1, "a broken business rule fails the same way every time");
+    }
+
+    [Test]
+    public async Task InvalidLadder_ShouldStopTheServiceAtStartup()
+    {
+        using var host = BuildHost(new Dictionary<string, string?> { ["Messaging:Retry:Intervals:0"] = "00:05:00" });
+
+        var act = () => host.StartAsync();
+
+        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("Messaging:Retry:Intervals");
+    }
+
+    /// <summary>Messages in the consumer's <c>_error</c> queue, read from the RabbitMQ management API.</summary>
+    private static async Task<int> ErrorQueueDepthAsync<TConsumer>() where TConsumer : class, IConsumer
+    {
+        var queue = new DefaultEndpointNameFormatter(includeNamespace: true).Consumer<TConsumer>() + "_error";
+        using var http = new HttpClient { BaseAddress = IntegrationTestFixture.RabbitMqManagementUri };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(
+            Encoding.ASCII.GetBytes($"{IntegrationTestFixture.BrokerUser}:{IntegrationTestFixture.BrokerPassword}")));
+
+        var response = await http.GetAsync($"/api/queues/%2F/{Uri.EscapeDataString(queue)}");
+        if (!response.IsSuccessStatusCode)
+        {
+            return 0;
+        }
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Number
+            ? messages.GetInt32()
+            : 0;
+    }
+}
+
+/// <summary>Polls a condition until it holds or the timeout (default 20 s) passes — for asynchronous delivery.</summary>
+internal static class Eventually
+{
+    public static Task<bool> TrueAsync(Func<bool> condition, TimeSpan? timeout = null)
+        => TrueAsync(() => Task.FromResult(condition()), timeout);
+
+    public static async Task<bool> TrueAsync(Func<Task<bool>> condition, TimeSpan? timeout = null)
+    {
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(20));
+        while (DateTime.UtcNow < deadline)
+        {
+            if (await condition())
+            {
+                return true;
+            }
+
+            await Task.Delay(100);
+        }
+
+        return false;
+    }
+}
+
+public sealed record FlakyMessage(Guid Id, int FailTimes);
+
+public sealed record BrokenMessage(Guid Id);
+
+public sealed record RejectedMessage(Guid Id);
+
+/// <summary>How many times each message reached its consumer.</summary>
+internal static class Attempts
+{
+    private static readonly ConcurrentDictionary<Guid, int> Counts = new();
+
+    public static int Record(Guid id) => Counts.AddOrUpdate(id, 1, (_, count) => count + 1);
+
+    public static int Of(Guid id) => Counts.GetValueOrDefault(id);
+}
+
+public sealed class FlakyConsumer : IConsumer<FlakyMessage>
+{
+    public static readonly ConcurrentDictionary<Guid, bool> Succeeded = new();
+
+    public Task Consume(ConsumeContext<FlakyMessage> context)
+    {
+        if (Attempts.Record(context.Message.Id) <= context.Message.FailTimes)
+        {
+            throw new InvalidOperationException("A dependency blipped.");
+        }
+
+        Succeeded[context.Message.Id] = true;
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class BrokenConsumer : IConsumer<BrokenMessage>
+{
+    public Task Consume(ConsumeContext<BrokenMessage> context)
+    {
+        Attempts.Record(context.Message.Id);
+        throw new InvalidOperationException("The dependency is down.");
+    }
+}
+
+public sealed class RejectingConsumer : IConsumer<RejectedMessage>
+{
+    public Task Consume(ConsumeContext<RejectedMessage> context)
+    {
+        Attempts.Record(context.Message.Id);
+        throw new DomainException("Sample.Rejected", "A business rule rejects this message.");
+    }
+}
+
+public sealed class FaultRecorder : IConsumer<Fault<BrokenMessage>>, IConsumer<Fault<RejectedMessage>>
+{
+    public static readonly ConcurrentDictionary<Guid, bool> Faulted = new();
+
+    public Task Consume(ConsumeContext<Fault<BrokenMessage>> context)
+    {
+        Faulted[context.Message.Message.Id] = true;
+        return Task.CompletedTask;
+    }
+
+    public Task Consume(ConsumeContext<Fault<RejectedMessage>> context)
+    {
+        Faulted[context.Message.Message.Id] = true;
+        return Task.CompletedTask;
+    }
+}
