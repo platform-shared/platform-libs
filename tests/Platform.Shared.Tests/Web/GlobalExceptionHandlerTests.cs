@@ -34,7 +34,22 @@ public class GlobalExceptionHandlerTests
         app.UseExceptionHandler();
 
         app.MapGet("/fluent-validation", IResult () =>
-            throw new ValidationException([new ValidationFailure("Email", "Email is required")]));
+            throw new ValidationException([new ValidationFailure("Email", "Email is required") { ErrorCode = "NotEmptyValidator" }]));
+        app.MapGet("/fluent-validation-rich", IResult () => throw new ValidationException(
+        [
+            new ValidationFailure("Lines[2].Options[0].Quantity", "Quantity must be at least 0", 99)
+            {
+                ErrorCode = "GreaterThanOrEqualValidator",
+                FormattedMessagePlaceholderValues = new Dictionary<string, object>
+                {
+                    ["PropertyName"] = "Quantity",
+                    ["PropertyValue"] = -5,
+                    ["ComparisonValue"] = 0
+                }
+            },
+            new ValidationFailure("ShippingAddress", "An order needs a shipping address.") { ErrorCode = "Order.ShippingAddressRequired" },
+            new ValidationFailure("", "The request is inconsistent.") { ErrorCode = "PredicateValidator" }
+        ]));
         app.MapGet("/domain-not-found", IResult () =>
             throw new DomainException("Order.NotFound", "Order not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/domain-conflict", IResult () =>
@@ -57,13 +72,39 @@ public class GlobalExceptionHandlerTests
     }
 
     [Test]
-    public async Task FluentValidation_ShouldReturn400_WithErrors()
+    public async Task FluentValidation_ShouldReturn400_WithAListOfFieldErrors()
     {
         var (status, body) = await CallAsync("/fluent-validation");
 
         status.Should().Be(HttpStatusCode.BadRequest);
         body.GetProperty("errorCode").GetString().Should().Be("General.Validation");
-        body.GetProperty("errors").GetProperty("Email")[0].GetString().Should().Be("Email is required");
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        error.GetProperty("field").GetString().Should().Be("email", "the field is named the way the client sent it (camelCase)");
+        error.GetProperty("code").GetString().Should().Be("Validation.NotEmpty", "a built-in validator maps to a stable code");
+        error.GetProperty("message").GetString().Should().Be("Email is required");
+    }
+
+    [Test]
+    public async Task FluentValidation_ShouldMapPathsCodesAndParams_ForTheFrontend()
+    {
+        var (_, body) = await CallAsync("/fluent-validation-rich");
+
+        var errors = body.GetProperty("errors").EnumerateArray().ToList();
+        errors.Should().HaveCount(3);
+
+        errors[0].GetProperty("field").GetString().Should().Be("lines[2].options[0].quantity", "nested paths and indexers survive, each segment camelCased");
+        errors[0].GetProperty("code").GetString().Should().Be("Validation.GreaterThanOrEqual");
+        var parameters = errors[0].GetProperty("params");
+        parameters.GetProperty("comparisonValue").GetInt32().Should().Be(0, "rule values travel for the localized message");
+        parameters.TryGetProperty("propertyValue", out _).Should().BeFalse("the user's own input is never echoed back");
+        parameters.TryGetProperty("propertyName", out _).Should().BeFalse();
+
+        errors[1].GetProperty("field").GetString().Should().Be("shippingAddress");
+        errors[1].GetProperty("code").GetString().Should().Be("Order.ShippingAddressRequired", "an explicit WithErrorCode is kept as-is");
+        errors[1].GetProperty("params").ValueKind.Should().Be(JsonValueKind.Null);
+
+        errors[2].GetProperty("field").ValueKind.Should().Be(JsonValueKind.Null, "a rule on the whole object names no field");
+        errors[2].GetProperty("code").GetString().Should().Be("Validation.Predicate");
     }
 
     [Test]

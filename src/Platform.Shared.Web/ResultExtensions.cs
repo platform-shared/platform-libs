@@ -25,12 +25,17 @@ public static class ResultExtensions
         var status = PlatformProblem.StatusFor(primary.Kind);
         var problem = PlatformProblem.Create(status, primary.Message, primary.Code, primary.Parameters, http);
 
-        // More than one error (e.g. a batch): keep the primary as the headline and list the rest.
+        // More than one error (e.g. a batch): keep the primary as the headline and list all of them in the
+        // same ProblemError shape the validation path uses (no field — domain errors are not per-field).
         if (errors.Count > 1)
         {
-            problem.Extensions["errors"] = errors
-                .Select(e => new { code = e.Code, message = e.Message, @params = e.Parameters })
-                .ToArray();
+            PlatformProblem.AddErrors(problem, errors
+                .Select(e => new ProblemError(
+                    null,
+                    e.Code,
+                    e.Message,
+                    e.Parameters?.ToDictionary(p => p.Key, p => (object?)p.Value)))
+                .ToList());
         }
 
         return Results.Problem(problem);

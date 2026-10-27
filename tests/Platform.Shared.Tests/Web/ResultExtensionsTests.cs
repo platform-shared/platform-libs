@@ -40,6 +40,11 @@ public class ResultExtensionsTests
             "Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound)).ToProblem(http));
         app.MapGet("/forbidden", (HttpContext http) => Result.Failure(new Error(
             "Sample.Forbidden", "Forbidden", kind: DomainErrorKind.Forbidden)).ToProblem(http));
+        app.MapGet("/several", (HttpContext http) => Result.Failure(
+        [
+            new Error("Sample.First", "First problem", new Dictionary<string, object> { ["row"] = 1 }, DomainErrorKind.Validation),
+            new Error("Sample.Second", "Second problem", kind: DomainErrorKind.Validation)
+        ]).ToProblem(http));
 
         return app;
     }
@@ -100,5 +105,19 @@ public class ResultExtensionsTests
 
         status.Should().Be(HttpStatusCode.Forbidden);
         body.GetProperty("errorCode").GetString().Should().Be("Sample.Forbidden");
+    }
+
+    [Test]
+    public async Task SeveralErrors_ShouldListThemInTheSameShapeAsValidation()
+    {
+        var (status, body) = await CallAsync("/several");
+
+        status.Should().Be(HttpStatusCode.UnprocessableEntity);
+        body.GetProperty("errorCode").GetString().Should().Be("Sample.First", "the first error is the headline");
+        var errors = body.GetProperty("errors").EnumerateArray().ToList();
+        errors.Select(e => e.GetProperty("code").GetString()).Should().Equal("Sample.First", "Sample.Second");
+        errors[0].GetProperty("field").ValueKind.Should().Be(JsonValueKind.Null, "domain errors are not about one field");
+        errors[0].GetProperty("params").GetProperty("row").GetInt32().Should().Be(1);
+        errors[1].GetProperty("message").GetString().Should().Be("Second problem");
     }
 }

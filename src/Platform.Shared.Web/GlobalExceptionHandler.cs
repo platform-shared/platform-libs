@@ -23,24 +23,21 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
         int statusCode; string title; string errorCode;
-        Dictionary<string, string[]>? errors = null;
+        IReadOnlyList<ProblemError>? errors = null;
         IReadOnlyDictionary<string, object>? parameters = null;
 
         switch (exception)
         {
             // FluentValidation is what the Application ValidationBehavior throws (not the
-            // DataAnnotations type) — this is the common 400 path for request validation.
+            // DataAnnotations type) — this is the common 400 path for request validation. Each failure
+            // becomes a ProblemError: camelCase field path, stable code, placeholder params.
             case FluentValidation.ValidationException fvex:
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
-                errors = fvex.Errors
-                    .GroupBy(e => e.PropertyName)
-                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray());
+                errors = ValidationErrors.From(fvex.Errors);
                 break;
             case ValidationException vex:
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
-                errors = vex.ValidationResult?.MemberNames
-                    .ToDictionary(m => m, _ => new[] { vex.ValidationResult!.ErrorMessage ?? "Invalid value" })
-                    ?? [];
+                errors = ValidationErrors.From(vex.ValidationResult);
                 break;
             // Optimistic concurrency (xmin) lost-update → 409 (blueprint §10.3).
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
@@ -73,11 +70,7 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
         }
 
         var problem = PlatformProblem.Create(statusCode, title, errorCode, parameters, httpContext);
-
-        if (errors is { Count: > 0 })
-        {
-            problem.Extensions["errors"] = errors;
-        }
+        PlatformProblem.AddErrors(problem, errors);
 
         if (env.IsDevelopment())
         {
