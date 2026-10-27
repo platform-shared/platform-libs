@@ -1,31 +1,34 @@
 # repository-platform-libs — AI Agent Instructions
 
 ## Project Type
-**.NET 9 Shared Library repository** — publishes NuGet packages to GitHub Packages.
+**.NET 10 Shared Library repository** — publishes NuGet packages to GitHub Packages.
 
 ## Purpose
-Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities (base classes, interceptors, helpers) for .NET microservices. Provides capabilities, never domain features.
+Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities (base classes, interceptors, helpers) for .NET microservices. Provides capabilities, never domain features. Product-agnostic: product-specific integration events live in each product's own contracts package, not here.
 
 ## Technology Stack
 - **Runtime:** .NET 10, C# 14
 - **Persistence:** EF Core 10, Npgsql (PostgreSQL 16+), xmin concurrency
-- **Messaging:** MassTransit 8.3 + RabbitMQ (Transactional Outbox)
-- **CQRS:** MediatR 12.4 (commands/queries only, NOT notifications)
-- **Storage:** AWSSDK.S3 (S3-compatible API; MinIO in all environments)
-- **Validation:** FluentValidation
-- **Testing:** NUnit 4, FluentAssertions 7, Testcontainers (PostgreSQL)
+- **Messaging:** MassTransit 8.3.4 + RabbitMQ (Transactional Outbox)
+- **CQRS:** MediatR 12.4.1 (commands/queries only, NOT notifications)
+- **Caching:** Redis via StackExchange.Redis
+- **Storage:** AWSSDK.S3 3.7.412 (S3-compatible API; MinIO in all environments)
+- **Validation:** FluentValidation 12.2
+- **Testing:** NUnit 4, FluentAssertions 7.2.2, Testcontainers (PostgreSQL, Redis)
 - **CI/CD:** GitHub Actions → NuGet push to GitHub Packages (lockstep versioning)
+- **License-pinned — do NOT upgrade:** MassTransit 8.3.4, MediatR 12.4.1, FluentAssertions 7.2.2, AWSSDK.S3 3.7.412
 
 ## Libraries & Dependencies
 | Library | Depends On | Key Contents |
 |---|---|---|
-| `Platform.Shared.Kernel` | None | Entity, AggregateRoot, IDomainEvent, Result, Error, IAuditable, ISoftDeletable, IStatefulEntity, DomainException |
-| `Platform.Shared.Contracts` | Kernel | IntegrationEvent base, all RabbitMQ integration event records |
-| `Platform.Shared.Infrastructure` | Kernel + EF Core + MassTransit + Npgsql | AuditableInterceptor, SoftDeleteInterceptor, StateHistoryInterceptor, DomainEventDispatcherInterceptor, IDomainEventMapper, BaseEntityTypeConfiguration, MigrationExtensions |
-| `Platform.Shared.Web` | Kernel + ASP.NET Core | GlobalExceptionHandler (IExceptionHandler), PageResult, HealthChecks, ProblemDetails, OpenAPI, RateLimitingExtensions |
-| `Platform.Shared.Security` | Kernel + ASP.NET Core Auth | IUserContext, PlatformAdminRequirement+Handler, JWT helpers |
-| `Platform.Shared.Messaging` | Kernel + MassTransit + RabbitMQ | MassTransit RabbitMQ config, ConsumerDefinition base, MessageHeaders |
-| `Platform.Shared.Storage` | Kernel + AWSSDK.S3 | IObjectStorageClient, S3ObjectStorageClient, StorageBuckets, StorageFolders |
+| `Platform.Shared.Kernel` | None | Entity, AggregateRoot, IDomainEvent, Result, Error, DomainException + DomainErrorKind, GuidV7, IAuditable, ISoftDeletable, IStatefulEntity, ICommand; PlatformJson + PlatformJsonPolicy (the one JSON policy) |
+| `Platform.Shared.Contracts` | Kernel | The generic `IntegrationEvent` envelope only (EventId / OccurredAtUtc / TraceId / CorrelationId) |
+| `Platform.Shared.Infrastructure` | Kernel + Contracts + Caching + EF Core + MassTransit + Npgsql | Interceptors (Auditable, SoftDelete, StateHistory, DomainEventDispatcher), IDomainEventMapper, base EF configurations, MigrateWithAdvisoryLock, `AddPlatformDbContext`; MediatR behaviors via `AddPlatformBehaviors` (LoggingBehavior, SaveChangesBehavior, CacheInvalidationBehavior) |
+| `Platform.Shared.Web` | Kernel + ASP.NET Core | GlobalExceptionHandler (IExceptionHandler → ProblemDetails with errorCode/params/traceId), ResultExtensions.ToProblem, PageResult, health checks, OpenAPI, RateLimitingExtensions, LoggingExtensions (Serilog), `AddPlatformJson` / `AddPlatformJsonProtocol`, `MapPlatformVersion` (`GET /version`) |
+| `Platform.Shared.Security` | Kernel + ASP.NET Core Auth | `AddPlatformSecurity` (local JWT validation), IUserContext, `platform.admin` requirement + handler |
+| `Platform.Shared.Messaging` | Kernel + MassTransit + RabbitMQ | `AddPlatformMassTransit` (RabbitMQ + EF outbox, serializer from the platform JSON policy), consumer helpers |
+| `Platform.Shared.Storage` | Kernel + AWSSDK.S3 | IObjectStorageClient, S3ObjectStorageClient, StorageBuckets, StorageFolders, `AddPlatformObjectStorage` |
+| `Platform.Shared.Caching` | Kernel + StackExchange.Redis | `AddPlatformRedis`, IPlatformCache (typed cache-aside), CacheKey, ICacheEvictionCollector (after-commit eviction) |
 
 ## Forbidden Patterns
 - **AutoMapper** — use explicit static factory methods (`FromEntity()`) instead; no "magic" object-to-object mappers
@@ -51,17 +54,19 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 
 ## Naming Conventions
 - Repository: `repository-<name>` (kebab-case)
-- .NET Solution: `<Product>.<Service>Service.sln` (PascalCase with platform prefix)
-- .NET Project — Service layer: `<Product>.<Service>Service.Domain` (PascalCase, platform prefix + service + layer)
-- .NET Project — BFF: `<Product>.UserBffService` / `<Product>.AdminBffService`
-- Shared library: `Platform.Shared.Kernel` (no platform prefix — cross-project)
+- .NET Project — Service layer: `<Product>.<Service>Service.Domain` (PascalCase, product prefix + service + layer)
+- .NET Project — BFF: `<Product>.UserBffService.Api` / `<Product>.AdminBffService.Api`
+- Shared library: `Platform.Shared.Kernel` (no product prefix — cross-product)
 - NuGet Package: `Platform.Shared.Kernel` (published to GitHub Packages)
 - Integration event: `<service-name>.<event-name>` (kebab-case)
 - PostgreSQL: `snake_case` for tables, columns, databases, users
 - C# code: PascalCase types/methods, camelCase locals/params, `_camelCase` private fields
 
 ## Versioning
-**Lockstep:** one git tag `vX.Y.Z` → all packages get the same version. CI publishes on tag push.
+**Lockstep:** one git tag `vX.Y.Z` → all packages get the same version. The version lives **only** in the tag (CI packs with `-p:Version` from it) and in `CHANGELOG.md` — never in project files. CI publishes on tag push. Every release gets a CHANGELOG entry (and its compare link) in the release commit.
+
+## Commits
+Conventional Commits, single line: `type(scope): description`; the scope is the package or area (`kernel`, `web`, `caching`, `messaging`, `infrastructure`, …), `deps` for package bumps, `release` for a version cut. No body, no co-author trailer.
 
 ## Build
 ```bash
