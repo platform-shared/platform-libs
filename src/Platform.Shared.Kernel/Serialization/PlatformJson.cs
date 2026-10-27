@@ -21,7 +21,10 @@ public static class PlatformJson
     {
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.PropertyNameCaseInsensitive = true;
-        options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+        // Nulls are written explicitly: a nullable property is always present (as `null`), so payloads
+        // match the schemas generated from the C# contracts (`T | null`, required). Set explicitly
+        // because the policy is stamped onto framework-owned options whose own default may differ.
+        options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
         if (!options.Converters.Any(c => c is JsonStringEnumConverter))
         {
             options.Converters.Add(new JsonStringEnumConverter());

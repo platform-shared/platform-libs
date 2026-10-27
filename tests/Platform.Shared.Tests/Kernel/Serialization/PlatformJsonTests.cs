@@ -8,7 +8,7 @@ namespace Platform.Shared.Tests.Kernel.Serialization;
 
 /// <summary>
 /// Verifies the canonical platform JSON policy: camelCase names, case-insensitive reads,
-/// null-skipping writes and enums as strings — the single shape every channel must share.
+/// explicit nulls on write and enums as strings — the single shape every channel must share.
 /// </summary>
 [TestFixture]
 public class PlatformJsonTests
@@ -18,7 +18,7 @@ public class PlatformJsonTests
     private sealed record Card(string Name, Suit Suit, string? Note);
 
     [Test]
-    public void CreateDefault_writes_camelCase_skips_nulls_and_stringifies_enums()
+    public void CreateDefault_writes_camelCase_explicit_nulls_and_stringified_enums()
     {
         var options = PlatformJson.CreateDefault();
 
@@ -26,7 +26,17 @@ public class PlatformJsonTests
 
         json.Should().Contain("\"name\":\"ace\"");
         json.Should().Contain("\"suit\":\"Spades\"");
-        json.Should().NotContain("note");
+        json.Should().Contain("\"note\":null");
+    }
+
+    [Test]
+    public void ApplyDefaults_overrides_a_framework_default_that_skips_nulls()
+    {
+        var options = new JsonSerializerOptions { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
+        PlatformJson.ApplyDefaults(options);
+
+        JsonSerializer.Serialize(new Card("ace", Suit.Spades, null), options).Should().Contain("\"note\":null");
     }
 
     [Test]
@@ -59,7 +69,7 @@ public class PlatformJsonTests
 
         options.PropertyNamingPolicy.Should().Be(JsonNamingPolicy.CamelCase);
         options.PropertyNameCaseInsensitive.Should().BeTrue();
-        options.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.WhenWritingNull);
+        options.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.Never);
         options.Converters.OfType<JsonStringEnumConverter>().Should().ContainSingle();
     }
 }

@@ -27,7 +27,7 @@ public class JsonExtensionsTests
 
         options.PropertyNamingPolicy.Should().Be(JsonNamingPolicy.CamelCase);
         options.PropertyNameCaseInsensitive.Should().BeTrue();
-        options.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.WhenWritingNull);
+        options.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.Never);
         options.Converters.OfType<JsonStringEnumConverter>().Should().ContainSingle();
     }
 
@@ -78,7 +78,7 @@ public class JsonExtensionsTests
         var payload = provider.GetRequiredService<IOptions<JsonHubProtocolOptions>>().Value.PayloadSerializerOptions;
 
         payload.PropertyNamingPolicy.Should().Be(JsonNamingPolicy.CamelCase);
-        payload.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.WhenWritingNull);
+        payload.DefaultIgnoreCondition.Should().Be(JsonIgnoreCondition.Never);
         payload.Converters.OfType<JsonStringEnumConverter>().Should().ContainSingle();
         payload.WriteIndented.Should().BeTrue("the central override reaches SignalR too");
     }
