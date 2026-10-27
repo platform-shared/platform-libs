@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -31,9 +33,11 @@ public class RateLimitingTests
             })
             .Build();
 
+        builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformRateLimiting(config);
 
         var app = builder.Build();
+        app.UsePlatformWeb();
         app.UsePlatformRateLimiting();
 
         app.MapGet("/api/read", () => Results.Ok());
@@ -69,6 +73,24 @@ public class RateLimitingTests
 
         var third = await client.PostAsync("/api/write", null);
         third.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Test]
+    public async Task Rejection_ShouldSayWhenToRetry_InAProblemBody()
+    {
+        await using var app = BuildApp(permitLimit: 1, windowSeconds: 30);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        await client.PostAsync("/api/write", null);
+        var rejected = await client.PostAsync("/api/write", null);
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        rejected.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero)
+            .And.BeLessThanOrEqualTo(TimeSpan.FromSeconds(30), "the client waits until the window resets, no longer");
+        var body = await rejected.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("errorCode").GetString().Should().Be("General.TooManyRequests");
+        body.GetProperty("traceId").GetString().Should().NotBeNullOrEmpty();
     }
 
     [Test]
