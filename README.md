@@ -6,13 +6,14 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 
 | Package | Description | Dependencies |
 |---|---|---|
-| `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, ValueObject, Result, DomainEvent | None |
-| `Platform.Shared.Contracts` | RabbitMQ integration event contracts | Kernel |
-| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory), base configurations | Kernel, EF Core, MassTransit, Npgsql |
-| `Platform.Shared.Web` | ASP.NET Core helpers: ProblemDetails, Health Checks, Pagination, Rate Limiting | Kernel, ASP.NET Core |
-| `Platform.Shared.Security` | Auth primitives: IUserContext, platform.admin handler, JWT config | Kernel, ASP.NET Core Auth |
-| `Platform.Shared.Messaging` | MassTransit/RabbitMQ configuration helpers | Kernel, MassTransit |
+| `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy | None |
+| `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
+| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory, SoftDelete), base configurations, MediatR behaviors (logging, save-changes, cache invalidation) | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql |
+| `Platform.Shared.Web` | ASP.NET Core helpers: ProblemDetails error contract, Health Checks, Pagination, Rate Limiting, JSON policy wiring, `/version` | Kernel, ASP.NET Core |
+| `Platform.Shared.Security` | Auth primitives: local JWT validation, IUserContext, platform.admin handler | Kernel, ASP.NET Core Auth |
+| `Platform.Shared.Messaging` | MassTransit/RabbitMQ configuration helpers (EF outbox) | Kernel, MassTransit |
 | `Platform.Shared.Storage` | S3-compatible object storage abstraction (MinIO ready) | Kernel, AWSSDK.S3 |
+| `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis |
 
 ## Build
 
