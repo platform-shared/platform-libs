@@ -145,7 +145,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/platform-shared/platform-libs/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/platform-shared/platform-libs/compare/v1.6.12...v1.7.0
 [1.6.12]: https://github.com/platform-shared/platform-libs/compare/v1.6.11...v1.6.12
