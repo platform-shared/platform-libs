@@ -18,6 +18,8 @@
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.EntityFrameworkCore" />
     <PackageReference Include="MediatR" />
+    <!-- ValidationBehavior runs the services' FluentValidation validators in the MediatR pipeline. -->
+    <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
