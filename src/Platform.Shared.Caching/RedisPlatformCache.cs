@@ -5,15 +5,17 @@ using StackExchange.Redis;
 namespace Platform.Shared.Caching;
 
 /// <summary>
-/// <see cref="IPlatformCache"/> backed by the shared Redis connection. Values are
-/// serialized with the web-defaults JSON options (camelCase, case-insensitive).
-/// StackExchange.Redis drives cancellation through its own connection timeouts, so
-/// the <see cref="CancellationToken"/> is honoured on entry only.
+/// <see cref="IPlatformCache"/> backed by the shared Redis connection. Values are serialized with the
+/// injected platform JSON policy (the one <see cref="JsonSerializerOptions"/> registered by
+/// <c>AddPlatformJson</c>), so cached shapes match every other channel. StackExchange.Redis drives
+/// cancellation through its own connection timeouts, so the <see cref="CancellationToken"/> is honoured
+/// on entry only.
 /// </summary>
-public sealed class RedisPlatformCache(IConnectionMultiplexer connection, ILogger<RedisPlatformCache> logger) : IPlatformCache
+public sealed class RedisPlatformCache(
+    IConnectionMultiplexer connection,
+    ILogger<RedisPlatformCache> logger,
+    JsonSerializerOptions serializerOptions) : IPlatformCache
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
-
     private IDatabase Db => connection.GetDatabase();
 
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
@@ -27,13 +29,13 @@ public sealed class RedisPlatformCache(IConnectionMultiplexer connection, ILogge
         }
 
         logger.LogDebug("Cache hit for key {CacheKey}", key);
-        return JsonSerializer.Deserialize<T>((string)value!, SerializerOptions);
+        return JsonSerializer.Deserialize<T>((string)value!, serializerOptions);
     }
 
     public Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var payload = JsonSerializer.Serialize(value, SerializerOptions);
+        var payload = JsonSerializer.Serialize(value, serializerOptions);
         return Db.StringSetAsync(key, payload, ttl);
     }
 

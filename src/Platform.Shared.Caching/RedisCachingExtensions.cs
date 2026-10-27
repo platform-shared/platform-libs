@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Platform.Shared.Kernel.Serialization;
 using StackExchange.Redis;
 
 namespace Platform.Shared.Caching;
@@ -37,6 +39,10 @@ public static class RedisCachingExtensions
         // IDistributedCache rides the same multiplexer — no second connection.
         services.AddStackExchangeRedisCache(cache =>
             cache.ConnectionMultiplexerFactory = () => Task.FromResult<IConnectionMultiplexer>(multiplexer));
+
+        // The cache serializes with the shared platform JSON policy. AddPlatformJson registers the
+        // authoritative instance; this fallback keeps the cache self-sufficient if it was not called.
+        services.TryAddSingleton(PlatformJson.CreateDefault());
 
         services.AddSingleton<IPlatformCache, RedisPlatformCache>();
         services.AddScoped<ICacheEvictionCollector, CacheEvictionCollector>();

@@ -1,0 +1,38 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Platform.Shared.Kernel.Serialization;
+
+/// <summary>
+/// The platform's single, canonical JSON policy. Every place that (de)serializes JSON — HTTP
+/// (Minimal API), the message bus (MassTransit), SignalR, the Redis cache and a service's own components —
+/// applies THIS policy, so a payload written on one channel always reads back identically on another.
+/// These settings are the DEFAULT; an application overrides them centrally, in one place, via
+/// <c>AddPlatformJson(configure)</c>. No component bakes its own ad-hoc options.
+/// </summary>
+public static class PlatformJson
+{
+    /// <summary>
+    /// Stamps the canonical defaults onto an existing options instance. Frameworks (ASP.NET, MassTransit,
+    /// SignalR) own their own <see cref="JsonSerializerOptions"/>, so the policy is applied in place
+    /// rather than replacing the instance (preserving any converters the framework added itself).
+    /// </summary>
+    public static void ApplyDefaults(JsonSerializerOptions options)
+    {
+        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.PropertyNameCaseInsensitive = true;
+        options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+        if (!options.Converters.Any(c => c is JsonStringEnumConverter))
+        {
+            options.Converters.Add(new JsonStringEnumConverter());
+        }
+    }
+
+    /// <summary>A fresh options instance with the canonical defaults applied.</summary>
+    public static JsonSerializerOptions CreateDefault()
+    {
+        var options = new JsonSerializerOptions();
+        ApplyDefaults(options);
+        return options;
+    }
+}

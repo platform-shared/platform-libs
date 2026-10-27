@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 using Platform.Shared.Caching;
+using Platform.Shared.Kernel.Serialization;
 using StackExchange.Redis;
 
 namespace Platform.Shared.IntegrationTests;
@@ -23,7 +24,10 @@ public sealed class PlatformCacheTests
     private sealed record Payload(Guid Id, string Name);
 
     private static IPlatformCache NewCache()
-        => new RedisPlatformCache(ConnectionMultiplexer.Connect(Conn), NullLogger<RedisPlatformCache>.Instance);
+        => new RedisPlatformCache(
+            ConnectionMultiplexer.Connect(Conn),
+            NullLogger<RedisPlatformCache>.Instance,
+            PlatformJson.CreateDefault());
 
     [Test]
     public async Task Get_missing_key_returns_default()

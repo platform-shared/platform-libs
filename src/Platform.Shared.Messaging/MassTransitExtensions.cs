@@ -2,6 +2,7 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Infrastructure.Persistence;
+using Platform.Shared.Kernel.Serialization;
 
 namespace Platform.Shared.Messaging;
 
@@ -44,6 +45,14 @@ public static class MassTransitExtensions
             x.UsingRabbitMq((ctx, cfg) =>
             {
                 cfg.Host(rabbitMqHost);
+
+                // The bus serializes with the one platform JSON policy (resolved from DI; falls back to
+                // the defaults if AddPlatformJson was not called), so bus payloads match HTTP and SignalR.
+                cfg.ConfigureJsonSerializerOptions(options =>
+                {
+                    (ctx.GetService<PlatformJsonPolicy>() ?? PlatformJsonPolicy.Default).Apply(options);
+                    return options;
+                });
 
                 // Include the namespace in endpoint names so each service gets its own
                 // queue per consumer. Without this, two services consuming the same
