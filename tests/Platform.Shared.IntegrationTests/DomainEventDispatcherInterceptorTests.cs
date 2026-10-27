@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FluentAssertions;
 using MassTransit;
 using MassTransit.Testing;
@@ -47,6 +48,37 @@ public sealed class DomainEventDispatcherInterceptorTests
             published.EventId.Should().NotBe(Guid.Empty, "the interceptor fills the envelope");
 
             aggregate.DomainEvents.Should().BeEmpty("domain events are cleared after dispatch");
+        }
+        finally
+        {
+            await harness.Stop();
+        }
+    }
+
+    [Test]
+    public async Task Envelope_ShouldCarryTheTraceIdOfTheCurrentRequest()
+    {
+        await using var provider = new ServiceCollection()
+            .AddMassTransitTestHarness()
+            .BuildServiceProvider();
+
+        var harness = provider.GetRequiredService<ITestHarness>();
+        await harness.Start();
+        try
+        {
+            // The activity ASP.NET starts for a request (continuing the caller's traceparent).
+            using var request = new Activity("incoming-request").SetIdFormat(ActivityIdFormat.W3C).Start();
+            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper());
+
+            await using (var ctx = TestDb.Create(Conn, interceptor))
+            {
+                ctx.Add(EventfulAggregate.CreateAndRaise("x"));
+                await ctx.SaveChangesAsync();
+            }
+
+            var published = harness.Published.Select<ThingHappenedIntegrationEvent>().First().Context.Message;
+            published.TraceId.Should().Be(request.TraceId.ToString(),
+                "the event carries the request's trace, so a consumer's work is found under the same id in Seq");
         }
         finally
         {
