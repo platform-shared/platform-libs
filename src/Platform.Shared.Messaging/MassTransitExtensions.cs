@@ -23,8 +23,8 @@ public static class MassTransitExtensions
     /// <c>modelBuilder.AddTransactionalOutboxEntities()</c> in OnModelCreating.
     /// Consumers are registered via <paramref name="configureConsumers"/> and their
     /// receive endpoints are configured with <c>ConfigureEndpoints</c> (routing by
-    /// message type), each with the consumer retry policy from <c>Messaging:Retry</c>.
-    /// Producers need no explicit registration — publishing via
+    /// message type), each with the consumer retry policy from <c>Messaging:Retry</c> and the consumer outbox
+    /// (inbox de-duplication + publish on commit). Producers need no explicit registration — publishing via
     /// <c>IPublishEndpoint</c> routes by message type through the exchange.
     /// </summary>
     public static IServiceCollection AddPlatformMassTransit<TContext>(
@@ -47,6 +47,12 @@ public static class MassTransitExtensions
             });
 
             ConsumerRetry.Register(services, x);
+
+            // A consumer commits through the transactional outbox as well: the events its aggregates raise
+            // leave only when its change commits (published from a consumer they would otherwise go straight
+            // to the broker, before the commit), and the inbox recognises a redelivered message by its
+            // MessageId and consumes it once. Added after the retry, so each attempt is its own transaction.
+            x.AddConfigureEndpointsCallback((context, _, endpoint) => endpoint.UseEntityFrameworkOutbox<TContext>(context));
             x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
         });
 

@@ -1,3 +1,4 @@
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -54,7 +55,7 @@ internal sealed class NonStatefulThing : Entity<Guid>
 
 internal sealed record ThingHappened(Guid ThingId) : IDomainEvent;
 
-internal sealed record ThingHappenedIntegrationEvent : IntegrationEvent
+public sealed record ThingHappenedIntegrationEvent : IntegrationEvent
 {
     public Guid ThingId { get; init; }
 }
@@ -66,14 +67,18 @@ internal sealed class EventfulAggregate : AggregateRoot<Guid>
     private EventfulAggregate() { }
     private EventfulAggregate(Guid id, string name) : base(id) => Name = name;
 
-    public static EventfulAggregate CreateAndRaise(string name)
+    public static EventfulAggregate CreateAndRaise(string name) => CreateAndRaise(GuidV7.NewGuid(), name);
+
+    public static EventfulAggregate CreateAndRaise(Guid id, string name)
     {
-        var aggregate = new EventfulAggregate(GuidV7.NewGuid(), name);
+        var aggregate = new EventfulAggregate(id, name);
         aggregate.AddDomainEvent(new ThingHappened(aggregate.Id));
         return aggregate;
     }
 
-    public static EventfulAggregate CreateSilent(string name) => new(GuidV7.NewGuid(), name);
+    public static EventfulAggregate CreateSilent(string name) => CreateSilent(GuidV7.NewGuid(), name);
+
+    public static EventfulAggregate CreateSilent(Guid id, string name) => new(id, name);
 }
 
 /// <summary>Maps the test domain event to a test integration event; everything else → null.</summary>
@@ -115,6 +120,9 @@ internal sealed class TestDbContext(DbContextOptions<TestDbContext> options) : D
         b.Entity<StatefulThing>();
         b.Entity<NonStatefulThing>();
         b.Entity<EventfulAggregate>().Ignore(e => e.DomainEvents);
+
+        // The MassTransit inbox/outbox tables, as every service DbContext has them.
+        b.AddTransactionalOutboxEntities();
     }
 }
 
