@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure.Persistence;
+using Platform.Shared.Testing;
 
 namespace Platform.Shared.IntegrationTests;
 
@@ -32,6 +33,7 @@ public sealed class AuditableInterceptorTests
     [Test]
     public async Task Modified_UpdatesUpdatedFieldsOnly()
     {
+        TestLog.Arrange("an entity saved by user creator");
         var id = Guid.CreateVersion7();
 
         await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("creator"))))
@@ -40,6 +42,7 @@ public sealed class AuditableInterceptorTests
             await ctx.SaveChangesAsync();
         }
 
+        TestLog.Act("user editor renames it in a fresh context");
         await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("editor"))))
         {
             var entity = await ctx.AuditableThings.SingleAsync(x => x.Id == id);
@@ -48,6 +51,7 @@ public sealed class AuditableInterceptorTests
             entity.Rename("changed");
             await ctx.SaveChangesAsync();
 
+            TestLog.Assert("only the updated fields change; created stays with creator");
             entity.CreatedBy.Should().Be("creator", "CreatedBy must not change on update");
             entity.CreatedAtUtc.Should().Be(createdAt);
             entity.UpdatedBy.Should().Be("editor");

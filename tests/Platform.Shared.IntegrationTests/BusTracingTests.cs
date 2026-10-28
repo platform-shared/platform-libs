@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 using Platform.Shared.Messaging;
+using Platform.Shared.Testing;
 
 namespace Platform.Shared.IntegrationTests;
 
@@ -23,6 +24,7 @@ public sealed class BusTracingTests
     public async Task OneTimeSetUp()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.AddPlatformTestLogging();
         builder.Services.AddPlatformMassTransitConsumers(
             IntegrationTestFixture.RabbitMqConnectionString,
             bus => bus.AddConsumer<TracedConsumer>());
@@ -45,11 +47,14 @@ public sealed class BusTracingTests
     [Test]
     public async Task TraceOfThePublishingRequest_ShouldContinueInTheConsumer()
     {
+        TestLog.Arrange("an unrecorded request activity, like the one ASP.NET starts for its logs");
         using var request = new Activity("incoming-request").SetIdFormat(ActivityIdFormat.W3C).Start();
         var id = Guid.NewGuid();
 
+        TestLog.Act("publish a message inside it");
         await _host.Services.GetRequiredService<IBus>().Publish(new TracedMessage(id));
 
+        TestLog.Assert("the consumer runs under the same trace id");
         (await Eventually.TrueAsync(() => TracedConsumer.TraceIds.ContainsKey(id))).Should().BeTrue();
         TracedConsumer.TraceIds[id].Should().Be(request.TraceId.ToString(),
             "the consumer's logs and the events it publishes must carry the trace of the request that caused them (headers seen: {0})",

@@ -10,6 +10,7 @@ using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Messaging;
+using Platform.Shared.Testing;
 
 namespace Platform.Shared.IntegrationTests;
 
@@ -52,6 +53,9 @@ public sealed class ConsumerRetryTests
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(settings);
+
+        // The consumer failures here are provoked, so the bus's own fault logs would be noise.
+        builder.Logging.AddPlatformTestLogging("MassTransit");
         builder.Services.AddPlatformMassTransitConsumers(IntegrationTestFixture.RabbitMqConnectionString, bus =>
         {
             bus.AddConsumer<FlakyConsumer>();
@@ -71,10 +75,13 @@ public sealed class ConsumerRetryTests
     [Test]
     public async Task TransientFailure_ShouldBeRetried_UntilItSucceeds()
     {
+        TestLog.Arrange("a consumer that fails twice; a ladder of two retries");
         var id = Guid.NewGuid();
 
+        TestLog.Act("publish one message");
         await PublishAsync(new FlakyMessage(id, FailTimes: 2));
 
+        TestLog.Assert("it succeeds on the third attempt");
         (await Eventually.TrueAsync(() => FlakyConsumer.Succeeded.ContainsKey(id))).Should().BeTrue();
         Attempts.Of(id).Should().Be(3, "two failures, then the second retry succeeds");
     }
@@ -82,10 +89,13 @@ public sealed class ConsumerRetryTests
     [Test]
     public async Task PermanentFailure_ShouldUseUpTheConfiguredRetries_ThenLandInTheErrorQueue()
     {
+        TestLog.Arrange("a consumer that always fails; a ladder of two retries");
         var id = Guid.NewGuid();
 
+        TestLog.Act("publish one message");
         await PublishAsync(new BrokenMessage(id));
 
+        TestLog.Assert("three attempts, a Fault, the message kept in the _error queue");
         (await Eventually.TrueAsync(() => FaultRecorder.Faulted.ContainsKey(id))).Should().BeTrue("MassTransit gives up and publishes a Fault");
         Attempts.Of(id).Should().Be(1 + Ladder.Length, "one delivery plus one retry per configured interval");
         (await Eventually.TrueAsync(async () => await ErrorQueueDepthAsync<BrokenConsumer>() > 0, TimeSpan.FromSeconds(30)))
@@ -95,10 +105,13 @@ public sealed class ConsumerRetryTests
     [Test]
     public async Task DomainRejection_ShouldNotBeRetried()
     {
+        TestLog.Arrange("a consumer that rejects with a DomainException");
         var id = Guid.NewGuid();
 
+        TestLog.Act("publish one message");
         await PublishAsync(new RejectedMessage(id));
 
+        TestLog.Assert("one attempt, then a Fault — no retry");
         (await Eventually.TrueAsync(() => FaultRecorder.Faulted.ContainsKey(id))).Should().BeTrue();
         Attempts.Of(id).Should().Be(1, "a broken business rule fails the same way every time");
     }
@@ -106,10 +119,13 @@ public sealed class ConsumerRetryTests
     [Test]
     public async Task InvalidLadder_ShouldStopTheServiceAtStartup()
     {
+        TestLog.Arrange("a ladder entry of five minutes, above the one-minute cap");
         using var host = BuildHost(new Dictionary<string, string?> { ["Messaging:Retry:Intervals:0"] = "00:05:00" });
 
+        TestLog.Act("start the service");
         var act = () => host.StartAsync();
 
+        TestLog.Assert("startup fails, naming Messaging:Retry:Intervals");
         (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("Messaging:Retry:Intervals");
     }
 
@@ -131,29 +147,6 @@ public sealed class ConsumerRetryTests
         return json.RootElement.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Number
             ? messages.GetInt32()
             : 0;
-    }
-}
-
-/// <summary>Polls a condition until it holds or the timeout (default 20 s) passes — for asynchronous delivery.</summary>
-internal static class Eventually
-{
-    public static Task<bool> TrueAsync(Func<bool> condition, TimeSpan? timeout = null)
-        => TrueAsync(() => Task.FromResult(condition()), timeout);
-
-    public static async Task<bool> TrueAsync(Func<Task<bool>> condition, TimeSpan? timeout = null)
-    {
-        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(20));
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(100);
-        }
-
-        return false;
     }
 }
 
