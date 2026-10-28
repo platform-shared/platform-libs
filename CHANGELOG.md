@@ -9,6 +9,42 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-10-28
+
+### Added
+
+- **One error list for the frontend.** Every `errors` list is a list of `ProblemError` `{ field, code, message, params }`, the same on every path. Request validation: `field` is the camelCase path the client sent (`lines[0].quantity`), `code` is `Validation.<Rule>` for a built-in FluentValidation rule or the rule's own `WithErrorCode`, `params` are the rule's placeholder values (never the user's own input). A multi-error `Result` lists its errors in the same shape.
+- **Every error answers with a body.** A request the framework cannot bind — malformed JSON, a value of the wrong type, an unknown enum member, a missing body, a wrong content type — is a 400/415 problem (`General.BadRequest`, with the JSON field path) in every environment: `AddPlatformWeb` makes Minimal APIs throw `BadHttpRequestException` (it was an empty 400, and a 500 in Development). `UsePlatformWeb` adds status-code pages, so a bodyless 401/403/404/405/429/503 (an authentication challenge, an unknown route, the rate limiter, `Results.StatusCode`) is a problem with an `errorCode` for its status and the `traceId`. Error bodies are `application/problem+json`.
+- `UpstreamException` (Kernel): an external dependency failed → 502 `General.UpstreamFailure` with `params.dependency`; the dependency's own message stays in the log.
+- A rate-limit rejection carries `Retry-After`.
+- `ValidationBehavior` (Infrastructure), registered by `AddPlatformBehaviors` right after logging: runs every validator of a request one after another (each with its own context) and throws one `ValidationException` with all their failures.
+- **Configurable consumer retries** (`Messaging:Retry` — `Enabled`, `Intervals`; default 1 s, 5 s, 15 s), applied to every receive endpoint by both bus entry points. A `DomainException` is not retried; an invalid ladder stops the service at startup. Proven on a real RabbitMQ.
+- `AddPlatformMassTransitConsumers`: the bus entry point for a consumer-only service (no outbox), with the same JSON policy, endpoint naming, retries and tracing as `AddPlatformMassTransit`.
+- **`Platform.Shared.Testing`**, a test-only package: `TestLog` (a quiet Arrange / Act / Assert step log), `AddPlatformTestLogging` (a quiet test host), `Eventually` (wait for an asynchronous outcome).
+
+### Changed
+
+- **Call `UsePlatformWeb` first** after `Build()` (right after `UsePlatformRequestLogging`): the error middleware covers only what runs after it.
+- **Breaking for HTTP clients that parsed the old validation `errors` dictionary** (PascalCase command property → messages): it is the list above. The field names are now those of the request, camelCased.
+- `LoggingBehavior` logs an expected rejection (validation, a domain rule) as a Warning instead of an Error.
+- `Platform.Shared.Infrastructure` references FluentValidation; `Platform.Shared.Messaging` references `OpenTelemetry.Extensions.Hosting`.
+
+### Fixed
+
+- **A consumer's events left before its commit.** Events raised by aggregates inside a consumer went straight to the broker during `SaveChanges`, so a failed commit still announced the change, and a redelivered message was processed again. `AddPlatformMassTransit<TContext>` now puts the consumer outbox (`UseEntityFrameworkOutbox<TContext>`) on every endpoint: the events leave only on commit, and the inbox consumes a redelivered message (same `MessageId`) once.
+- **The trace died at the broker.** Without a listener MassTransit started no activity, so a consumer ran without the publisher's trace (no `TraceId` in its logs, an empty one in the events it publishes). The bus entry points register MassTransit's activity source with OpenTelemetry, sampling always (the request activity ASP.NET starts for its logs is unrecorded), with no exporter.
+- **No consumer had retries**: a transient failure sent the message straight to `_error`. See the configurable retries above.
+
+### Deprecated
+
+- `PlatformConsumerDefinition`: it was never applied and did not do what it described. Every endpoint gets the retry policy from the bus entry points. Removed in 2.0.
+
+### Upgrade notes
+
+- Remove a service's own copy of `ValidationBehavior` and its registration (`AddPlatformBehaviors` now registers it; with both, every request is validated twice).
+- Move `app.UsePlatformWeb()` to right after `app.UsePlatformRequestLogging()`.
+- Add a `Messaging:Retry` section to `appsettings.json`; a consumer-only service moves to `AddPlatformMassTransitConsumers`.
+
 ## [1.10.0] - 2026-10-27
 
 ### Changed
