@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Testing</RootNamespace>
+    <AssemblyName>Platform.Shared.Testing</AssemblyName>
+    <Description>Test-only helpers for the services' integration tests: the step log (TestLog), quiet test-host logging, waiting for an asynchronous outcome. Referenced by test projects only, never by a service.</Description>
+    <PackageId>Platform.Shared.Testing</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- TestLog writes to the running test's output (NUnit TestContext); the platform tests run on NUnit 4. -->
+    <PackageReference Include="NUnit" />
+  </ItemGroup>
+
+  <!-- Framework reference for the logging builder the test hosts use -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>
