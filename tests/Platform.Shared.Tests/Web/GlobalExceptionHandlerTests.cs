@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
@@ -28,6 +29,9 @@ public class GlobalExceptionHandlerTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+
+        // Every request here fails on purpose, so the handler's own warning and error logs are noise.
+        builder.Logging.AddPlatformTestLogging(typeof(GlobalExceptionHandler).FullName!);
         builder.Services.AddPlatformWeb();
 
         var app = builder.Build();

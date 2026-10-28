@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
@@ -25,6 +26,7 @@ public class ResultExtensionsTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
         builder.Services.AddPlatformWeb();
 
         var app = builder.Build();

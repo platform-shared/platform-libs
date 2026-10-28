@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
@@ -32,6 +33,9 @@ public class ErrorPipelineTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+
+        // Every request here fails on purpose, so the handler's own warning and error logs are noise.
+        builder.Logging.AddPlatformTestLogging(typeof(GlobalExceptionHandler).FullName!);
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
@@ -164,12 +168,15 @@ public class ErrorPipelineTests
     [TestCase("POST", "/typed", "{ not json")]
     public async Task IncomingTraceparent_ShouldBeTheTraceIdOfTheError(string method, string path, string? json)
     {
+        TestLog.Arrange($"a caller's traceparent on {method} {path}");
         var traceId = ActivityTraceId.CreateRandom().ToHexString();
         var request = Request(method, path, json);
         request.Headers.Add("traceparent", $"00-{traceId}-{ActivitySpanId.CreateRandom().ToHexString()}-01");
 
+        TestLog.Act("send the request; it ends in an error");
         var (_, body) = await SendAsync(request);
 
+        TestLog.Assert("the error body carries the caller's trace id");
         body.GetProperty("traceId").GetString().Should().Be(traceId,
             "the caller's trace continues through the service, so the id the client shows finds the request in Seq");
     }

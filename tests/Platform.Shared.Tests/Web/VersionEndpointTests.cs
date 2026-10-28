@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
@@ -21,6 +22,7 @@ public class VersionEndpointTests
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Staging" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
         await using var app = builder.Build();
         app.MapPlatformVersion("identity");
         await app.StartAsync();

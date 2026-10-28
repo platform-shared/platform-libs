@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
@@ -24,6 +25,7 @@ public class RateLimitingTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
 
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -50,10 +52,13 @@ public class RateLimitingTests
     [Test]
     public async Task WriteRequests_WithinLimit_ShouldSucceed()
     {
+        TestLog.Arrange("a limit of 3 writes per window");
         await using var app = BuildApp(permitLimit: 3);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
+        TestLog.Act("three writes");
+        TestLog.Assert("every one succeeds");
         for (var i = 0; i < 3; i++)
         {
             var response = await client.PostAsync("/api/write", null);
@@ -64,27 +69,33 @@ public class RateLimitingTests
     [Test]
     public async Task WriteRequests_ExceedingLimit_ShouldReturn429()
     {
+        TestLog.Arrange("a limit of 2 writes per window");
         await using var app = BuildApp(permitLimit: 2);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
+        TestLog.Act("three writes");
         await client.PostAsync("/api/write", null);
         await client.PostAsync("/api/write", null);
-
         var third = await client.PostAsync("/api/write", null);
+
+        TestLog.Assert("the third is rejected with 429");
         third.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
 
     [Test]
     public async Task Rejection_ShouldSayWhenToRetry_InAProblemBody()
     {
+        TestLog.Arrange("a limit of 1 write per 30-second window");
         await using var app = BuildApp(permitLimit: 1, windowSeconds: 30);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
+        TestLog.Act("two writes");
         await client.PostAsync("/api/write", null);
         var rejected = await client.PostAsync("/api/write", null);
 
+        TestLog.Assert("the second is a 429 problem with a Retry-After inside the window");
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         rejected.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero)
             .And.BeLessThanOrEqualTo(TimeSpan.FromSeconds(30), "the client waits until the window resets, no longer");
@@ -96,13 +107,14 @@ public class RateLimitingTests
     [Test]
     public async Task ReadRequests_ShouldNotBeLimited()
     {
+        TestLog.Arrange("a limit of 1 write, used up");
         await using var app = BuildApp(permitLimit: 1);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-
-        // Exhaust the write limit, then confirm reads are unaffected.
         await client.PostAsync("/api/write", null);
 
+        TestLog.Act("ten reads");
+        TestLog.Assert("every one succeeds — reads are not limited");
         for (var i = 0; i < 10; i++)
         {
             var response = await client.GetAsync("/api/read");
@@ -113,11 +125,13 @@ public class RateLimitingTests
     [Test]
     public async Task NonApiWriteRequests_ShouldNotBeLimited()
     {
+        TestLog.Arrange("a limit of 1 write");
         await using var app = BuildApp(permitLimit: 1);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
-        // A POST outside /api is not rate-limited.
+        TestLog.Act("five writes outside /api");
+        TestLog.Assert("every one succeeds — only /api is limited");
         for (var i = 0; i < 5; i++)
         {
             var response = await client.PostAsync("/not-api/write", null);
