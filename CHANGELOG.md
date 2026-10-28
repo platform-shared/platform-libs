@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-10-28
+
+No changes: the same commit as 1.11.0. The release script ran a second time by accident and tagged the released commit again, so the 1.12.0 packages are identical to 1.11.0. Published versions are immutable, so 1.12.0 stays; the services keep consuming 1.11.0, and the next release is 1.13.0. The release scripts now refuse to tag a commit that is already released or that lacks its release notes.
+
 ## [1.11.0] - 2026-10-28
 
 ### Added
