@@ -15,7 +15,42 @@ public sealed record PlatformVersionInfo(
     string Version,
     string? Commit,
     DateTimeOffset? BuildTimeUtc,
-    string Environment);
+    string Environment)
+{
+    /// <summary>
+    /// The version metadata of a build: <paramref name="assembly"/>'s
+    /// <see cref="AssemblyInformationalVersionAttribute"/> (stamped by CI as <c>&lt;version&gt;+&lt;gitSha&gt;</c>)
+    /// and its file time as the build time. <c>/version</c> describes the entry assembly; a process that reports its
+    /// own version elsewhere too (an operations overview) names its own assembly, so both say the same — the entry
+    /// assembly of a test host is the test runner.
+    /// </summary>
+    public static PlatformVersionInfo FromAssembly(Assembly assembly, string? serviceName, string environment)
+    {
+        var name = serviceName ?? assembly.GetName().Name ?? "unknown";
+
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString()
+            ?? "0.0.0";
+
+        var (version, commit) = VersionExtensions.ParseInformationalVersion(informational);
+
+        DateTimeOffset? buildTimeUtc = null;
+        try
+        {
+            var location = assembly.Location;
+            if (!string.IsNullOrEmpty(location) && File.Exists(location))
+            {
+                buildTimeUtc = File.GetLastWriteTimeUtc(location);
+            }
+        }
+        catch
+        {
+            // Build time is best-effort metadata — never fail the endpoint over it.
+        }
+
+        return new PlatformVersionInfo(name, version, commit, buildTimeUtc, environment);
+    }
+}
 
 /// <summary>
 /// Standard version endpoint: <c>GET /version</c> returns the service's name, version,
@@ -36,37 +71,10 @@ public static class VersionExtensions
         this WebApplication app,
         string? serviceName = null)
     {
-        var info = BuildVersionInfo(serviceName, app.Environment.EnvironmentName);
+        var info = PlatformVersionInfo.FromAssembly(
+            Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly(), serviceName, app.Environment.EnvironmentName);
         app.MapGet("/version", () => Results.Ok(info)).WithTags("Version").AllowAnonymous();
         return app;
-    }
-
-    private static PlatformVersionInfo BuildVersionInfo(string? serviceName, string environment)
-    {
-        var assembly = Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly();
-        var name = serviceName ?? assembly.GetName().Name ?? "unknown";
-
-        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? assembly.GetName().Version?.ToString()
-            ?? "0.0.0";
-
-        var (version, commit) = ParseInformationalVersion(informational);
-
-        DateTimeOffset? buildTimeUtc = null;
-        try
-        {
-            var location = assembly.Location;
-            if (!string.IsNullOrEmpty(location) && File.Exists(location))
-            {
-                buildTimeUtc = File.GetLastWriteTimeUtc(location);
-            }
-        }
-        catch
-        {
-            // Build time is best-effort metadata — never fail the endpoint over it.
-        }
-
-        return new PlatformVersionInfo(name, version, commit, buildTimeUtc, environment);
     }
 
     /// <summary>

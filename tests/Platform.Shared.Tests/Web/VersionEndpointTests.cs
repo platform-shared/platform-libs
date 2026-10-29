@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
@@ -35,6 +36,20 @@ public class VersionEndpointTests
         body.GetProperty("service").GetString().Should().Be("identity");
         body.GetProperty("environment").GetString().Should().Be("Staging");
         body.GetProperty("version").GetString().Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Test]
+    public void FromAssembly_ShouldDescribeTheNamedBuild_WithItsBuildTime()
+    {
+        var assembly = typeof(VersionExtensions).Assembly;
+
+        var info = PlatformVersionInfo.FromAssembly(assembly, "orders-service", "Staging");
+
+        info.Service.Should().Be("orders-service");
+        info.Environment.Should().Be("Staging");
+        info.Version.Should().Be(VersionExtensions.ParseInformationalVersion(
+            assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion).Version);
+        info.BuildTimeUtc.Should().NotBeNull("the build time is the assembly's file time");
     }
 
     [TestCase("1.6.9+abc1234", "1.6.9", "abc1234")]

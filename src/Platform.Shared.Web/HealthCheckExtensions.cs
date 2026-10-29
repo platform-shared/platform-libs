@@ -55,21 +55,15 @@ public static class HealthCheckExtensions
 
         app.MapGet("/ready", async ([FromServices] HealthCheckService health, HttpContext http) =>
             {
-                var report = await health.CheckHealthAsync(http.RequestAborted);
-                var checks = report.Entries
-                    .Select(entry => new ReadinessCheck(entry.Key, entry.Value.Status))
-                    .OrderBy(check => check.Name, StringComparer.Ordinal)
-                    .ToList();
-
-                if (report.Status != HealthStatus.Unhealthy)
+                var readiness = (await health.CheckHealthAsync(http.RequestAborted)).ToReadinessReport();
+                if (readiness.Status != ReadinessReport.Unready)
                 {
-                    var status = report.Status == HealthStatus.Healthy ? "ready" : "degraded";
-                    return Results.Ok(new ReadinessReport(status, checks));
+                    return Results.Ok(readiness);
                 }
 
                 var problem = PlatformProblem.Create(
                     StatusCodes.Status503ServiceUnavailable, "Not ready", "General.ServiceUnavailable", null, http);
-                problem.Extensions["checks"] = checks;
+                problem.Extensions["checks"] = readiness.Checks;
                 return Results.Problem(problem);
             })
             .AllowAnonymous()
@@ -77,10 +71,45 @@ public static class HealthCheckExtensions
 
         return app;
     }
+
+    /// <summary>
+    /// A health report as <c>/ready</c> states it: <see cref="ReadinessReport.Ready"/>,
+    /// <see cref="ReadinessReport.Degraded"/> (a soft dependency fails) or <see cref="ReadinessReport.Unready"/> (a
+    /// hard one fails), with every check by name. For a process that reports its own readiness elsewhere too (an
+    /// operations overview), so both say the same.
+    /// </summary>
+    public static ReadinessReport ToReadinessReport(this HealthReport report)
+    {
+        var checks = report.Entries
+            .Select(entry => new ReadinessCheck(entry.Key, entry.Value.Status))
+            .OrderBy(check => check.Name, StringComparer.Ordinal)
+            .ToList();
+        var status = report.Status switch
+        {
+            HealthStatus.Healthy => ReadinessReport.Ready,
+            HealthStatus.Degraded => ReadinessReport.Degraded,
+            _ => ReadinessReport.Unready
+        };
+
+        return new ReadinessReport(status, checks);
+    }
 }
 
 /// <summary>The outcome of one readiness check: its name and status (no exception detail).</summary>
 public sealed record ReadinessCheck(string Name, HealthStatus Status);
 
-/// <summary>The body of a ready process's <c>/ready</c>.</summary>
-public sealed record ReadinessReport(string Status, IReadOnlyList<ReadinessCheck> Checks);
+/// <summary>
+/// A process's readiness: the body of a ready process's <c>/ready</c> (<see cref="Ready"/> or
+/// <see cref="Degraded"/>); an unready one answers 503 with the checks in its problem body.
+/// </summary>
+public sealed record ReadinessReport(string Status, IReadOnlyList<ReadinessCheck> Checks)
+{
+    /// <summary>Every check is healthy.</summary>
+    public const string Ready = "ready";
+
+    /// <summary>A soft dependency fails; the process still serves.</summary>
+    public const string Degraded = "degraded";
+
+    /// <summary>A hard dependency fails; the process does not serve (<c>/ready</c> answers 503).</summary>
+    public const string Unready = "unready";
+}
