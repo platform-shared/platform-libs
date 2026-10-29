@@ -79,6 +79,9 @@ internal sealed class EventfulAggregate : AggregateRoot<Guid>
     public static EventfulAggregate CreateSilent(string name) => CreateSilent(GuidV7.NewGuid(), name);
 
     public static EventfulAggregate CreateSilent(Guid id, string name) => new(id, name);
+
+    /// <summary>Raises the event without changing any field.</summary>
+    public void Raise() => AddDomainEvent(new ThingHappened(Id));
 }
 
 /// <summary>Maps the test domain event to a test integration event; everything else → null.</summary>
