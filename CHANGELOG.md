@@ -13,6 +13,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **`PlatformPolicies.Admin`** — the name of the admin authorization policy, for `RequireAuthorization(PlatformPolicies.Admin)` instead of a string literal at every call site (it equals the old literal `"platform.admin"`, so existing call sites keep working).
 
+- **The client's address behind the edge proxy.** `UsePlatformWeb` applies `X-Forwarded-For` / `X-Forwarded-Proto` first, so the limits per address, the logs and the URLs a service builds see the client — but only from the proxies the configuration trusts: `ForwardedHeaders:KnownProxies` (addresses) and `ForwardedHeaders:KnownNetworks` (CIDR). With none configured the headers are switched off (the framework would otherwise take them from any caller once its loopback default is cleared), so a client cannot claim another address or scheme.
+
 ### Fixed
 
 - **A command was not one transaction.** `SaveChangesBehavior` saved once at the end, but a store that saves on its own inside a handler (ASP.NET Identity's `UserManager`) committed earlier and stayed committed when the command failed afterwards — e.g. an account without its profile. A command now runs in one database transaction; inside a transaction someone else opened (a consumer in the transactional outbox) it joins that one and leaves the commit to its owner.
