@@ -32,6 +32,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A temporarily unavailable dependency answered 500.** A request that failed because the database or Redis was unreachable (or anything timed out) got `500 General.Internal`. It now gets `503 General.ServiceUnavailable` with `Retry-After` — found down the whole exception chain, as EF Core and the providers wrap the original failure.
 - **The cache failed with Redis.** `IPlatformCache` threw when Redis was down, so every cached read failed although the database could answer. The cache is now best effort: a read is a miss, a write or removal is skipped (logged); each Redis call is bounded by a one-second timeout, and after repeated failures Redis is bypassed for ten seconds instead of every request waiting for it.
 - **A request the client aborted was logged as an error** and answered with a 500 body nobody read. It now ends as 499 without a body and logs nothing above Debug.
+- **A command was not one transaction.** `SaveChangesBehavior` saved once at the end, but a store that saves on its own inside a handler (ASP.NET Identity's `UserManager`) committed earlier and stayed committed when the command failed afterwards — e.g. an account without its profile. A command now runs in one database transaction; inside a transaction someone else opened (a consumer in the transactional outbox) it joins that one and leaves the commit to its owner.
+- **An event raised without a state change was dropped.** The behavior skipped `SaveChangesAsync` when no entity had changed, so the outbox never saw a domain event an aggregate raised without changing a field. Such an aggregate now counts as a change.
 
 ### Upgrade notes
 
@@ -40,9 +42,6 @@ All packages in this repository are versioned in lockstep (same version number).
 - `Platform.Shared.Caching` references `Polly.Core`.
 - **The schema changes names.** A service regenerates its `InitialCreate` (pre-release) with its design-time factory on `new DbContextOptionsBuilder<T>().UsePlatformNpgsql(connectionString)`, and resets its local database; raw SQL that names tables or columns follows the new names.
 - A BFF test project drops its own OpenID Connect stand-in for `FakeIdentityServer`; a service's test host sets its broker host to `TestBroker.UnreachableHost`.
-
-- **A command was not one transaction.** `SaveChangesBehavior` saved once at the end, but a store that saves on its own inside a handler (ASP.NET Identity's `UserManager`) committed earlier and stayed committed when the command failed afterwards — e.g. an account without its profile. A command now runs in one database transaction; inside a transaction someone else opened (a consumer in the transactional outbox) it joins that one and leaves the commit to its owner.
-- **An event raised without a state change was dropped.** The behavior skipped `SaveChangesAsync` when no entity had changed, so the outbox never saw a domain event an aggregate raised without changing a field. Such an aggregate now counts as a change.
 
 ## [1.13.0] - 2026-10-29
 
@@ -243,7 +242,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/platform-shared/platform-libs/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/platform-shared/platform-libs/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/platform-shared/platform-libs/compare/v1.10.0...v1.11.0
@@ -255,6 +255,11 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 [1.6.11]: https://github.com/platform-shared/platform-libs/compare/v1.6.10...v1.6.11
 [1.6.10]: https://github.com/platform-shared/platform-libs/compare/v1.6.9...v1.6.10
 [1.6.9]: https://github.com/platform-shared/platform-libs/compare/v1.6.0...v1.6.9
+[1.6.0]: https://github.com/platform-shared/platform-libs/compare/v1.5.3...v1.6.0
+[1.5.3]: https://github.com/platform-shared/platform-libs/compare/v1.5.2...v1.5.3
+[1.5.2]: https://github.com/platform-shared/platform-libs/compare/v1.5.1...v1.5.2
+[1.5.1]: https://github.com/platform-shared/platform-libs/compare/v1.4.0...v1.5.1
+[1.4.0]: https://github.com/platform-shared/platform-libs/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/platform-shared/platform-libs/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/platform-shared/platform-libs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/platform-shared/platform-libs/compare/v1.0.0...v1.1.0
