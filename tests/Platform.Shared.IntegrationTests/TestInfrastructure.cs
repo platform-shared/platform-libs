@@ -84,6 +84,14 @@ internal sealed class EventfulAggregate : AggregateRoot<Guid>
     public void Raise() => AddDomainEvent(new ThingHappened(Id));
 }
 
+/// <summary>A row of a feed: a group it belongs to (a conversation, say) and a name it can be sorted by.</summary>
+internal sealed class FeedItem(Guid id, Guid group, string name)
+{
+    public Guid Id { get; private set; } = id;
+    public Guid Group { get; private set; } = group;
+    public string Name { get; private set; } = name;
+}
+
 /// <summary>Maps the test domain event to a test integration event; everything else → null.</summary>
 internal sealed class TestDomainEventMapper : IDomainEventMapper
 {
@@ -115,9 +123,13 @@ internal sealed class TestDbContext(DbContextOptions<TestDbContext> options) : D
     public DbSet<StatefulThing> StatefulThings => Set<StatefulThing>();
     public DbSet<NonStatefulThing> NonStatefulThings => Set<NonStatefulThing>();
     public DbSet<EventfulAggregate> EventfulAggregates => Set<EventfulAggregate>();
+    public DbSet<FeedItem> FeedItems => Set<FeedItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        // A feed's indexes: one per sort, each led by the group the feed is read in and closed by the id.
+        b.Entity<FeedItem>().HasIndex(f => new { f.Group, f.Id });
+        b.Entity<FeedItem>().HasIndex(f => new { f.Group, f.Name, f.Id });
         b.Entity<AuditableThing>();
         b.Entity<SoftDeletableThing>().HasQueryFilter(e => !e.IsDeleted);
         b.Entity<StatefulThing>();

@@ -18,3 +18,13 @@ public static class ListLimits
     /// <summary>The longest text search (<c>q</c>).</summary>
     public const int MaxSearchLength = 100;
 }
+
+/// <summary>The error codes of a list request the client sent wrong (each reported under the field it sent).</summary>
+public static class ListErrorCodes
+{
+    /// <summary><c>sort</c> names a field the resource does not declare, a field twice, or too many fields.</summary>
+    public const string SortNotAllowed = "Validation.SortNotAllowed";
+
+    /// <summary><c>before</c> / <c>after</c> is not a cursor of this list in this order, or both are sent.</summary>
+    public const string InvalidCursor = "Validation.InvalidCursor";
+}

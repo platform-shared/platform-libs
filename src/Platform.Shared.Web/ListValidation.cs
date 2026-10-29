@@ -7,11 +7,11 @@ namespace Platform.Shared.Web;
 /// <summary>The error codes of a list request the client sent wrong (each under the field it sent).</summary>
 public static class ListValidationCodes
 {
-    /// <summary><c>sort</c> names a field the resource does not declare, a field twice, or too many fields.</summary>
-    public const string SortNotAllowed = "Validation.SortNotAllowed";
+    /// <inheritdoc cref="ListErrorCodes.SortNotAllowed"/>
+    public const string SortNotAllowed = ListErrorCodes.SortNotAllowed;
 
-    /// <summary><c>before</c> / <c>after</c> is not a cursor of this list in this order, or both are sent.</summary>
-    public const string InvalidCursor = "Validation.InvalidCursor";
+    /// <inheritdoc cref="ListErrorCodes.InvalidCursor"/>
+    public const string InvalidCursor = ListErrorCodes.InvalidCursor;
 }
 
 /// <summary>

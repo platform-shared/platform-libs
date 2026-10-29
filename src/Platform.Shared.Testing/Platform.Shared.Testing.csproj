@@ -11,8 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <!-- TestLog writes to the running test's output (NUnit TestContext); the platform tests run on NUnit 4. -->
     <PackageReference Include="NUnit" />
+    <!-- ListChecks: the EXPLAIN of a list's query (CreateDbCommand). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
   </ItemGroup>
 
   <!-- Framework reference for the logging builder the test hosts use -->

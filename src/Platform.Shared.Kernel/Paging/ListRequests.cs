@@ -26,11 +26,14 @@ public sealed record OffsetPageRequest(
 }
 
 /// <summary>
-/// One page of a feed: the items in the list's order, the cursor to continue in the same direction
-/// (<c>null</c> when there is nothing more) and whether there is more.
+/// One page of a feed: the items in the list's order; <see cref="NextCursor"/> — to continue in the same direction,
+/// sent in the same parameter (<c>null</c> when there is nothing more; on a first page of a descending list that
+/// parameter is <c>before</c>, of an ascending one <c>after</c>); <see cref="HasMore"/>; and
+/// <see cref="PreviousCursor"/> — the first item's cursor, to read the other way (a client that reconnects asks
+/// <c>after</c> it for what arrived meanwhile). Both cursors are <c>null</c> on an empty page.
 /// </summary>
-public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor, bool HasMore)
+public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor, bool HasMore, string? PreviousCursor = null)
 {
     /// <summary>The same page with every item mapped (an entity to its DTO).</summary>
-    public CursorPage<TOut> Map<TOut>(Func<T, TOut> map) => new([.. Items.Select(map)], NextCursor, HasMore);
+    public CursorPage<TOut> Map<TOut>(Func<T, TOut> map) => new([.. Items.Select(map)], NextCursor, HasMore, PreviousCursor);
 }
