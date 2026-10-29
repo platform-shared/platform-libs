@@ -1,0 +1,36 @@
+namespace Platform.Shared.Kernel.Paging;
+
+/// <summary>
+/// A page of a feed — a list that changes while it is read (messages, my orders, an audit trail): up to
+/// <see cref="Limit"/> items after the start, or <see cref="Before"/> / <see cref="After"/> a cursor — items whose
+/// sort key is smaller / greater than the cursor's — in the order <see cref="Sort"/> names (JSON:API style,
+/// <c>-sentAt</c>). New rows do not shift the pages: no duplicates, no gaps.
+/// </summary>
+public sealed record CursorPageRequest(
+    int Limit = ListLimits.DefaultLimit,
+    string? Before = null,
+    string? After = null,
+    string? Sort = null);
+
+/// <summary>
+/// A page of a registry — an admin table where "go to page N" and the total matter: page <see cref="Page"/>
+/// (from 1) of <see cref="PageSize"/> items in the order <see cref="Sort"/> names.
+/// </summary>
+public sealed record OffsetPageRequest(
+    int Page = 1,
+    int PageSize = ListLimits.DefaultPageSize,
+    string? Sort = null)
+{
+    /// <summary>How many items the earlier pages hold.</summary>
+    public int Skip => (Page - 1) * PageSize;
+}
+
+/// <summary>
+/// One page of a feed: the items in the list's order, the cursor to continue in the same direction
+/// (<c>null</c> when there is nothing more) and whether there is more.
+/// </summary>
+public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor, bool HasMore)
+{
+    /// <summary>The same page with every item mapped (an entity to its DTO).</summary>
+    public CursorPage<TOut> Map<TOut>(Func<T, TOut> map) => new([.. Items.Select(map)], NextCursor, HasMore);
+}
