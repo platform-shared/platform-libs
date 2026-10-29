@@ -1,0 +1,247 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json;
+using FluentAssertions;
+using MassTransit;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NUnit.Framework;
+using Platform.Shared.Caching;
+using Platform.Shared.Infrastructure;
+using Platform.Shared.Infrastructure.Persistence;
+using Platform.Shared.Kernel.Abstractions;
+using Platform.Shared.Messaging;
+using Platform.Shared.Testing;
+using Platform.Shared.Web;
+using Testcontainers.PostgreSql;
+using Testcontainers.RabbitMq;
+using Testcontainers.Redis;
+
+namespace Platform.Shared.IntegrationTests;
+
+/// <summary>
+/// Readiness against real dependencies that really fail: a service wired the platform way (database, Redis,
+/// bus) is ready while they answer; a stopped hard dependency (connection refused) or a paused one (it hangs)
+/// makes <c>/ready</c> a 503 naming the failed check — a hang within the per-check timeout, not after the client
+/// gives up; once it is back, the service is ready again. The broker is a soft dependency: while it is down
+/// the bus is reported degraded and the service stays ready. Liveness (<c>/health</c>) stays 200 throughout, so
+/// an orchestrator never restarts a healthy process for a dependency outage. The dependencies here are this
+/// fixture's own, on fixed host ports, so stopping and restarting them keeps their address and disturbs no
+/// other test.
+/// </summary>
+[TestFixture]
+public sealed class ReadinessTests
+{
+    private static readonly TimeSpan Recovery = TimeSpan.FromSeconds(60);
+
+    private PostgreSqlContainer _postgres = null!;
+    private RedisContainer _redis = null!;
+    private RabbitMqContainer _rabbitMq = null!;
+    private WebApplication _app = null!;
+    private HttpClient _client = null!;
+    private string _busCheck = null!;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        _postgres = new PostgreSqlBuilder("postgres:16-alpine").WithPortBinding(FreePort(), 5432).Build();
+        _redis = new RedisBuilder("redis:7-alpine").WithPortBinding(FreePort(), 6379).Build();
+        _rabbitMq = new RabbitMqBuilder("rabbitmq:3-alpine").WithPortBinding(FreePort(), 5672).Build();
+        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Host.UseDefaultServiceProvider(options => options.ValidateOnBuild = options.ValidateScopes = true);
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:redis"] = _redis.GetConnectionString()
+        });
+
+        // The outages are provoked, so the failing checks, the bus reconnects and the database errors are noise.
+        builder.Logging.AddPlatformTestLogging(
+            "Microsoft.Extensions.Diagnostics.HealthChecks", "MassTransit", "Microsoft.EntityFrameworkCore", "Npgsql");
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddPlatformInfrastructure();
+        builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
+        builder.Services.AddPlatformDbContext<TestDbContext>(_postgres.GetConnectionString());
+        builder.Services.AddPlatformRedis(builder.Configuration);
+        builder.Services.AddPlatformMassTransitConsumers(_rabbitMq.GetConnectionString(), bus => bus.AddConsumer<IdleConsumer>());
+
+        _app = builder.Build();
+        _app.UsePlatformWeb();
+        await _app.StartAsync();
+        _client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
+
+        await ShouldBecomeReadyAsync("the service becomes ready once its dependencies answer");
+        _busCheck = (await CheckNamesAsync()).Single(name => name.StartsWith("masstransit", StringComparison.Ordinal));
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        _client?.Dispose();
+        if (_app is not null)
+        {
+            await _app.DisposeAsync();
+        }
+
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync();
+        }
+
+        if (_redis is not null)
+        {
+            await _redis.DisposeAsync();
+        }
+
+        if (_rabbitMq is not null)
+        {
+            await _rabbitMq.DisposeAsync();
+        }
+    }
+
+    [Test]
+    public async Task Ready_ShouldCheckEveryDependencyThePlatformWired()
+    {
+        var response = await _client.GetAsync("/ready");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await CheckNamesAsync()).Should().BeEquivalentTo(
+            DatabaseReadinessCheckExtensions.Name, RedisReadinessCheck.Name, _busCheck);
+    }
+
+    [Test]
+    public Task DatabaseStopped_ShouldMakeTheServiceUnready_UntilItIsBack()
+        => ShouldBeUnreadyWhileDown(DatabaseReadinessCheckExtensions.Name, _postgres.StopAsync, _postgres.StartAsync);
+
+    [Test]
+    public Task DatabaseHanging_ShouldMakeTheServiceUnready_WithinTheCheckTimeout()
+        => ShouldBeUnreadyWhileDown(DatabaseReadinessCheckExtensions.Name, _postgres.PauseAsync, _postgres.UnpauseAsync, hangs: true);
+
+    [Test]
+    public Task RedisStopped_ShouldMakeTheServiceUnready_UntilItIsBack()
+        => ShouldBeUnreadyWhileDown(RedisReadinessCheck.Name, _redis.StopAsync, _redis.StartAsync);
+
+    [Test]
+    public Task RedisHanging_ShouldMakeTheServiceUnready_WithinTheCheckTimeout()
+        => ShouldBeUnreadyWhileDown(RedisReadinessCheck.Name, _redis.PauseAsync, _redis.UnpauseAsync, hangs: true);
+
+    [Test]
+    public async Task BrokerStopped_ShouldShowTheBusDegraded_ButKeepTheServiceReady()
+    {
+        TestLog.Arrange("a ready service with a consumer; then the broker stops");
+        await _rabbitMq.StopAsync();
+        try
+        {
+            TestLog.Act("the orchestrator probes readiness");
+            var degraded = await Eventually.TrueAsync(async () => await StatusOfAsync(_busCheck) == "Degraded", Recovery);
+            var response = await _client.GetAsync("/ready");
+
+            TestLog.Assert("still ready (200) — the outbox holds the events — with the bus reported degraded");
+            degraded.Should().BeTrue("a failing bus is reported, as a soft dependency");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString()
+                .Should().Be("degraded");
+        }
+        finally
+        {
+            await _rabbitMq.StartAsync();
+        }
+
+        TestLog.Assert("the bus is healthy again once the broker is back");
+        (await Eventually.TrueAsync(async () => await StatusOfAsync(_busCheck) == "Healthy", Recovery))
+            .Should().BeTrue("the bus reconnects");
+    }
+
+    private async Task ShouldBeUnreadyWhileDown(
+        string check, Func<CancellationToken, Task> breakIt, Func<CancellationToken, Task> restoreIt, bool hangs = false)
+    {
+        TestLog.Arrange($"a ready service; then its {check} dependency {(hangs ? "hangs" : "stops")}");
+        await breakIt(CancellationToken.None);
+        try
+        {
+            TestLog.Act("the orchestrator probes readiness and liveness");
+            var probe = Stopwatch.StartNew();
+            var unready = await Eventually.TrueAsync(async () => await StatusOfAsync(check) is { } status && status != "Healthy", Recovery);
+            probe.Stop();
+            var problem = await _client.GetAsync("/ready");
+            var health = await _client.GetAsync("/health");
+
+            TestLog.Assert("unready (503, the failed check named), alive (200)");
+            unready.Should().BeTrue($"the {check} check fails while its dependency is down");
+            problem.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+            (await problem.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetString()
+                .Should().Be("General.ServiceUnavailable");
+            health.StatusCode.Should().Be(HttpStatusCode.OK, "liveness never depends on a dependency");
+            if (hangs)
+            {
+                probe.Elapsed.Should().BeLessThan(HealthCheckExtensions.CheckTimeout * 3,
+                    "a hung dependency is cut off by the per-check timeout");
+            }
+        }
+        finally
+        {
+            await restoreIt(CancellationToken.None);
+        }
+
+        TestLog.Assert("ready again once the dependency is back");
+        await ShouldBecomeReadyAsync($"the service recovers when {check} answers again");
+    }
+
+    private async Task ShouldBecomeReadyAsync(string because)
+    {
+        var last = string.Empty;
+        var ready = await Eventually.TrueAsync(async () =>
+        {
+            var response = await _client.GetAsync("/ready");
+            last = await response.Content.ReadAsStringAsync();
+            return response.IsSuccessStatusCode;
+        }, Recovery);
+
+        ready.Should().BeTrue($"{because}; the last /ready answered {last}");
+    }
+
+    private async Task<string?> StatusOfAsync(string check)
+    {
+        var text = await (await _client.GetAsync("/ready")).Content.ReadAsStringAsync();
+        var body = JsonDocument.Parse(text).RootElement;
+        if (!body.TryGetProperty("checks", out var checks))
+        {
+            Assert.Fail($"/ready answered without its checks: {text}");
+        }
+
+        return checks.EnumerateArray()
+            .Where(c => c.GetProperty("name").GetString() == check)
+            .Select(c => c.GetProperty("status").GetString())
+            .SingleOrDefault();
+    }
+
+    private async Task<IReadOnlyList<string>> CheckNamesAsync()
+    {
+        var body = await (await _client.GetAsync("/ready")).Content.ReadFromJsonAsync<JsonElement>();
+        return body.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("name").GetString()!).ToList();
+    }
+
+    /// <summary>A consumer that gives the bus a receive endpoint, as every consuming service has.</summary>
+    private sealed class IdleConsumer : IConsumer<IdleMessage>
+    {
+        public Task Consume(ConsumeContext<IdleMessage> context) => Task.CompletedTask;
+    }
+
+    private sealed record IdleMessage;
+
+    /// <summary>A free host port, so a restarted container comes back on the same address.</summary>
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}

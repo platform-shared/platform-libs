@@ -19,13 +19,14 @@ public static class OpenApiExtensions
     }
 
     /// <summary>
-    /// Maps Swagger UI — only in Development environment.
+    /// Maps the OpenAPI document and Swagger UI — only in Development environment. The document is anonymous,
+    /// like the UI that reads it, even where a default policy requires a user.
     /// </summary>
     public static WebApplication UsePlatformSwagger(this WebApplication app)
     {
         if (app.Environment.IsDevelopment())
         {
-            app.MapOpenApi();
+            app.MapOpenApi().AllowAnonymous();
             app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API v1"));
         }
         return app;

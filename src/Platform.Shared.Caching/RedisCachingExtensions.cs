@@ -17,7 +17,8 @@ public static class RedisCachingExtensions
     /// <summary>
     /// Registers a single pooled <see cref="IConnectionMultiplexer"/>, an
     /// <see cref="Microsoft.Extensions.Caching.Distributed.IDistributedCache"/> backed
-    /// by that same connection, and the typed <see cref="IPlatformCache"/> helper. The
+    /// by that same connection, the typed <see cref="IPlatformCache"/> helper and Redis's
+    /// readiness check (<c>/ready</c>). The
     /// connection string is read from <c>ConnectionStrings:redis</c>, falling back to
     /// <c>Redis:ConnectionString</c>.
     /// </summary>
@@ -46,6 +47,8 @@ public static class RedisCachingExtensions
 
         services.AddSingleton<IPlatformCache, RedisPlatformCache>();
         services.AddScoped<ICacheEvictionCollector, CacheEvictionCollector>();
+
+        services.AddHealthChecks().AddCheck<RedisReadinessCheck>(RedisReadinessCheck.Name);
 
         return services;
     }

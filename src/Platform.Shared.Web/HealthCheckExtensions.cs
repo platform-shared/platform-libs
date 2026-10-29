@@ -7,25 +7,80 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Standard health check endpoints: /health (liveness, no external deps) and /ready (readiness, checks PostgreSQL/RabbitMQ/Redis).
+/// The process's own probes. <c>/health</c> is liveness: it answers while the process runs and checks nothing
+/// else — a dependency outage must never make an orchestrator restart a healthy process. <c>/ready</c> is
+/// readiness: it runs the readiness checks the platform registrations add for what they wire (the database,
+/// Redis, the message bus) — only the process's own dependencies, never another service — each bounded by
+/// <see cref="CheckTimeout"/>, so a hung dependency cannot hang the probe. A hard dependency that fails
+/// (Unhealthy) makes the process unready; a soft one (Degraded — the broker, behind the outbox) is reported but
+/// keeps it ready. Both are anonymous: the orchestrator probes them without credentials, even where a default
+/// policy requires a user. They are not published to the outside world (the public edge routes only client
+/// paths).
 /// </summary>
 public static class HealthCheckExtensions
 {
+    /// <summary>How long one readiness check may take before it counts as failed.</summary>
+    public static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(3);
+
     /// <summary>
-    /// Maps /health (liveness — no external dependencies) and /ready (readiness — checks DB/RabbitMQ/Redis).
+    /// Registers the health check service with the platform's per-check timeout. Called by
+    /// <see cref="WebServiceCollectionExtensions.AddPlatformWeb"/>; the platform registrations add the checks.
+    /// </summary>
+    internal static IServiceCollection AddPlatformHealthChecks(this IServiceCollection services)
+    {
+        services.AddHealthChecks();
+
+        // Post-configured, so a check registered later or by a library (MassTransit's bus check) gets it too.
+        services.PostConfigure<HealthCheckServiceOptions>(options =>
+        {
+            foreach (var registration in options.Registrations.Where(r => r.Timeout == Timeout.InfiniteTimeSpan))
+            {
+                registration.Timeout = CheckTimeout;
+            }
+        });
+
+        return services;
+    }
+
+    /// <summary>
+    /// Maps <c>/health</c> (liveness) and <c>/ready</c> (readiness): 200 with every check's status (<c>ready</c>,
+    /// or <c>degraded</c> while a soft dependency fails), or 503 with the platform problem body
+    /// (<c>General.ServiceUnavailable</c>) listing them when a hard one fails.
     /// </summary>
     public static WebApplication MapPlatformHealthChecks(this WebApplication app)
     {
-        app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).WithTags("Health");
+        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
+            .AllowAnonymous()
+            .WithTags("Health");
 
-        app.MapGet("/ready", async ([FromServices] HealthCheckService hc) =>
-        {
-            var report = await hc.CheckHealthAsync();
-            return report.Status == HealthStatus.Healthy
-                ? Results.Ok(new { status = "ready" })
-                : Results.StatusCode(503);
-        }).WithTags("Health");
+        app.MapGet("/ready", async ([FromServices] HealthCheckService health, HttpContext http) =>
+            {
+                var report = await health.CheckHealthAsync(http.RequestAborted);
+                var checks = report.Entries
+                    .Select(entry => new ReadinessCheck(entry.Key, entry.Value.Status))
+                    .OrderBy(check => check.Name, StringComparer.Ordinal)
+                    .ToList();
+
+                if (report.Status != HealthStatus.Unhealthy)
+                {
+                    var status = report.Status == HealthStatus.Healthy ? "ready" : "degraded";
+                    return Results.Ok(new ReadinessReport(status, checks));
+                }
+
+                var problem = PlatformProblem.Create(
+                    StatusCodes.Status503ServiceUnavailable, "Not ready", "General.ServiceUnavailable", null, http);
+                problem.Extensions["checks"] = checks;
+                return Results.Problem(problem);
+            })
+            .AllowAnonymous()
+            .WithTags("Health");
 
         return app;
     }
 }
+
+/// <summary>The outcome of one readiness check: its name and status (no exception detail).</summary>
+public sealed record ReadinessCheck(string Name, HealthStatus Status);
+
+/// <summary>The body of a ready process's <c>/ready</c>.</summary>
+public sealed record ReadinessReport(string Status, IReadOnlyList<ReadinessCheck> Checks);

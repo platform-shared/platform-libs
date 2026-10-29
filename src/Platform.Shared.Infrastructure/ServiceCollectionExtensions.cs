@@ -66,7 +66,8 @@ public static class ServiceCollectionExtensions
     /// Single entry point for registering a service DbContext with PostgreSQL and all
     /// standard platform interceptors. Services must never call bare
     /// <c>UseNpgsql</c> — this method wires Audit, SoftDelete and StateHistory
-    /// interceptors, plus the domain-event dispatcher when MassTransit is configured.
+    /// interceptors, plus the domain-event dispatcher when MassTransit is configured, and the
+    /// database's readiness check (<c>/ready</c>).
     /// </summary>
     public static IServiceCollection AddPlatformDbContext<TContext>(
         this IServiceCollection services,
@@ -99,6 +100,8 @@ public static class ServiceCollectionExtensions
 
         // Register the base DbContext type so SaveChangesBehavior can resolve it.
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
+
+        services.AddHealthChecks().AddPlatformDatabaseCheck(connectionString);
 
         return services;
     }

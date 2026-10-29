@@ -1,0 +1,103 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NUnit.Framework;
+using Platform.Shared.Testing;
+using Platform.Shared.Web;
+
+namespace Platform.Shared.Tests.Web;
+
+/// <summary>
+/// The process's own endpoints stay anonymous where a service requires a user by default (a fallback
+/// authorization policy, as the BFFs have): the orchestrator probes <c>/health</c> and <c>/ready</c> without
+/// credentials, <c>/version</c> is read the same way, and the Development OpenAPI document feeds the UI.
+/// Readiness against real failing dependencies is proven in the integration tests.
+/// </summary>
+[TestFixture]
+public sealed class ProcessEndpointsTests
+{
+    private WebApplication _app = null!;
+    private HttpClient _client = null!;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddPlatformOpenApi();
+        builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+        _app = builder.Build();
+        _app.UsePlatformWeb();
+        _app.UsePlatformSwagger();
+        _app.UseAuthentication();
+        _app.UseAuthorization();
+        _app.MapPlatformVersion("sample");
+        _app.MapGet("/business", () => Results.Ok());
+
+        await _app.StartAsync();
+        _client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown()
+    {
+        _client.Dispose();
+        await _app.DisposeAsync();
+    }
+
+    [TestCase("/health")]
+    [TestCase("/ready")]
+    [TestCase("/version")]
+    [TestCase("/openapi/v1.json")]
+    public async Task ProcessEndpoint_UnderADefaultPolicyRequiringAUser_ShouldStayAnonymous(string path)
+    {
+        var response = await _client.GetAsync(path);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task OrdinaryEndpoint_UnderTheSamePolicy_ShouldRequireAUser()
+    {
+        var response = await _client.GetAsync("/business");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task Ready_WithNoDependencies_ShouldBeReady_WithAnEmptyCheckList()
+    {
+        var body = await _client.GetFromJsonAsync<JsonElement>("/ready");
+
+        body.GetProperty("status").GetString().Should().Be("ready");
+        body.GetProperty("checks").GetArrayLength().Should().Be(0);
+    }
+
+    /// <summary>An authentication scheme that never finds credentials — every protected call is challenged.</summary>
+    private sealed class NoCredentialsHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string SchemeName = "NoCredentials";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+            => Task.FromResult(AuthenticateResult.NoResult());
+    }
+}

@@ -1,6 +1,7 @@
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Serialization;
 
@@ -47,6 +48,7 @@ public static class MassTransitExtensions
             });
 
             ConsumerRetry.Register(services, x);
+            ReportBusFailureAsDegraded(x);
 
             // A consumer commits through the transactional outbox as well: the events its aggregates raise
             // leave only when its change commits (published from a consumer they would otherwise go straight
@@ -76,11 +78,22 @@ public static class MassTransitExtensions
             configureConsumers(x);
 
             ConsumerRetry.Register(services, x);
+            ReportBusFailureAsDegraded(x);
             x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
         });
 
         return services;
     }
+
+    /// <summary>
+    /// The broker is a soft dependency for readiness: while it is down a service still serves its HTTP traffic
+    /// (published events wait in the outbox, consumers resume when it is back), and taking every service out of
+    /// rotation for a broker outage would turn one failure into a platform-wide one. So MassTransit's bus check
+    /// reports a failing bus as <c>Degraded</c> — visible in <c>/ready</c> and the systems overview — and never
+    /// makes the service unready.
+    /// </summary>
+    private static void ReportBusFailureAsDegraded(IBusRegistrationConfigurator bus)
+        => bus.ConfigureHealthCheckOptions(options => options.MinimalFailureStatus = HealthStatus.Degraded);
 
     private static void ConfigureRabbitMq(
         IBusRegistrationContext ctx, IRabbitMqBusFactoryConfigurator cfg, string rabbitMqHost)
