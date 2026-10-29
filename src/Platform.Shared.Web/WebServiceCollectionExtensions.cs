@@ -1,9 +1,10 @@
+using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Platform.Shared.Web;
 
@@ -28,8 +29,38 @@ public static class WebServiceCollectionExtensions
         // The framework default does so only in Development and otherwise answers an empty 400, so a
         // malformed body would never reach GlobalExceptionHandler and its problem shape.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+
+        // The client's address and scheme behind the edge proxy (X-Forwarded-For / -Proto), taken only from the
+        // proxies the configuration names: "ForwardedHeaders:KnownProxies" (addresses) and
+        // "ForwardedHeaders:KnownNetworks" (CIDR). None named — the headers are ignored: a client could otherwise
+        // claim any address (and dodge every limit per address) or scheme.
+        services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            // Only the configured proxies: the framework's default (loopback) goes.
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+            var section = configuration.GetSection(ForwardedHeadersSection);
+            foreach (var proxy in section.GetSection("KnownProxies").Get<string[]>() ?? [])
+            {
+                options.KnownProxies.Add(IPAddress.Parse(proxy));
+            }
+
+            foreach (var network in section.GetSection("KnownNetworks").Get<string[]>() ?? [])
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
+
+            // Empty lists do NOT mean "trust nobody": the middleware then takes the headers from ANY caller. With no
+            // proxy configured the headers are switched off instead.
+            options.ForwardedHeaders = options.KnownProxies.Count + options.KnownIPNetworks.Count > 0
+                ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+                : ForwardedHeaders.None;
+        });
         return services;
     }
+
+    /// <summary>The configuration section naming the trusted proxies (see <see cref="AddPlatformWeb"/>).</summary>
+    public const string ForwardedHeadersSection = "ForwardedHeaders";
 
     /// <summary>
     /// Adds the platform error middleware and maps the probes (<c>/health</c>, <c>/ready</c>). Call it FIRST after
@@ -40,6 +71,9 @@ public static class WebServiceCollectionExtensions
     /// </summary>
     public static WebApplication UsePlatformWeb(this WebApplication app)
     {
+        // First: everything after it — the limits per address, the logs, the URLs a service builds — sees the
+        // client behind the trusted proxy.
+        app.UseForwardedHeaders();
         app.UseExceptionHandler();
 
         // Any error status written without a body (an authentication challenge or forbid, an unknown route,
