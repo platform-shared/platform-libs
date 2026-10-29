@@ -1,5 +1,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Polly;
+using Polly.CircuitBreaker;
+using Polly.Timeout;
 using StackExchange.Redis;
 
 namespace Platform.Shared.Caching;
@@ -7,21 +10,57 @@ namespace Platform.Shared.Caching;
 /// <summary>
 /// <see cref="IPlatformCache"/> backed by the shared Redis connection. Values are serialized with the
 /// injected platform JSON policy (the one <see cref="JsonSerializerOptions"/> registered by
-/// <c>AddPlatformJson</c>), so cached shapes match every other channel. StackExchange.Redis drives
-/// cancellation through its own connection timeouts, so the <see cref="CancellationToken"/> is honoured
-/// on entry only.
+/// <c>AddPlatformJson</c>), so cached shapes match every other channel.
+/// <para>
+/// A cache never fails its caller: when Redis is down or hangs, a read is a miss (the caller goes to its source)
+/// and a write or removal is skipped, each logged. Every Redis call is bounded by <see cref="OperationTimeout"/>,
+/// and after repeated failures Redis is not called at all for <see cref="BreakDuration"/> — so a hung Redis does
+/// not make every request wait for its timeout. A cancelled caller still gets its
+/// <see cref="OperationCanceledException"/>.
+/// </para>
 /// </summary>
 public sealed class RedisPlatformCache(
     IConnectionMultiplexer connection,
     ILogger<RedisPlatformCache> logger,
     JsonSerializerOptions serializerOptions) : IPlatformCache
 {
+    /// <summary>The longest a single Redis call may take before it counts as failed.</summary>
+    public static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long Redis is bypassed once it has failed repeatedly.</summary>
+    public static readonly TimeSpan BreakDuration = TimeSpan.FromSeconds(10);
+
+    private readonly ResiliencePipeline _redis = new ResiliencePipelineBuilder()
+        .AddCircuitBreaker(new CircuitBreakerStrategyOptions
+        {
+            ShouldHandle = new PredicateBuilder()
+                .Handle<RedisException>()
+                .Handle<TimeoutException>()
+                .Handle<TimeoutRejectedException>(),
+            FailureRatio = 0.5,
+            MinimumThroughput = 2,
+            SamplingDuration = TimeSpan.FromSeconds(10),
+            BreakDuration = RedisPlatformCache.BreakDuration,
+            OnOpened = args =>
+            {
+                logger.LogWarning(args.Outcome.Exception, "Redis is unavailable; the cache is bypassed for {BreakDuration}",
+                    args.BreakDuration);
+                return default;
+            },
+            OnClosed = _ =>
+            {
+                logger.LogInformation("Redis answers again; the cache is back in use");
+                return default;
+            }
+        })
+        .AddTimeout(OperationTimeout)
+        .Build();
+
     private IDatabase Db => connection.GetDatabase();
 
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
-        var value = await Db.StringGetAsync(key);
+        var value = await RunAsync("read", key, db => db.StringGetAsync(key), RedisValue.Null, ct);
         if (value.IsNullOrEmpty)
         {
             logger.LogDebug("Cache miss for key {CacheKey}", key);
@@ -32,11 +71,10 @@ public sealed class RedisPlatformCache(
         return JsonSerializer.Deserialize<T>((string)value!, serializerOptions);
     }
 
-    public Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
+    public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
         var payload = JsonSerializer.Serialize(value, serializerOptions);
-        return Db.StringSetAsync(key, payload, ttl);
+        await RunAsync("write", key, db => db.StringSetAsync(key, payload, ttl), false, ct);
     }
 
     public async Task<T> GetOrSetAsync<T>(
@@ -56,9 +94,31 @@ public sealed class RedisPlatformCache(
         return value;
     }
 
-    public Task RemoveAsync(string key, CancellationToken ct = default)
+    public async Task RemoveAsync(string key, CancellationToken ct = default)
+        => await RunAsync("removal", key, db => db.KeyDeleteAsync(key), false, ct);
+
+    /// <summary>
+    /// Runs one Redis command through the timeout and the circuit breaker; an unavailable Redis yields
+    /// <paramref name="fallback"/>. StackExchange.Redis takes no cancellation token, so the wait for it is what
+    /// gets cancelled.
+    /// </summary>
+    private async ValueTask<TResult> RunAsync<TResult>(
+        string operation, string key, Func<IDatabase, Task<TResult>> command, TResult fallback, CancellationToken ct)
     {
-        ct.ThrowIfCancellationRequested();
-        return Db.KeyDeleteAsync(key);
+        try
+        {
+            return await _redis.ExecuteAsync(async token => await command(Db).WaitAsync(token), ct);
+        }
+        catch (BrokenCircuitException)
+        {
+            // Bypassed without calling Redis; the opening of the breaker was logged once.
+            logger.LogDebug("Cache {Operation} of {CacheKey} skipped: Redis is bypassed", operation, key);
+            return fallback;
+        }
+        catch (Exception ex) when (ex is RedisException or TimeoutException or TimeoutRejectedException)
+        {
+            logger.LogWarning(ex, "Cache {Operation} of {CacheKey} failed; served without the cache", operation, key);
+            return fallback;
+        }
     }
 }

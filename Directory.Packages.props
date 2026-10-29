@@ -40,6 +40,9 @@
     <PackageVersion Include="StackExchange.Redis" Version="2.8.16" />
     <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.13" />
 
+    <!-- Resilience -->
+    <PackageVersion Include="Polly.Core" Version="8.9.0" />
+
     <!-- Observability -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
     <PackageVersion Include="Serilog" Version="4.4.0" />

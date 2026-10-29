@@ -1,21 +1,25 @@
+using System.Diagnostics;
 using FluentAssertions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Platform.Shared.Caching;
 using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
 using StackExchange.Redis;
+using Testcontainers.Redis;
 
 namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
 /// Verifies the shared Redis caching module against a real Redis container: the
-/// <see cref="IPlatformCache"/> read-through behaviour and the <c>AddPlatformRedis</c>
-/// DI wiring (one shared connection serving IConnectionMultiplexer, IDistributedCache
-/// and IPlatformCache).
+/// <see cref="IPlatformCache"/> read-through behaviour, its bypass of a Redis that is down or hangs, and the
+/// <c>AddPlatformRedis</c> DI wiring (one shared connection serving IConnectionMultiplexer, IDistributedCache
+/// and IPlatformCache; Redis required or only a cache in readiness).
 /// </summary>
 [TestFixture]
 public sealed class PlatformCacheTests
@@ -24,11 +28,10 @@ public sealed class PlatformCacheTests
 
     private sealed record Payload(Guid Id, string Name);
 
-    private static IPlatformCache NewCache()
-        => new RedisPlatformCache(
-            ConnectionMultiplexer.Connect(Conn),
-            NullLogger<RedisPlatformCache>.Instance,
-            PlatformJson.CreateDefault());
+    private static IPlatformCache NewCache() => NewCache(ConnectionMultiplexer.Connect(Conn));
+
+    private static IPlatformCache NewCache(IConnectionMultiplexer connection)
+        => new RedisPlatformCache(connection, NullLogger<RedisPlatformCache>.Instance, PlatformJson.CreateDefault());
 
     [Test]
     public async Task Get_missing_key_returns_default()
@@ -134,6 +137,78 @@ public sealed class PlatformCacheTests
         var act = async () => await collector.FlushAsync();
 
         await act.Should().NotThrowAsync();
+    }
+
+    [Test]
+    public async Task RedisDown_ShouldNeverFailTheCaller()
+    {
+        TestLog.Arrange("a cache whose Redis refuses connections");
+        using var connection = await ConnectionMultiplexer.ConnectAsync("127.0.0.1:1,abortConnect=false,connectTimeout=500");
+        var cache = NewCache(connection);
+        var key = $"down:{Guid.NewGuid():N}";
+
+        TestLog.Act("read, read through, write and remove");
+        var read = await cache.GetAsync<Payload>(key);
+        var served = await cache.GetOrSetAsync(key, _ => Task.FromResult(new Payload(Guid.CreateVersion7(), "from the source")));
+        var write = async () => await cache.SetAsync(key, new Payload(Guid.CreateVersion7(), "erin"));
+        var remove = async () => await cache.RemoveAsync(key);
+
+        TestLog.Assert("a miss, the source's value, and no exception anywhere");
+        read.Should().BeNull();
+        served.Name.Should().Be("from the source");
+        await write.Should().NotThrowAsync();
+        await remove.Should().NotThrowAsync();
+    }
+
+    [Test]
+    public async Task RedisHanging_ShouldBeBypassed_WithinTheTimeout_ThenWithoutWaiting_UntilItIsBack()
+    {
+        TestLog.Arrange("a cache over a Redis of its own holding a value; then Redis stops answering");
+        await using var redis = new RedisBuilder("redis:7-alpine").Build();
+        await redis.StartAsync();
+        using var connection = await ConnectionMultiplexer.ConnectAsync(redis.GetConnectionString());
+        var cache = NewCache(connection);
+        var key = $"hang:{Guid.NewGuid():N}";
+        await cache.SetAsync(key, new Payload(Guid.CreateVersion7(), "frank"));
+        await redis.PauseAsync();
+
+        TestLog.Act("read while it hangs: twice into the timeout, then once more");
+        var waited = Stopwatch.StartNew();
+        var first = await cache.GetAsync<Payload>(key);
+        var second = await cache.GetAsync<Payload>(key);
+        waited.Stop();
+        var bypassed = Stopwatch.StartNew();
+        var third = await cache.GetAsync<Payload>(key);
+        bypassed.Stop();
+
+        TestLog.Assert("misses; the first reads bounded by the timeout, the next one not calling Redis at all");
+        new[] { first, second, third }.Should().OnlyContain(value => value == null);
+        waited.Elapsed.Should().BeLessThan(RedisPlatformCache.OperationTimeout * 4, "each call is cut off by the timeout");
+        bypassed.Elapsed.Should().BeLessThan(TimeSpan.FromMilliseconds(200), "repeated failures open the breaker");
+
+        TestLog.Act("Redis answers again");
+        await redis.UnpauseAsync();
+
+        TestLog.Assert("the cache serves the value again once the bypass ends");
+        (await Eventually.TrueAsync(async () => await cache.GetAsync<Payload>(key) is not null, RedisPlatformCache.BreakDuration * 3))
+            .Should().BeTrue("the breaker closes when Redis answers");
+    }
+
+    [TestCase(false, HealthStatus.Unhealthy)]
+    [TestCase(true, HealthStatus.Degraded)]
+    public void Readiness_ShouldTreatRedis_AsRequired_OrAsACacheOnly(bool cacheOnly, HealthStatus failureStatus)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:redis"] = Conn })
+            .Build();
+        var services = new ServiceCollection();
+        _ = cacheOnly ? services.AddPlatformRedisCache(configuration) : services.AddPlatformRedis(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var registration = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations
+            .Single(r => r.Name == RedisReadinessCheck.Name);
+
+        registration.FailureStatus.Should().Be(failureStatus);
     }
 
     [Test]

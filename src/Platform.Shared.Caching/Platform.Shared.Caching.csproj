@@ -21,6 +21,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <!-- The cache's timeout and circuit breaker over an unavailable Redis (RedisPlatformCache). -->
+    <PackageReference Include="Polly.Core" />
   </ItemGroup>
 
 </Project>

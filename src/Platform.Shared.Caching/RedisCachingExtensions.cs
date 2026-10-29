@@ -2,6 +2,8 @@ using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Platform.Shared.Kernel.Abstractions;
 using Platform.Shared.Kernel.Serialization;
 using StackExchange.Redis;
 
@@ -17,12 +19,25 @@ public static class RedisCachingExtensions
     /// <summary>
     /// Registers a single pooled <see cref="IConnectionMultiplexer"/>, an
     /// <see cref="Microsoft.Extensions.Caching.Distributed.IDistributedCache"/> backed
-    /// by that same connection, the typed <see cref="IPlatformCache"/> helper and Redis's
-    /// readiness check (<c>/ready</c>). The
+    /// by that same connection, the typed <see cref="IPlatformCache"/> helper, Redis's
+    /// readiness check (<c>/ready</c>) and the recognition of a Redis connection failure as temporary (a request
+    /// failing on it is answered 503). For a process that cannot serve without Redis (a BFF keeps its sessions
+    /// there): a failing Redis makes it unready. The
     /// connection string is read from <c>ConnectionStrings:redis</c>, falling back to
     /// <c>Redis:ConnectionString</c>.
     /// </summary>
     public static IServiceCollection AddPlatformRedis(this IServiceCollection services, IConfiguration configuration)
+        => services.AddRedis(configuration, HealthStatus.Unhealthy);
+
+    /// <summary>
+    /// The same registration as <see cref="AddPlatformRedis"/> for a process that uses Redis only through
+    /// <see cref="IPlatformCache"/>, which bypasses an unavailable Redis: a failing Redis is reported
+    /// <c>Degraded</c> in <c>/ready</c> and the process stays ready — its reads go to the database meanwhile.
+    /// </summary>
+    public static IServiceCollection AddPlatformRedisCache(this IServiceCollection services, IConfiguration configuration)
+        => services.AddRedis(configuration, HealthStatus.Degraded);
+
+    private static IServiceCollection AddRedis(this IServiceCollection services, IConfiguration configuration, HealthStatus failureStatus)
     {
         var connectionString = configuration.GetConnectionString("redis")
             ?? configuration["Redis:ConnectionString"]
@@ -48,7 +63,8 @@ public static class RedisCachingExtensions
         services.AddSingleton<IPlatformCache, RedisPlatformCache>();
         services.AddScoped<ICacheEvictionCollector, CacheEvictionCollector>();
 
-        services.AddHealthChecks().AddCheck<RedisReadinessCheck>(RedisReadinessCheck.Name);
+        services.AddHealthChecks().AddCheck<RedisReadinessCheck>(RedisReadinessCheck.Name, failureStatus);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ITransientFailureClassifier, RedisTransientFailureClassifier>());
 
         return services;
     }

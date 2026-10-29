@@ -5,6 +5,8 @@ namespace Platform.Shared.Caching;
 /// caching pattern: JSON-serialized values stored under a key with an optional TTL.
 /// For anything beyond simple key/value caching (sorted sets, counters, pub/sub),
 /// inject <see cref="StackExchange.Redis.IConnectionMultiplexer"/> directly.
+/// The cache is best effort: while Redis is unavailable a read is a miss and a write or removal is skipped
+/// (logged) — a caller never fails because of the cache, it goes to its source.
 /// </summary>
 public interface IPlatformCache
 {
