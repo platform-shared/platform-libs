@@ -7,6 +7,8 @@ using FluentAssertions;
 using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -26,11 +28,14 @@ namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
 /// Readiness against real dependencies that really fail: a service wired the platform way (database, Redis,
-/// bus) is ready while they answer; a stopped hard dependency (connection refused) or a paused one (it hangs)
-/// makes <c>/ready</c> a 503 naming the failed check — a hang within the per-check timeout, not after the client
-/// gives up; once it is back, the service is ready again. The broker is a soft dependency: while it is down
-/// the bus is reported degraded and the service stays ready. Liveness (<c>/health</c>) stays 200 throughout, so
-/// an orchestrator never restarts a healthy process for a dependency outage. The dependencies here are this
+/// a bus with the outbox) is ready while they answer; a stopped hard dependency (connection refused) or a paused
+/// one (it hangs) makes <c>/ready</c> a 503 naming the failed check — a hang within the per-check timeout, not
+/// after the client gives up; once it is back, the service is ready again. Meanwhile a request that needs the
+/// stopped dependency is answered 503 with <c>Retry-After</c> (not 500), and a cached read is served from its
+/// source. The broker is a soft dependency: while it is down the bus is reported degraded, an event published
+/// meanwhile waits in the outbox (reported degraded once it is older than its limit) and the service stays
+/// ready; once the broker is back the event leaves. Liveness (<c>/health</c>) stays 200 throughout, so an
+/// orchestrator never restarts a healthy process for a dependency outage. The dependencies here are this
 /// fixture's own, on fixed host ports, so stopping and restarting them keeps their address and disturbs no
 /// other test.
 /// </summary>
@@ -38,6 +43,8 @@ namespace Platform.Shared.IntegrationTests;
 public sealed class ReadinessTests
 {
     private static readonly TimeSpan Recovery = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan OutboxMaxAge = TimeSpan.FromSeconds(2);
+    private const string FromTheSource = "from the source";
 
     private PostgreSqlContainer _postgres = null!;
     private RedisContainer _redis = null!;
@@ -53,28 +60,43 @@ public sealed class ReadinessTests
         _redis = new RedisBuilder("redis:7-alpine").WithPortBinding(FreePort(), 6379).Build();
         _rabbitMq = new RabbitMqBuilder("rabbitmq:3-alpine").WithPortBinding(FreePort(), 5672).Build();
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
+        await using (var db = TestDb.Create(_postgres.GetConnectionString()))
+        {
+            await db.Database.EnsureCreatedAsync();
+        }
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Host.UseDefaultServiceProvider(options => options.ValidateOnBuild = options.ValidateScopes = true);
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:redis"] = _redis.GetConnectionString()
+            ["ConnectionStrings:redis"] = _redis.GetConnectionString(),
+            [$"{OutboxReadinessOptions.SectionName}:MaxAge"] = OutboxMaxAge.ToString()
         });
 
-        // The outages are provoked, so the failing checks, the bus reconnects and the database errors are noise.
+        // The outages are provoked, so the failing checks, the bus reconnects, the database errors, the requests
+        // failing on them and the bypassed cache are noise.
         builder.Logging.AddPlatformTestLogging(
-            "Microsoft.Extensions.Diagnostics.HealthChecks", "MassTransit", "Microsoft.EntityFrameworkCore", "Npgsql");
+            "Microsoft.Extensions.Diagnostics.HealthChecks", "MassTransit", "Microsoft.EntityFrameworkCore", "Npgsql",
+            typeof(GlobalExceptionHandler).FullName!, typeof(RedisPlatformCache).FullName!);
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformInfrastructure();
         builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
         builder.Services.AddPlatformDbContext<TestDbContext>(_postgres.GetConnectionString());
         builder.Services.AddPlatformRedis(builder.Configuration);
-        builder.Services.AddPlatformMassTransitConsumers(_rabbitMq.GetConnectionString(), bus => bus.AddConsumer<IdleConsumer>());
+        builder.Services.AddPlatformMassTransit<TestDbContext>(_rabbitMq.GetConnectionString(), bus => bus.AddConsumer<IdleConsumer>());
 
         _app = builder.Build();
         _app.UsePlatformWeb();
+
+        // What a request meets while a dependency is down: the database, the session store (Redis, required), the
+        // read-through cache (Redis, bypassed).
+        _app.MapGet("/probe/database", async (TestDbContext db, CancellationToken ct) => await db.EventfulAggregates.CountAsync(ct));
+        _app.MapGet("/probe/session", async (IDistributedCache sessions, CancellationToken ct) =>
+            await sessions.GetStringAsync("probe-session", ct) ?? "no session");
+        _app.MapGet("/probe/cache", async (IPlatformCache cache, CancellationToken ct) =>
+            await cache.GetOrSetAsync("probe-cache", _ => Task.FromResult(FromTheSource), ct: ct));
         await _app.StartAsync();
         _client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
 
@@ -114,12 +136,17 @@ public sealed class ReadinessTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await CheckNamesAsync()).Should().BeEquivalentTo(
-            DatabaseReadinessCheckExtensions.Name, RedisReadinessCheck.Name, _busCheck);
+            DatabaseReadinessCheckExtensions.Name, RedisReadinessCheck.Name, _busCheck, OutboxReadinessOptions.CheckName);
     }
 
     [Test]
     public Task DatabaseStopped_ShouldMakeTheServiceUnready_UntilItIsBack()
-        => ShouldBeUnreadyWhileDown(DatabaseReadinessCheckExtensions.Name, _postgres.StopAsync, _postgres.StartAsync);
+        => ShouldBeUnreadyWhileDown(DatabaseReadinessCheckExtensions.Name, _postgres.StopAsync, _postgres.StartAsync,
+            whileDown: async () =>
+            {
+                TestLog.Assert("a request that reads the database: 503 with Retry-After");
+                await ShouldBeServiceUnavailableAsync("/probe/database");
+            });
 
     [Test]
     public Task DatabaseHanging_ShouldMakeTheServiceUnready_WithinTheCheckTimeout()
@@ -127,25 +154,37 @@ public sealed class ReadinessTests
 
     [Test]
     public Task RedisStopped_ShouldMakeTheServiceUnready_UntilItIsBack()
-        => ShouldBeUnreadyWhileDown(RedisReadinessCheck.Name, _redis.StopAsync, _redis.StartAsync);
+        => ShouldBeUnreadyWhileDown(RedisReadinessCheck.Name, _redis.StopAsync, _redis.StartAsync,
+            whileDown: async () =>
+            {
+                TestLog.Assert("a session read: 503 with Retry-After; a cached read: served from its source");
+                await ShouldBeServiceUnavailableAsync("/probe/session");
+                var cached = await _client.GetAsync("/probe/cache");
+                cached.StatusCode.Should().Be(HttpStatusCode.OK, await cached.Content.ReadAsStringAsync());
+                (await cached.Content.ReadAsStringAsync()).Should().Be(FromTheSource);
+            });
 
     [Test]
     public Task RedisHanging_ShouldMakeTheServiceUnready_WithinTheCheckTimeout()
         => ShouldBeUnreadyWhileDown(RedisReadinessCheck.Name, _redis.PauseAsync, _redis.UnpauseAsync, hangs: true);
 
     [Test]
-    public async Task BrokerStopped_ShouldShowTheBusDegraded_ButKeepTheServiceReady()
+    public async Task BrokerStopped_ShouldShowTheBusAndTheOutboxDegraded_ButKeepTheServiceReady()
     {
-        TestLog.Arrange("a ready service with a consumer; then the broker stops");
+        TestLog.Arrange("a ready service with a consumer; then the broker stops and the service publishes an event");
         await _rabbitMq.StopAsync();
         try
         {
+            await PublishThroughTheOutboxAsync();
+
             TestLog.Act("the orchestrator probes readiness");
-            var degraded = await Eventually.TrueAsync(async () => await StatusOfAsync(_busCheck) == "Degraded", Recovery);
+            var degraded = await Eventually.TrueAsync(async () =>
+                await StatusOfAsync(_busCheck) == "Degraded" && await StatusOfAsync(OutboxReadinessOptions.CheckName) == "Degraded",
+                Recovery);
             var response = await _client.GetAsync("/ready");
 
-            TestLog.Assert("still ready (200) — the outbox holds the events — with the bus reported degraded");
-            degraded.Should().BeTrue("a failing bus is reported, as a soft dependency");
+            TestLog.Assert("still ready (200) — the outbox holds the event — with the bus and the waiting outbox degraded");
+            degraded.Should().BeTrue("a failing bus and an event older than the outbox limit are reported, as soft dependencies");
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString()
                 .Should().Be("degraded");
@@ -155,13 +194,32 @@ public sealed class ReadinessTests
             await _rabbitMq.StartAsync();
         }
 
-        TestLog.Assert("the bus is healthy again once the broker is back");
-        (await Eventually.TrueAsync(async () => await StatusOfAsync(_busCheck) == "Healthy", Recovery))
-            .Should().BeTrue("the bus reconnects");
+        TestLog.Assert("the bus is healthy again and the event has left the outbox once the broker is back");
+        (await Eventually.TrueAsync(async () =>
+            await StatusOfAsync(_busCheck) == "Healthy" && await StatusOfAsync(OutboxReadinessOptions.CheckName) == "Healthy",
+            Recovery)).Should().BeTrue("the bus reconnects and the outbox delivers");
+    }
+
+    private async Task PublishThroughTheOutboxAsync()
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IPublishEndpoint>().Publish(new IdleMessage());
+        await scope.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync();
+    }
+
+    private async Task ShouldBeServiceUnavailableAsync(string path)
+    {
+        var response = await _client.GetAsync(path);
+
+        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, await response.Content.ReadAsStringAsync());
+        response.Headers.RetryAfter!.Delta.Should().Be(GlobalExceptionHandler.TransientFailureRetryAfter);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetString()
+            .Should().Be("General.ServiceUnavailable");
     }
 
     private async Task ShouldBeUnreadyWhileDown(
-        string check, Func<CancellationToken, Task> breakIt, Func<CancellationToken, Task> restoreIt, bool hangs = false)
+        string check, Func<CancellationToken, Task> breakIt, Func<CancellationToken, Task> restoreIt, bool hangs = false,
+        Func<Task>? whileDown = null)
     {
         TestLog.Arrange($"a ready service; then its {check} dependency {(hangs ? "hangs" : "stops")}");
         await breakIt(CancellationToken.None);
@@ -184,6 +242,11 @@ public sealed class ReadinessTests
             {
                 probe.Elapsed.Should().BeLessThan(HealthCheckExtensions.CheckTimeout * 3,
                     "a hung dependency is cut off by the per-check timeout");
+            }
+
+            if (whileDown is not null)
+            {
+                await whileDown();
             }
         }
         finally
@@ -235,7 +298,7 @@ public sealed class ReadinessTests
         public Task Consume(ConsumeContext<IdleMessage> context) => Task.CompletedTask;
     }
 
-    private sealed record IdleMessage;
+    public sealed record IdleMessage;
 
     /// <summary>A free host port, so a restarted container comes back on the same address.</summary>
     private static int FreePort()

@@ -26,7 +26,8 @@ public static class MassTransitExtensions
     /// receive endpoints are configured with <c>ConfigureEndpoints</c> (routing by
     /// message type), each with the consumer retry policy from <c>Messaging:Retry</c> and the consumer outbox
     /// (inbox de-duplication + publish on commit). Producers need no explicit registration — publishing via
-    /// <c>IPublishEndpoint</c> routes by message type through the exchange.
+    /// <c>IPublishEndpoint</c> routes by message type through the exchange. The outbox gets its readiness check
+    /// (<see cref="OutboxReadinessCheck{TContext}"/>, <c>Messaging:Outbox</c>).
     /// </summary>
     public static IServiceCollection AddPlatformMassTransit<TContext>(
         this IServiceCollection services,
@@ -36,6 +37,17 @@ public static class MassTransitExtensions
     {
         services.AddScoped<DomainEventDispatcherInterceptor>();
         BusTracing.Register(services);
+
+        services.AddOptions<OutboxReadinessOptions>()
+            .BindConfiguration(OutboxReadinessOptions.SectionName)
+            .Validate(options => options.MaxAge > TimeSpan.Zero, $"{OutboxReadinessOptions.SectionName}:MaxAge must be positive.")
+            .ValidateOnStart();
+        services.AddSingleton<OutboxReadinessCheck<TContext>>();
+        services.AddHealthChecks().Add(new HealthCheckRegistration(
+            OutboxReadinessOptions.CheckName,
+            sp => sp.GetRequiredService<OutboxReadinessCheck<TContext>>(),
+            HealthStatus.Degraded,
+            tags: null));
 
         services.AddMassTransit(x =>
         {
