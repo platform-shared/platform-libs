@@ -2,9 +2,9 @@ using FluentAssertions;
 using FluentValidation;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Paging;
-using Platform.Shared.Web;
+using Platform.Shared.Validation;
 
-namespace Platform.Shared.Tests.Web;
+namespace Platform.Shared.Tests.Validation;
 
 /// <summary>
 /// A list request the client sent wrong is a 400 under the field it sent — never a 500 from the database
@@ -54,7 +54,7 @@ public class ListValidationTests
     [Test]
     public void UndeclaredSort_ShouldBeRefusedUnderSort()
         => Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(Sort: "passwordHash"), null)).Should()
-            .Equal(("sort", ListValidationCodes.SortNotAllowed));
+            .Equal(("sort", ListErrorCodes.SortNotAllowed));
 
     [Test]
     public void CursorOfAnotherOrder_ShouldBeRefusedUnderBefore()
@@ -62,7 +62,7 @@ public class ListValidationTests
         var cursor = PageCursor.Of(Sorts.Parse("-sentAt"), [DateTime.UtcNow], Guid.CreateVersion7()).Encode();
 
         Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(Before: cursor), null)).Should()
-            .Equal(("before", ListValidationCodes.InvalidCursor));
+            .Equal(("before", ListErrorCodes.InvalidCursor));
     }
 
     [Test]
@@ -71,7 +71,7 @@ public class ListValidationTests
         var cursor = PageCursor.Of(Sorts.Parse(null), [], Guid.CreateVersion7()).Encode();
 
         Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(Before: cursor, After: cursor), null)).Should()
-            .Equal(("after", ListValidationCodes.InvalidCursor));
+            .Equal(("after", ListErrorCodes.InvalidCursor));
     }
 
     [Test]

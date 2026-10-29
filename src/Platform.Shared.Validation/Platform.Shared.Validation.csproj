@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Validation</RootNamespace>
+    <AssemblyName>Platform.Shared.Validation</AssemblyName>
+    <Description>Shared FluentValidation rules for a service's application layer: the rules of a list request (feed, registry, search). No ASP.NET dependency.</Description>
+    <PackageId>Platform.Shared.Validation</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
+    <PackageReference Include="FluentValidation" />
+  </ItemGroup>
+
+</Project>

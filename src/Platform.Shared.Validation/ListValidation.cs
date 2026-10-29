@@ -2,22 +2,13 @@ using System.Linq.Expressions;
 using FluentValidation;
 using Platform.Shared.Kernel.Paging;
 
-namespace Platform.Shared.Web;
-
-/// <summary>The error codes of a list request the client sent wrong (each under the field it sent).</summary>
-public static class ListValidationCodes
-{
-    /// <inheritdoc cref="ListErrorCodes.SortNotAllowed"/>
-    public const string SortNotAllowed = ListErrorCodes.SortNotAllowed;
-
-    /// <inheritdoc cref="ListErrorCodes.InvalidCursor"/>
-    public const string InvalidCursor = ListErrorCodes.InvalidCursor;
-}
+namespace Platform.Shared.Validation;
 
 /// <summary>
 /// The rules of a feed request, for the query that carries it:
 /// <c>Include(new CursorPageRules&lt;TQuery&gt;(q =&gt; q.Page, sorts))</c>. Errors are reported under the names the
-/// client sends — <c>limit</c>, <c>sort</c>, <c>before</c>, <c>after</c>.
+/// client sends — <c>limit</c>, <c>sort</c>, <c>before</c>, <c>after</c> — with the codes of
+/// <see cref="ListErrorCodes"/>.
 /// </summary>
 public sealed class CursorPageRules<T> : AbstractValidator<T>
 {
@@ -27,16 +18,16 @@ public sealed class CursorPageRules<T> : AbstractValidator<T>
 
         RuleFor(Member(page, r => r.Limit)).InclusiveBetween(1, ListLimits.MaxLimit).OverridePropertyName("limit");
         RuleFor(Member(page, r => r.Sort)).Must(sort => sorts.TryParse(sort, out _))
-            .WithErrorCode(ListValidationCodes.SortNotAllowed).WithMessage("This sort is not allowed here.")
+            .WithErrorCode(ListErrorCodes.SortNotAllowed).WithMessage("This sort is not allowed here.")
             .OverridePropertyName("sort");
         RuleFor(Member(page, r => r.Before)).Must((query, cursor) => IsCursorOf(cursor, request(query).Sort, sorts))
-            .WithErrorCode(ListValidationCodes.InvalidCursor).WithMessage("This is not a cursor of this list.")
+            .WithErrorCode(ListErrorCodes.InvalidCursor).WithMessage("This is not a cursor of this list.")
             .OverridePropertyName("before");
         RuleFor(Member(page, r => r.After)).Must((query, cursor) => IsCursorOf(cursor, request(query).Sort, sorts))
-            .WithErrorCode(ListValidationCodes.InvalidCursor).WithMessage("This is not a cursor of this list.")
+            .WithErrorCode(ListErrorCodes.InvalidCursor).WithMessage("This is not a cursor of this list.")
             .OverridePropertyName("after");
         RuleFor(Member(page, r => r.After)).Null().When(query => request(query).Before is not null)
-            .WithErrorCode(ListValidationCodes.InvalidCursor).WithMessage("Send either before or after, not both.")
+            .WithErrorCode(ListErrorCodes.InvalidCursor).WithMessage("Send either before or after, not both.")
             .OverridePropertyName("after");
     }
 
@@ -62,7 +53,7 @@ public sealed class OffsetPageRules<T> : AbstractValidator<T>
         RuleFor(Member(page, r => r.Page)).GreaterThanOrEqualTo(1).OverridePropertyName("page");
         RuleFor(Member(page, r => r.PageSize)).InclusiveBetween(1, ListLimits.MaxLimit).OverridePropertyName("pageSize");
         RuleFor(Member(page, r => r.Sort)).Must(sort => sorts.TryParse(sort, out _))
-            .WithErrorCode(ListValidationCodes.SortNotAllowed).WithMessage("This sort is not allowed here.")
+            .WithErrorCode(ListErrorCodes.SortNotAllowed).WithMessage("This sort is not allowed here.")
             .OverridePropertyName("sort");
     }
 

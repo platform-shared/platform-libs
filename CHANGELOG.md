@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`Platform.Shared.Validation`** — a new package for the shared FluentValidation rules of a service's application layer, with no ASP.NET dependency (only the Kernel and FluentValidation): a query's validator in the application layer can use them without pulling the web stack into that layer.
+
+### Changed
+
+- **The rules of a list request moved to `Platform.Shared.Validation`** (namespace `Platform.Shared.Validation`): `CursorPageRules<T>`, `OffsetPageRules<T>`, `ListSearchRules.ValidSearch()`. 1.14.0 put them in `Platform.Shared.Web`, so a validator next to its query would have made the application layer depend on ASP.NET. The error codes are `ListErrorCodes` (Kernel); the `ListValidationCodes` alias is gone. **Breaking** for a caller of the 1.14.0 location (no service used it yet).
+
 ## [1.14.0] - 2026-10-30
 
 ### Added
