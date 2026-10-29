@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Net.Mime;
 using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
@@ -16,16 +17,33 @@ namespace Platform.Shared.Web;
 /// No try/catch in endpoints — all errors flow through this single handler.
 /// Stack traces are only included in Development environment.
 /// </summary>
-public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+public sealed class GlobalExceptionHandler(
+    IHostEnvironment env,
+    ILogger<GlobalExceptionHandler> logger,
+    IEnumerable<ITransientFailureClassifier> transientFailureClassifiers) : IExceptionHandler
 {
+    /// <summary>When a client should retry a request that failed on a temporarily unavailable dependency.</summary>
+    public static readonly TimeSpan TransientFailureRetryAfter = TimeSpan.FromSeconds(5);
+
     /// <summary>
     /// Maps exceptions to ProblemDetails: FluentValidation/DataAnnotations ValidationException→400,
     /// BadHttpRequestException (a request that could not be bound)→its status (400/413/415),
     /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
-    /// UnauthorizedAccessException→403, UpstreamException→502, all others→500. Stack traces only in Development.
+    /// UnauthorizedAccessException→403, UpstreamException→502, a temporarily unavailable dependency (a transient
+    /// database failure, a timeout, a failure a registered <see cref="ITransientFailureClassifier"/> recognises)→503
+    /// with <c>Retry-After</c>, all others→500. Stack traces only in Development. A request the client aborted gets
+    /// no body and logs no error.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
+        // The client went away: there is nobody to answer, and nothing failed on our side.
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogDebug("The client aborted {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return true;
+        }
+
         int statusCode; string title; string errorCode;
         IReadOnlyList<ProblemError>? errors = null;
         IReadOnlyDictionary<string, object>? parameters = null;
@@ -71,6 +89,11 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
                 statusCode = 502; title = "Bad Gateway"; errorCode = "General.UpstreamFailure";
                 parameters = new Dictionary<string, object> { ["dependency"] = uex.Dependency };
                 break;
+            // A dependency of our own (the database, Redis) is temporarily unavailable: the request may succeed
+            // when retried, so the client is told when to come back instead of "internal error".
+            case Exception when TransientFailures.IsTransient(exception, transientFailureClassifiers):
+                statusCode = 503; title = "Service Unavailable"; errorCode = "General.ServiceUnavailable";
+                break;
             default:
                 statusCode = 500; title = "Internal Server Error"; errorCode = "General.Internal";
                 break;
@@ -99,6 +122,12 @@ public sealed class GlobalExceptionHandler(IHostEnvironment env, ILogger<GlobalE
         // Written directly (not through IProblemDetailsService, which skips clients whose Accept header
         // names neither JSON type) so an error always has a body; serialized with the platform JSON policy.
         httpContext.Response.StatusCode = statusCode;
+        if (statusCode == StatusCodes.Status503ServiceUnavailable)
+        {
+            httpContext.Response.Headers.RetryAfter =
+                ((int)TransientFailureRetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
         await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, MediaTypeNames.Application.ProblemJson, ct);
         return true;
     }

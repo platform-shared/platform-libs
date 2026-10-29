@@ -1,4 +1,6 @@
+using System.Data.Common;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
@@ -9,7 +11,11 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Logging;
 using NUnit.Framework;
+using Platform.Shared.Kernel.Abstractions;
 using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -33,6 +39,7 @@ public class GlobalExceptionHandlerTests
         // Every request here fails on purpose, so the handler's own warning and error logs are noise.
         builder.Logging.AddPlatformTestLogging(typeof(GlobalExceptionHandler).FullName!);
         builder.Services.AddPlatformWeb();
+        builder.Services.AddSingleton<ITransientFailureClassifier, ClassifiedOutageClassifier>();
 
         var app = builder.Build();
         app.UsePlatformWeb();
@@ -64,17 +71,100 @@ public class GlobalExceptionHandlerTests
             "email-provider", "Provider rejected the call: invalid API key re_secret_123"));
         app.MapGet("/boom", IResult () => throw new InvalidOperationException("boom"));
 
+        // EF Core wraps a provider's transient failure; the handler finds it down the chain.
+        app.MapGet("/database-unavailable", IResult () => throw new InvalidOperationException(
+            "An exception has been raised that is likely due to a transient failure.", new FakeDbException(transient: true)));
+        app.MapGet("/database-error", IResult () => throw new FakeDbException(transient: false));
+        app.MapGet("/timeout", IResult () => throw new TimeoutException());
+        app.MapGet("/classified", IResult () => throw new ClassifiedOutage());
+
         return app;
     }
 
     private static async Task<(HttpStatusCode Status, JsonElement Body)> CallAsync(string path, string environment = "Production")
+    {
+        var (status, body, _) = await CallWithHeadersAsync(path, environment);
+        return (status, body);
+    }
+
+    private static async Task<(HttpStatusCode Status, JsonElement Body, HttpResponseHeaders Headers)> CallWithHeadersAsync(
+        string path, string environment = "Production")
     {
         await using var app = BuildApp(environment);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         var response = await client.GetAsync(path);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        return (response.StatusCode, body);
+        return (response.StatusCode, body, response.Headers);
+    }
+
+    [TestCase("/database-unavailable")]
+    [TestCase("/timeout")]
+    [TestCase("/classified")]
+    public async Task TemporarilyUnavailableDependency_ShouldReturn503_WithRetryAfter(string path)
+    {
+        var (status, body, headers) = await CallWithHeadersAsync(path);
+
+        status.Should().Be(HttpStatusCode.ServiceUnavailable);
+        body.GetProperty("errorCode").GetString().Should().Be("General.ServiceUnavailable");
+        headers.RetryAfter!.Delta.Should().Be(GlobalExceptionHandler.TransientFailureRetryAfter);
+    }
+
+    [Test]
+    public async Task PermanentDatabaseError_ShouldStay500()
+    {
+        var (status, body, headers) = await CallWithHeadersAsync("/database-error");
+
+        status.Should().Be(HttpStatusCode.InternalServerError);
+        body.GetProperty("errorCode").GetString().Should().Be("General.Internal");
+        headers.RetryAfter.Should().BeNull("retrying does not fix a bug");
+    }
+
+    [Test]
+    public async Task ClientAbortedRequest_ShouldLogNoError_AndWriteNoBody()
+    {
+        TestLog.Arrange("a request whose client went away while it was handled");
+        var logger = new RecordingLogger<GlobalExceptionHandler>();
+        var handler = new GlobalExceptionHandler(
+            new HostingEnvironment { EnvironmentName = Environments.Production }, logger, []);
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+        var http = new DefaultHttpContext { RequestAborted = aborted.Token };
+        http.Response.Body = new MemoryStream();
+
+        TestLog.Act("the handler gets the cancellation the abort caused");
+        var handled = await handler.TryHandleAsync(http, new OperationCanceledException(aborted.Token), CancellationToken.None);
+
+        TestLog.Assert("handled as 499 (client closed request), no body, nothing above Debug in the log");
+        handled.Should().BeTrue();
+        http.Response.StatusCode.Should().Be(StatusCodes.Status499ClientClosedRequest);
+        http.Response.Body.Length.Should().Be(0);
+        logger.Levels.Should().OnlyContain(level => level <= LogLevel.Debug);
+    }
+
+    private sealed class FakeDbException(bool transient) : DbException("database failure")
+    {
+        public override bool IsTransient => transient;
+    }
+
+    private sealed class ClassifiedOutage : Exception;
+
+    private sealed class ClassifiedOutageClassifier : ITransientFailureClassifier
+    {
+        public bool IsTransient(Exception exception) => exception is ClassifiedOutage;
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Levels.Add(logLevel);
     }
 
     [Test]
