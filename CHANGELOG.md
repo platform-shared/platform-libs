@@ -9,6 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`PlatformPolicies.Admin`** — the name of the admin authorization policy, for `RequireAuthorization(PlatformPolicies.Admin)` instead of a string literal at every call site (it equals the old literal `"platform.admin"`, so existing call sites keep working).
+
+### Fixed
+
+- **A command was not one transaction.** `SaveChangesBehavior` saved once at the end, but a store that saves on its own inside a handler (ASP.NET Identity's `UserManager`) committed earlier and stayed committed when the command failed afterwards — e.g. an account without its profile. A command now runs in one database transaction; inside a transaction someone else opened (a consumer in the transactional outbox) it joins that one and leaves the commit to its owner.
+- **An event raised without a state change was dropped.** The behavior skipped `SaveChangesAsync` when no entity had changed, so the outbox never saw a domain event an aggregate raised without changing a field. Such an aggregate now counts as a change.
+
 ## [1.13.0] - 2026-10-29
 
 ### Added
