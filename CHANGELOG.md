@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-10-30
+
 ### Added
 
 - **`PlatformPolicies.Admin`** — the name of the admin authorization policy, for `RequireAuthorization(PlatformPolicies.Admin)` instead of a string literal at every call site (it equals the old literal `"platform.admin"`, so existing call sites keep working).
