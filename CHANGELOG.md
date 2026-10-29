@@ -18,6 +18,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - **The outbox in readiness.** A publisher (`AddPlatformMassTransit`) gets an `outbox` check: once the oldest undelivered event has waited longer than `Messaging:Outbox:MaxAge` (default one minute) it is reported `Degraded` — the service stays ready, the events wait. The bus check alone did not see a broker outage in a service that only publishes.
 - **`AddPlatformRedisCache`** — the Redis registration for a process that uses Redis only through `IPlatformCache`: a failing Redis is reported `Degraded` and the process stays ready. `AddPlatformRedis` keeps Redis required (a BFF's sessions).
 - `ITransientFailureClassifier` (Kernel) — a client's registration declares which of its failures mean "temporarily unavailable"; `AddPlatformRedis` declares a lost Redis connection.
+- **A process's own readiness and version, the way its endpoints state them** — for a process that reports itself elsewhere too (an operations overview): `HealthReport.ToReadinessReport()` (the `/ready` statuses `ReadinessReport.Ready` / `Degraded` / `Unready`, every check by name) and `PlatformVersionInfo.FromAssembly(assembly, name, environment)` (the `/version` metadata of a named build, build time included).
+- **Test stand-ins in `Platform.Shared.Testing`:** `FakeIdentityServer` — the OpenID Connect authority of a BFF on a real port (discovery, key set, refresh grant or `invalid_grant`, revocation, with what reached it recorded); `TestBroker.UnreachableHost` — a broker address that never resolves, so a service's test host starts and serves without publishing into a developer's local broker.
 
 ### Fixed
 
@@ -30,6 +32,7 @@ All packages in this repository are versioned in lockstep (same version number).
 - A service that uses Redis only as a cache switches `AddPlatformRedis` to `AddPlatformRedisCache`.
 - A test that expected 500 for an unreachable database or Redis now gets 503.
 - `Platform.Shared.Caching` references `Polly.Core`.
+- A BFF test project drops its own OpenID Connect stand-in for `FakeIdentityServer`; a service's test host sets its broker host to `TestBroker.UnreachableHost`.
 
 - **A command was not one transaction.** `SaveChangesBehavior` saved once at the end, but a store that saves on its own inside a handler (ASP.NET Identity's `UserManager`) committed earlier and stayed committed when the command failed afterwards — e.g. an account without its profile. A command now runs in one database transaction; inside a transaction someone else opened (a consumer in the transactional outbox) it joins that one and leaves the commit to its owner.
 - **An event raised without a state change was dropped.** The behavior skipped `SaveChangesAsync` when no entity had changed, so the outbox never saw a domain event an aggregate raised without changing a field. Such an aggregate now counts as a change.
