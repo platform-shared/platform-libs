@@ -133,8 +133,9 @@ internal static class TestDb
 {
     public static TestDbContext Create(string connectionString, params IInterceptor[] interceptors)
     {
+        // The platform database configuration, as AddPlatformDbContext applies it — the schema the tests create.
         var options = new DbContextOptionsBuilder<TestDbContext>()
-            .UseNpgsql(connectionString)
+            .UsePlatformNpgsql(connectionString)
             .AddInterceptors(interceptors)
             .Options;
         return new TestDbContext(options);

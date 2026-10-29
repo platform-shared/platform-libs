@@ -65,9 +65,12 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Single entry point for registering a service DbContext with PostgreSQL and all
     /// standard platform interceptors. Services must never call bare
-    /// <c>UseNpgsql</c> — this method wires Audit, SoftDelete and StateHistory
+    /// <c>UseNpgsql</c> — this method applies the platform database configuration
+    /// (<see cref="PlatformNpgsqlExtensions.UsePlatformNpgsql(DbContextOptionsBuilder, string)"/>: snake_case names,
+    /// the migrations history table), wires Audit, SoftDelete and StateHistory
     /// interceptors, plus the domain-event dispatcher when MassTransit is configured, and the
-    /// database's readiness check (<c>/ready</c>).
+    /// database's readiness check (<c>/ready</c>). The service's design-time factory applies the same
+    /// configuration, so its migrations match.
     /// </summary>
     public static IServiceCollection AddPlatformDbContext<TContext>(
         this IServiceCollection services,
@@ -76,10 +79,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddDbContext<TContext>((sp, options) =>
         {
-            options.UseNpgsql(connectionString, npgsqlOptions =>
-            {
-                npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "public");
-            });
+            options.UsePlatformNpgsql(connectionString);
 
             var interceptors = new List<IInterceptor>
             {
