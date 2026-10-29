@@ -9,6 +9,23 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-10-29
+
+### Added
+
+- **Readiness that checks something.** `/ready` runs the readiness checks the platform registrations add for what they wire: the database (`AddPlatformDbContext` — a `SELECT 1` on a fresh connection of its own, outside the pool; `AddPlatformDatabaseCheck(connectionString)` for a DbContext registered another way), Redis (`AddPlatformRedis` — a PING) and the message bus (MassTransit's own bus check). Every check is bounded by a 3-second timeout (`HealthCheckExtensions.CheckTimeout`), enforced on the platform's side, so a dependency that hangs cannot hang the probe. The answer is 200 with each check's status — `ready`, or `degraded` while a soft dependency fails — or 503 `General.ServiceUnavailable` naming the checks when a hard one fails. `AddPlatformWeb` registers the health check service. `/health` (liveness) still checks nothing, so a dependency outage never makes an orchestrator restart a healthy process. Proven against real containers that are stopped, paused and brought back.
+- **The broker is a soft dependency.** A failing bus is reported `Degraded` — visible in `/ready` — and the service stays ready: it still serves its HTTP traffic while published events wait in the outbox, and taking every service out of rotation for a broker outage would turn one failure into a platform-wide one.
+
+### Fixed
+
+- **`/ready` answered 500** in every service that did not register health checks itself — the health check service was never registered — and checked nothing in any case.
+- **The process endpoints were not anonymous.** Under a fallback authorization policy (a service that requires a user by default) `/health` and `/ready` answered the orchestrator 401, and so did the Development OpenAPI document. They are now anonymous, like `/version`.
+
+### Upgrade notes
+
+- A service with its own readiness checks for the database or the bus drops them: the platform adds them. A DbContext registered without `AddPlatformDbContext` gets `services.AddHealthChecks().AddPlatformDatabaseCheck(connectionString)`.
+- `Platform.Shared.Caching` references `Microsoft.Extensions.Diagnostics.HealthChecks`.
+
 ## [1.12.0] - 2026-10-28
 
 No changes: the same commit as 1.11.0. The release script ran a second time by accident and tagged the released commit again, so the 1.12.0 packages are identical to 1.11.0. Published versions are immutable, so 1.12.0 stays; the services keep consuming 1.11.0, and the next release is 1.13.0. The release scripts now refuse to tag a commit that is already released or that lacks its release notes.
@@ -191,7 +208,10 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/platform-shared/platform-libs/compare/v1.12.0...v1.13.0
+[1.12.0]: https://github.com/platform-shared/platform-libs/compare/v1.11.0...v1.12.0
+[1.11.0]: https://github.com/platform-shared/platform-libs/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/platform-shared/platform-libs/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/platform-shared/platform-libs/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/platform-shared/platform-libs/compare/v1.7.0...v1.8.0
