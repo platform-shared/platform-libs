@@ -44,17 +44,15 @@ public static class JwtConfigurationExtensions
     }
 
     /// <summary>
-    /// Adds platform authorization policies, including the admin scope policy.
-    /// </summary>
-    /// <summary>
-    /// Adds platform authorization policies including platform.admin scope policy.
+    /// Adds the platform's authorization policies, named by <see cref="PlatformPolicies"/>: the admin policy requires
+    /// the admin scope.
     /// </summary>
     public static IServiceCollection AddPlatformAuthorization(
         this IServiceCollection services)
     {
         services.AddAuthorization(options =>
         {
-            options.AddPolicy("platform.admin", policy =>
+            options.AddPolicy(PlatformPolicies.Admin, policy =>
                 policy.Requirements.Add(new PlatformAdminRequirement()));
         });
 

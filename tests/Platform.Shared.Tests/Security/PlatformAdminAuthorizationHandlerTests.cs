@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Security;
 
@@ -53,5 +54,15 @@ public class PlatformAdminAuthorizationHandlerTests
     {
         var granted = await EvaluateAsync(new ClaimsPrincipal(new ClaimsIdentity()));
         granted.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task AdminPolicy_ShouldBeRegisteredUnderItsName_AndRequireTheAdminScope()
+    {
+        var authorization = new ServiceCollection().AddLogging().AddPlatformAuthorization()
+            .BuildServiceProvider().GetRequiredService<IAuthorizationService>();
+
+        (await authorization.AuthorizeAsync(UserWithScopes("openid platform.admin"), PlatformPolicies.Admin)).Succeeded.Should().BeTrue();
+        (await authorization.AuthorizeAsync(UserWithScopes("openid"), PlatformPolicies.Admin)).Succeeded.Should().BeFalse();
     }
 }
