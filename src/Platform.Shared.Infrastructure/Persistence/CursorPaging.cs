@@ -9,9 +9,9 @@ using Platform.Shared.Kernel.Paging;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// The sortable fields of one feed: each field its <see cref="ListSortSpec"/> declares mapped to the entity member
-/// it sorts by, and the entity's id. Every (field, id) pair is backed by an index — the service's list test proves
-/// it (<c>Platform.Shared.Testing.ListChecks</c>).
+/// The sortable fields of one list — a feed (<see cref="CursorPaging"/>) or a registry (<see cref="OffsetPaging"/>):
+/// each field its <see cref="ListSortSpec"/> declares mapped to the entity member it sorts by, and the entity's id.
+/// Every order is backed by an index — the service's list test proves it (<c>Platform.Shared.Testing.ListChecks</c>).
 /// </summary>
 public sealed class ListSpec<TEntity> where TEntity : class
 {

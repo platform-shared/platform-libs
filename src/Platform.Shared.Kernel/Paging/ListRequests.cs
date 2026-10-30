@@ -37,3 +37,13 @@ public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor, b
     /// <summary>The same page with every item mapped (an entity to its DTO).</summary>
     public CursorPage<TOut> Map<TOut>(Func<T, TOut> map) => new([.. Items.Select(map)], NextCursor, HasMore, PreviousCursor);
 }
+
+/// <summary>
+/// One page of a registry: the items in the list's order and <see cref="TotalItems"/> — how many rows the whole
+/// (filtered) list holds, for "page N of M".
+/// </summary>
+public sealed record OffsetPage<T>(IReadOnlyList<T> Items, long TotalItems)
+{
+    /// <summary>The same page with every item mapped (an entity to its DTO).</summary>
+    public OffsetPage<TOut> Map<TOut>(Func<T, TOut> map) => new([.. Items.Select(map)], TotalItems);
+}
