@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-10-30
+
 ### Added
 
 - **`Platform.Shared.Validation`** — a new package for the shared FluentValidation rules of a service's application layer, with no ASP.NET dependency (only the Kernel and FluentValidation): a query's validator in the application layer can use them without pulling the web stack into that layer.
@@ -255,7 +257,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/platform-shared/platform-libs/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/platform-shared/platform-libs/compare/v1.11.0...v1.12.0
