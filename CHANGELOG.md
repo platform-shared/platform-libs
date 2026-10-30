@@ -12,6 +12,11 @@ All packages in this repository are versioned in lockstep (same version number).
 ### Added
 
 - **`Platform.Shared.Validation`** — a new package for the shared FluentValidation rules of a service's application layer, with no ASP.NET dependency (only the Kernel and FluentValidation): a query's validator in the application layer can use them without pulling the web stack into that layer.
+- **Reading a registry by offset** (`Platform.Shared.Infrastructure`): `ToOffsetPageAsync(spec, request)` reads page `page` of `pageSize` rows in the order the request names — only the fields the `ListSpec` declares (a registry may sort by several), the id last, so the order is total and the pages never overlap — with the total of the filtered rows, as an `OffsetPage<T>` (Kernel; `items`, `totalItems`). `ToOffsetQuery` is the same query unexecuted, for a service's index check. A service no longer orders a registry by hand.
+
+### Fixed
+
+- `Entity<TId>`'s constructor for EF Core left `Id` unset as far as the compiler could see (warning `CS8618`).
 
 ### Changed
 
