@@ -44,6 +44,11 @@
     <!-- Resilience -->
     <PackageVersion Include="Polly.Core" Version="8.9.0" />
 
+    <!-- Redaction of classified data in logs -->
+    <PackageVersion Include="Microsoft.Extensions.Compliance.Redaction" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.Telemetry" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.Telemetry.Abstractions" Version="10.11.0" />
+
     <!-- Observability -->
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
     <PackageVersion Include="Serilog" Version="4.4.0" />

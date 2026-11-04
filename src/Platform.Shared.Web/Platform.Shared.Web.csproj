@@ -23,6 +23,9 @@
     <PackageReference Include="Serilog.Sinks.Console" />
     <PackageReference Include="Serilog.Sinks.Seq" />
     <PackageReference Include="Serilog.Settings.Configuration" />
+    <!-- Classified data masked in the logs (UsePlatformSerilog): the redactor and the redacting logger factory. -->
+    <PackageReference Include="Microsoft.Extensions.Compliance.Redaction" />
+    <PackageReference Include="Microsoft.Extensions.Telemetry" />
   </ItemGroup>
 
   <!-- Framework reference for ASP.NET Core -->

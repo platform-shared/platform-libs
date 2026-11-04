@@ -1,9 +1,12 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
+using Serilog.Extensions.Logging;
 
 namespace Platform.Shared.Web;
 
@@ -36,10 +39,21 @@ public static class LoggingExtensions
     }
 
     /// <summary>
-    /// Registers Serilog on the host, reading configuration and services.
+    /// Registers Serilog on the host, reading configuration and services, and masks classified data in every log line.
+    /// <list type="bullet">
+    /// <item>A <c>[LoggerMessage]</c> parameter marked with a data classification (<c>[PersonalData]</c>, from
+    /// <c>Platform.Shared.Infrastructure</c>) reaches the logs as <see cref="MaskingRedactor.Mask"/>, in the message and
+    /// in the property alike. Only such parameters are masked: a plain <c>LogInformation("… {Email}", email)</c> is not.</item>
+    /// <item>Serilog is the provider of the Microsoft.Extensions.Logging factory, not the factory itself: only that factory
+    /// redacts — with Serilog as the factory, the redacting factory would hand Serilog nothing at all.</item>
+    /// <item>Serilog alone decides the levels (its <c>MinimumLevel</c> and overrides): the provider passes every level
+    /// on, whatever a <c>Logging:LogLevel</c> section says.</item>
+    /// </list>
     /// </summary>
     public static WebApplicationBuilder UsePlatformSerilog(this WebApplicationBuilder builder)
     {
+        // Builds the logger from configuration and services, freezes the bootstrap logger, and registers the
+        // diagnostic context request logging writes to.
         builder.Host.UseSerilog((ctx, services, cfg) => cfg
             .ReadFrom.Configuration(ctx.Configuration)
             .ReadFrom.Services(services)
@@ -50,6 +64,14 @@ public static class LoggingExtensions
             // MinimumLevel (Information) resets these overrides.
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning));
+
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<ILoggerProvider>(services =>
+            new SerilogLoggerProvider(services.GetRequiredService<Serilog.ILogger>()));
+        builder.Logging.AddFilter<SerilogLoggerProvider>(null, LogLevel.Trace);
+
+        builder.Services.AddRedaction(redaction => redaction.SetFallbackRedactor<MaskingRedactor>());
+        builder.Logging.EnableRedaction();
 
         return builder;
     }

@@ -11,6 +11,7 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
+- **Serilog is the provider of the logger factory, no longer the factory itself** (`UsePlatformSerilog`): only the Microsoft.Extensions.Logging factory redacts, and with Serilog as the factory the redacting one handed Serilog nothing. Serilog still decides every level (its `MinimumLevel` and overrides — a `Logging:LogLevel` section still has no effect), and the framework's default providers are still not used.
 - **A text search needs at least three characters** (`ListLimits.MinSearchLength` 2 → 3, `ValidSearch()`): a "contains" search runs on a trigram index, and a pattern of one or two characters gives it no trigram to look up, so the whole index was read. A shorter `q` is a 400 under `q` — **breaking** for a client that sent two characters.
 
 ### Added
@@ -21,12 +22,19 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **A lock by key for the current transaction** (`Platform.Shared.Infrastructure`): `Database.LockForTransactionAsync(key)` takes PostgreSQL's transaction-level advisory lock, so of two requests that "find or create" the same thing at once the second waits for the first to commit and finds what it created instead of inserting a duplicate (a unique index stays the guarantee). Another key never waits; a command holds the lock until it commits; outside a transaction the call is refused.
 
+- **Personal data is masked in the logs** (`UsePlatformSerilog`; `[PersonalData]` in `Platform.Shared.Infrastructure`): a `[LoggerMessage]` parameter marked `[PersonalData]` — an e-mail address — reaches Serilog as `*****`, in the message and in the property alike, through the .NET redaction (`Microsoft.Extensions.Compliance.Redaction`). Only marked parameters of source-generated log methods are masked; content (a message's text, a password, a token) is not logged at all. The generator that keeps such a parameter apart comes with `Platform.Shared.Infrastructure` (`Microsoft.Extensions.Telemetry.Abstractions`).
+
 - **Reads have a rate limit of their own** (`AddPlatformRateLimiting`): GET and HEAD under `/api` are limited per user (the client address when anonymous) by `RateLimiting:ReadPermitLimit` (default 300) per `RateLimiting:ReadWindowSeconds` (default 60), counted apart from writes — a script could otherwise hammer a search without end, and a burst of reads never eats the writes' budget. A rejection is the same 429 with `Retry-After`.
 
 ### Fixed
 
 - **PATCH was not rate-limited:** only POST, PUT and DELETE counted as writes. PATCH does now.
 - **A write refused by a unique index answered 500.** Two requests racing for one key (a double submit, two users at once) ended as `500 General.Internal`. A unique violation (PostgreSQL `23505`, found down the exception chain — EF Core wraps it) is now `409 General.Conflict`, logged as a Warning.
+
+### Upgrade notes
+
+- A service marks the personal data of its log methods with `[PersonalData]` — on `[LoggerMessage]` methods only; a plain `LogInformation(…)` call writes its values as they are.
+- A test host that replaces the logging providers (`AddPlatformTestLogging`) now replaces Serilog with them: the platform logging writes through the providers.
 
 ## [1.15.0] - 2026-10-30
 
