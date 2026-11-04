@@ -9,6 +9,21 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **A text search needs at least three characters** (`ListLimits.MinSearchLength` 2 → 3, `ValidSearch()`): a "contains" search runs on a trigram index, and a pattern of one or two characters gives it no trigram to look up, so the whole index was read. A shorter `q` is a 400 under `q` — **breaking** for a client that sent two characters.
+
+### Added
+
+- **A list test names the index that must serve a query** (`Platform.Shared.Testing`): `ListChecks.AssertIndexedAsync(db, query, table, index)` also requires the plan to read that index, and `ListChecks.PlanUsesIndex(plan, index)` tells it. "No `Seq Scan`" alone passes another index than the one meant — the full one where a partial index should serve.
+
+- **Reads have a rate limit of their own** (`AddPlatformRateLimiting`): GET and HEAD under `/api` are limited per user (the client address when anonymous) by `RateLimiting:ReadPermitLimit` (default 300) per `RateLimiting:ReadWindowSeconds` (default 60), counted apart from writes — a script could otherwise hammer a search without end, and a burst of reads never eats the writes' budget. A rejection is the same 429 with `Retry-After`.
+
+### Fixed
+
+- **PATCH was not rate-limited:** only POST, PUT and DELETE counted as writes. PATCH does now.
+- **A write refused by a unique index answered 500.** Two requests racing for one key (a double submit, two users at once) ended as `500 General.Internal`. A unique violation (PostgreSQL `23505`, found down the exception chain — EF Core wraps it) is now `409 General.Conflict`, logged as a Warning.
+
 ## [1.15.0] - 2026-10-30
 
 ### Added
