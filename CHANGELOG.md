@@ -17,6 +17,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **A list test names the index that must serve a query** (`Platform.Shared.Testing`): `ListChecks.AssertIndexedAsync(db, query, table, index)` also requires the plan to read that index, and `ListChecks.PlanUsesIndex(plan, index)` tells it. "No `Seq Scan`" alone passes another index than the one meant — the full one where a partial index should serve.
 
+- **One housekeeping job per service** (`Platform.Shared.Infrastructure`): `AddPlatformHousekeeping<TContext>(configuration).AddTask<T>()` runs the service's `IHousekeepingTask`s — clearing what it keeps and no longer needs — at start and every `Housekeeping:Period` (default one day), one after another in the order they were added, each in a scope of its own. A failing task is logged with its exception and the next ones still run; every pass and every task logs its start, its end and its duration. A pass holds a PostgreSQL advisory lock on the service's database, so of several instances one runs it and the others skip theirs.
+
 - **Reads have a rate limit of their own** (`AddPlatformRateLimiting`): GET and HEAD under `/api` are limited per user (the client address when anonymous) by `RateLimiting:ReadPermitLimit` (default 300) per `RateLimiting:ReadWindowSeconds` (default 60), counted apart from writes — a script could otherwise hammer a search without end, and a burst of reads never eats the writes' budget. A rejection is the same 429 with `Retry-After`.
 
 ### Fixed
