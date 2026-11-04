@@ -75,6 +75,9 @@ public class GlobalExceptionHandlerTests
         app.MapGet("/database-unavailable", IResult () => throw new InvalidOperationException(
             "An exception has been raised that is likely due to a transient failure.", new FakeDbException(transient: true)));
         app.MapGet("/database-error", IResult () => throw new FakeDbException(transient: false));
+        // EF Core wraps the provider's unique violation in DbUpdateException.
+        app.MapGet("/unique-violation", IResult () => throw new Microsoft.EntityFrameworkCore.DbUpdateException(
+            "An error occurred while saving the entity changes.", new FakeDbException(transient: false, sqlState: "23505")));
         app.MapGet("/timeout", IResult () => throw new TimeoutException());
         app.MapGet("/classified", IResult () => throw new ClassifiedOutage());
 
@@ -142,9 +145,20 @@ public class GlobalExceptionHandlerTests
         logger.Levels.Should().OnlyContain(level => level <= LogLevel.Debug);
     }
 
-    private sealed class FakeDbException(bool transient) : DbException("database failure")
+    [Test]
+    public async Task UniqueViolation_ShouldReturn409_NotAnInternalError()
+    {
+        var (status, body) = await CallAsync("/unique-violation");
+
+        status.Should().Be(HttpStatusCode.Conflict);
+        body.GetProperty("errorCode").GetString().Should().Be("General.Conflict");
+    }
+
+    private sealed class FakeDbException(bool transient, string? sqlState = null) : DbException("database failure")
     {
         public override bool IsTransient => transient;
+
+        public override string? SqlState => sqlState;
     }
 
     private sealed class ClassifiedOutage : Exception;

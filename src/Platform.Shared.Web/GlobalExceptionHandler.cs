@@ -74,6 +74,11 @@ public sealed class GlobalExceptionHandler(
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
                 break;
+            // Two writes raced for one unique key → 409, not 500: the state the client wanted exists already (or is
+            // taken), and reading again shows it. The unique index is the guarantee; this only names the outcome.
+            case Exception when UniqueViolations.IsUniqueViolation(exception):
+                statusCode = 409; title = "Conflict"; errorCode = "General.Conflict";
+                break;
             // A DomainException carries its own DomainErrorKind, mapped to a status in one place —
             // the same mapping ResultExtensions uses for a typed Result/Error. No code-string parsing.
             case DomainException dex:
