@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NUnit.Framework;
@@ -16,9 +17,11 @@ public static class ListChecks
     /// The query can be served by an index: with sequential scans switched off for this probe (on a tiny test table
     /// the planner would always scan), <c>EXPLAIN</c> of its SQL names no <c>Seq Scan</c> on <paramref name="table"/>.
     /// Raw SQL because EF Core has no form for <c>EXPLAIN</c>; the query itself is the one the service runs.
-    /// Returns the plan.
+    /// With <paramref name="index"/> the plan must also read that index (<see cref="PlanUsesIndex"/>): "no
+    /// <c>Seq Scan</c>" alone passes another index than the one the list is meant for — the full one where a partial
+    /// index should serve. Returns the plan.
     /// </summary>
-    public static async Task<string> AssertIndexedAsync<T>(DbContext db, IQueryable<T> query, string table)
+    public static async Task<string> AssertIndexedAsync<T>(DbContext db, IQueryable<T> query, string table, string? index = null)
     {
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("SET LOCAL enable_seqscan = off");
@@ -37,8 +40,20 @@ public static class ListChecks
 
         var plan = string.Join(Environment.NewLine, lines);
         Assert.That(plan, Does.Not.Contain($"Seq Scan on {table}"), $"No index serves this query:{Environment.NewLine}{plan}");
+        if (index is not null)
+        {
+            Assert.That(PlanUsesIndex(plan, index), Is.True, $"The query is not served by {index}:{Environment.NewLine}{plan}");
+        }
+
         return plan;
     }
+
+    /// <summary>
+    /// Whether an <c>EXPLAIN</c> plan reads the index named <paramref name="index"/>: an index or index-only scan using
+    /// it, or a bitmap index scan on it (the name whole — <c>ix_a</c> is not <c>ix_a_b</c>).
+    /// </summary>
+    public static bool PlanUsesIndex(string plan, string index)
+        => Regex.IsMatch(plan, $@"(Index Scan using|Index Only Scan using|Bitmap Index Scan on) {Regex.Escape(index)}\b");
 
     /// <summary>
     /// Walks a feed from its first page to its last, calling <paramref name="betweenPages"/> after each page (to
