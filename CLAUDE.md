@@ -14,21 +14,25 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **Caching:** Redis via StackExchange.Redis
 - **Storage:** AWSSDK.S3 3.7.412 (S3-compatible API; MinIO in all environments)
 - **Validation:** FluentValidation 12.2
-- **Testing:** NUnit 4, FluentAssertions 7.2.2, Testcontainers (PostgreSQL, Redis)
+- **Logging:** Serilog as the provider of the Microsoft.Extensions.Logging factory, with the .NET redaction (`Microsoft.Extensions.Compliance.Redaction`) masking classified data
+- **Resilience:** Polly.Core (the Redis cache's timeout and circuit breaker)
+- **Testing:** NUnit 4, FluentAssertions 7.2.2, Testcontainers (PostgreSQL, Redis, RabbitMQ), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`)
 - **CI/CD:** GitHub Actions → NuGet push to GitHub Packages (lockstep versioning)
 - **License-pinned — do NOT upgrade:** MassTransit 8.3.4, MediatR 12.4.1, FluentAssertions 7.2.2, AWSSDK.S3 3.7.412
 
 ## Libraries & Dependencies
 | Library | Depends On | Key Contents |
 |---|---|---|
-| `Platform.Shared.Kernel` | None | Entity, AggregateRoot, IDomainEvent, Result, Error, DomainException + DomainErrorKind, GuidV7, IAuditable, ISoftDeletable, IStatefulEntity, ICommand; PlatformJson + PlatformJsonPolicy (the one JSON policy) |
+| `Platform.Shared.Kernel` | None | Entity, AggregateRoot, IDomainEvent, Result, Error, DomainException + DomainErrorKind, UpstreamException, ITransientFailureClassifier, GuidV7, IAuditable, ISoftDeletable, IStatefulEntity, ICommand; PlatformJson + PlatformJsonPolicy (the one JSON policy); the list contract (`Paging`: CursorPageRequest / OffsetPageRequest, CursorPage / OffsetPage, ListSortSpec, PageCursor, ListLimits — `limit` and `pageSize` 1..100, `q` 3..100 — and ListErrorCodes) |
 | `Platform.Shared.Contracts` | Kernel | The generic `IntegrationEvent` envelope only (EventId / OccurredAtUtc / TraceId / CorrelationId) |
-| `Platform.Shared.Infrastructure` | Kernel + Contracts + Caching + EF Core + MassTransit + Npgsql | Interceptors (Auditable, SoftDelete, StateHistory, DomainEventDispatcher), IDomainEventMapper, base EF configurations, MigrateWithAdvisoryLock, `AddPlatformDbContext`; MediatR behaviors via `AddPlatformBehaviors` (LoggingBehavior, SaveChangesBehavior, CacheInvalidationBehavior) |
-| `Platform.Shared.Web` | Kernel + ASP.NET Core | GlobalExceptionHandler (IExceptionHandler → ProblemDetails with errorCode/params/traceId), ResultExtensions.ToProblem, PageResult, health checks, OpenAPI, RateLimitingExtensions, LoggingExtensions (Serilog), `AddPlatformJson` / `AddPlatformJsonProtocol`, `MapPlatformVersion` (`GET /version`) |
-| `Platform.Shared.Security` | Kernel + ASP.NET Core Auth | `AddPlatformSecurity` (local JWT validation), IUserContext, `platform.admin` requirement + handler |
-| `Platform.Shared.Messaging` | Kernel + MassTransit + RabbitMQ | `AddPlatformMassTransit` (RabbitMQ + EF outbox, serializer from the platform JSON policy), consumer helpers |
+| `Platform.Shared.Validation` | Kernel + FluentValidation | The list rules for an application layer's validators, no ASP.NET: CursorPageRules / OffsetPageRules, `ValidSearch()` — a bad request is a 400 under the field the client sent |
+| `Platform.Shared.Infrastructure` | Kernel + Contracts + Caching + EF Core + MassTransit + Npgsql | Interceptors (Auditable, SoftDelete, StateHistory, DomainEventDispatcher), IDomainEventMapper, base EF configurations, MigrateWithAdvisoryLock, `AddPlatformDbContext` and `UsePlatformNpgsql` (snake_case names, the database's readiness check); MediatR behaviors via `AddPlatformBehaviors` (LoggingBehavior, ValidationBehavior, CacheInvalidationBehavior, SaveChangesBehavior — a command is one transaction, opened before its handler); lists (`ListSpec`, `ToCursorPageAsync`, `ToOffsetPageAsync` / `ToOffsetQuery`); `Database.LockForTransactionAsync(key)` (a transaction lock by key, for "find or create"); the housekeeping job (`AddPlatformHousekeeping<TContext>(configuration).AddTask<T>()`, `IHousekeepingTask`); `[PersonalData]` (a log method's parameter written masked) |
+| `Platform.Shared.Web` | Kernel + ASP.NET Core | GlobalExceptionHandler (IExceptionHandler → ProblemDetails with errorCode/params/traceId; a transient failure → 503 + `Retry-After`, a unique violation → 409, an upstream failure → 502, a client abort → 499), ResultExtensions.ToProblem, PageResult, health checks (`/health`, `/ready` with `ReadinessReport`), OpenAPI, forwarded headers from trusted proxies only, RateLimitingExtensions (writes and reads, each its own limit), LoggingExtensions (Serilog, masking classified data), `AddPlatformJson` / `AddPlatformJsonProtocol`, `MapPlatformVersion` (`GET /version`, `PlatformVersionInfo`) |
+| `Platform.Shared.Security` | Kernel + ASP.NET Core Auth | `AddPlatformSecurity` (local JWT validation), IUserContext, `platform.admin` requirement + handler, `PlatformPolicies.Admin` |
+| `Platform.Shared.Messaging` | Kernel + MassTransit + RabbitMQ | `AddPlatformMassTransit<TContext>` (RabbitMQ + EF outbox, consumer inbox/outbox, the outbox's readiness check), `AddPlatformMassTransitConsumers` (a consumer-only service); both: retries from `Messaging:Retry`, the trace through the broker, the platform JSON policy |
 | `Platform.Shared.Storage` | Kernel + AWSSDK.S3 | IObjectStorageClient, S3ObjectStorageClient, StorageBuckets, StorageFolders, `AddPlatformObjectStorage` |
-| `Platform.Shared.Caching` | Kernel + StackExchange.Redis | `AddPlatformRedis`, IPlatformCache (typed cache-aside), CacheKey, ICacheEvictionCollector (after-commit eviction) |
+| `Platform.Shared.Caching` | Kernel + StackExchange.Redis + Polly.Core | `AddPlatformRedis` (Redis required — a BFF's sessions), `AddPlatformRedisCache` (Redis only as a cache: best effort, a failing Redis is `degraded`), IPlatformCache (typed cache-aside), CacheKey, ICacheEvictionCollector (after-commit eviction) |
+| `Platform.Shared.Testing` | Kernel + NUnit + EF Core Relational | Test projects only, never a service: TestLog, `AddPlatformTestLogging`, Eventually, `FakeIdentityServer` (an OIDC authority), `TestBroker.UnreachableHost`, ListChecks (`AssertIndexedAsync` — the named index serves the query; `WalkAsync` — a feed under writes) |
 
 ## Forbidden Patterns
 - **AutoMapper** — use explicit static factory methods (`FromEntity()`) instead; no "magic" object-to-object mappers
