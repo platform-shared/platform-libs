@@ -42,7 +42,7 @@ public class ListValidationTests
     {
         var cursor = PageCursor.Of(Sorts.Parse("-sentAt"), [DateTime.UtcNow], Guid.CreateVersion7()).Encode();
 
-        Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(20, Before: cursor, Sort: "-sentAt"), "ab")).Should().BeEmpty();
+        Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(20, Before: cursor, Sort: "-sentAt"), "abc")).Should().BeEmpty();
     }
 
     [TestCase(0)]
@@ -74,9 +74,10 @@ public class ListValidationTests
             .Equal(("after", ListErrorCodes.InvalidCursor));
     }
 
-    [Test]
-    public void TooShortSearch_ShouldBeRefusedUnderQ()
-        => Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(), "a")).Should().ContainSingle()
+    [TestCase("a")]
+    [TestCase("ab")]
+    public void TooShortSearch_ShouldBeRefusedUnderQ(string q)
+        => Errors(new FeedQuery(Guid.Empty, new CursorPageRequest(), q)).Should().ContainSingle()
             .Which.Field.Should().Be("q");
 
     [TestCase(0, 25, "page")]
