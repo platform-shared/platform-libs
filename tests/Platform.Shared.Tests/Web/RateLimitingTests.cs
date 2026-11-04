@@ -14,14 +14,13 @@ using Platform.Shared.Web;
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// Verifies the rate limiter: write requests (POST/PUT/DELETE) on /api paths are
-/// limited by a fixed window; read requests (GET) are not limited; limits are read
-/// from configuration.
+/// Verifies the rate limiter: writes (POST/PUT/PATCH/DELETE) and reads (GET/HEAD) on /api paths each have a fixed
+/// window of their own, counted apart; other paths are not limited; limits are read from configuration.
 /// </summary>
 [TestFixture]
 public class RateLimitingTests
 {
-    private WebApplication BuildApp(int permitLimit = 2, int windowSeconds = 60)
+    private WebApplication BuildApp(int permitLimit = 2, int windowSeconds = 60, int readPermitLimit = 100)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -31,7 +30,9 @@ public class RateLimitingTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["RateLimiting:PermitLimit"] = permitLimit.ToString(),
-                ["RateLimiting:WindowSeconds"] = windowSeconds.ToString()
+                ["RateLimiting:WindowSeconds"] = windowSeconds.ToString(),
+                ["RateLimiting:ReadPermitLimit"] = readPermitLimit.ToString(),
+                ["RateLimiting:ReadWindowSeconds"] = windowSeconds.ToString()
             })
             .Build();
 
@@ -44,6 +45,7 @@ public class RateLimitingTests
 
         app.MapGet("/api/read", () => Results.Ok());
         app.MapPost("/api/write", () => Results.Ok());
+        app.MapPatch("/api/write", () => Results.Ok());
         app.MapPost("/not-api/write", () => Results.Ok());
 
         return app;
@@ -105,21 +107,57 @@ public class RateLimitingTests
     }
 
     [Test]
-    public async Task ReadRequests_ShouldNotBeLimited()
+    public async Task ReadRequests_ExceedingTheirLimit_ShouldReturn429_WithRetryAfter()
     {
-        TestLog.Arrange("a limit of 1 write, used up");
-        await using var app = BuildApp(permitLimit: 1);
+        TestLog.Arrange("a limit of 2 reads per window");
+        await using var app = BuildApp(readPermitLimit: 2);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        TestLog.Act("three reads — a script hammering a search");
+        await client.GetAsync("/api/read");
+        await client.GetAsync("/api/read");
+        var third = await client.GetAsync("/api/read");
+
+        TestLog.Assert("the third is a 429 that says when to retry");
+        third.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        third.Headers.RetryAfter!.Delta.Should().BeGreaterThan(TimeSpan.Zero);
+    }
+
+    [Test]
+    public async Task ReadsAndWrites_ShouldBeCountedApart()
+    {
+        TestLog.Arrange("a limit of 1 write, used up; reads have their own limit of 5");
+        await using var app = BuildApp(permitLimit: 1, readPermitLimit: 5);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         await client.PostAsync("/api/write", null);
 
-        TestLog.Act("ten reads");
-        TestLog.Assert("every one succeeds — reads are not limited");
-        for (var i = 0; i < 10; i++)
+        TestLog.Act("five reads, then one more write");
+        var reads = new List<HttpStatusCode>();
+        for (var i = 0; i < 5; i++)
         {
-            var response = await client.GetAsync("/api/read");
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            reads.Add((await client.GetAsync("/api/read")).StatusCode);
         }
+
+        var write = await client.PostAsync("/api/write", null);
+
+        TestLog.Assert("the reads pass — the used-up write budget is not theirs; the write is still refused");
+        reads.Should().OnlyContain(status => status == HttpStatusCode.OK);
+        write.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Test]
+    public async Task Patch_ShouldCountAsAWrite()
+    {
+        await using var app = BuildApp(permitLimit: 1);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        await client.PostAsync("/api/write", null);
+        var patch = await client.PatchAsync("/api/write", null);
+
+        patch.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
 
     [Test]
