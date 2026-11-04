@@ -19,6 +19,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **One housekeeping job per service** (`Platform.Shared.Infrastructure`): `AddPlatformHousekeeping<TContext>(configuration).AddTask<T>()` runs the service's `IHousekeepingTask`s — clearing what it keeps and no longer needs — at start and every `Housekeeping:Period` (default one day), one after another in the order they were added, each in a scope of its own. A failing task is logged with its exception and the next ones still run; every pass and every task logs its start, its end and its duration. A pass holds a PostgreSQL advisory lock on the service's database, so of several instances one runs it and the others skip theirs.
 
+- **A lock by key for the current transaction** (`Platform.Shared.Infrastructure`): `Database.LockForTransactionAsync(key)` takes PostgreSQL's transaction-level advisory lock, so of two requests that "find or create" the same thing at once the second waits for the first to commit and finds what it created instead of inserting a duplicate (a unique index stays the guarantee). Another key never waits; a command holds the lock until it commits; outside a transaction the call is refused.
+
 - **Reads have a rate limit of their own** (`AddPlatformRateLimiting`): GET and HEAD under `/api` are limited per user (the client address when anonymous) by `RateLimiting:ReadPermitLimit` (default 300) per `RateLimiting:ReadWindowSeconds` (default 60), counted apart from writes — a script could otherwise hammer a search without end, and a burst of reads never eats the writes' budget. A rejection is the same 429 with `Retry-After`.
 
 ### Fixed
