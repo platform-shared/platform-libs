@@ -10,6 +10,8 @@ public sealed class ListChecksTests
 {
     [TestCase("Index Scan using ix_customers_name_id on customers p  (cost=0.15..8.17 rows=1 width=16)")]
     [TestCase("Index Only Scan using ix_customers_name_id on customers  (cost=0.15..8.17 rows=1 width=16)")]
+    [TestCase("Index Scan Backward using ix_customers_name_id on customers p  (cost=0.28..166.41 rows=2019 width=914)")]
+    [TestCase("Index Only Scan Backward using ix_customers_name_id on customers  (cost=0.28..60.41 rows=2019 width=16)")]
     [TestCase("Bitmap Heap Scan on customers\n  ->  Bitmap Index Scan on ix_customers_name_id  (cost=0.00..4.16 rows=1 width=0)")]
     public void ThePlanReadingTheIndex_ShouldBeRecognized(string plan)
         => ListChecks.PlanUsesIndex(plan, "ix_customers_name_id").Should().BeTrue();

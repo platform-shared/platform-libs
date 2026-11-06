@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A list test did not recognize a backward index scan** (`ListChecks.AssertIndexedAsync` with an index, `ListChecks.PlanUsesIndex`): a descending order reads an ascending index backward, and the plan says `Index Scan Backward using …`, which the check did not count — so a descending list served by the named index failed its test.
+
 ## [1.17.0] - 2026-11-06
 
 ### Changed

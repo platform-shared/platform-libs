@@ -50,10 +50,12 @@ public static class ListChecks
 
     /// <summary>
     /// Whether an <c>EXPLAIN</c> plan reads the index named <paramref name="index"/>: an index or index-only scan using
-    /// it, or a bitmap index scan on it (the name whole — <c>ix_a</c> is not <c>ix_a_b</c>).
+    /// it — forward or backward (a descending order reads an ascending index backward) — or a bitmap index scan on it
+    /// (the name whole — <c>ix_a</c> is not <c>ix_a_b</c>).
     /// </summary>
     public static bool PlanUsesIndex(string plan, string index)
-        => Regex.IsMatch(plan, $@"(Index Scan using|Index Only Scan using|Bitmap Index Scan on) {Regex.Escape(index)}\b");
+        => Regex.IsMatch(plan,
+            $@"(Index Scan(?: Backward)? using|Index Only Scan(?: Backward)? using|Bitmap Index Scan on) {Regex.Escape(index)}\b");
 
     /// <summary>
     /// Walks a feed from its first page to its last, calling <paramref name="betweenPages"/> after each page (to
