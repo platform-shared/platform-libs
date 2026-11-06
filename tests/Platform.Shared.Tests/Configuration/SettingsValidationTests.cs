@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MassTransit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -70,6 +71,17 @@ public sealed class SettingsValidationTests
     public async Task ABrokerWithoutAHost_ShouldStopTheStart()
         => (await StartFailure([], (services, configuration) => services.AddPlatformMassTransitConsumers(configuration, _ => { })))
             .Should().Contain("RabbitMQ:Host");
+
+    [Test]
+    public void TheBus_ShouldUseTheConfiguredBroker_NeverALocalOne()
+    {
+        using var host = Build(
+            new() { ["RabbitMQ:Host"] = TestBroker.UnreachableHost },
+            (services, configuration) => services.AddPlatformMassTransitConsumers(configuration, _ => { }));
+
+        // Resolving the bus builds it without starting it: its address names the broker it would connect to.
+        host.Services.GetRequiredService<IBus>().Address.Host.Should().Be(TestBroker.UnreachableHost);
+    }
 
     [Test]
     public async Task ValidSettings_ShouldStart()
