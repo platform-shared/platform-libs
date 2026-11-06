@@ -9,9 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-11-06
+
 ### Fixed
 
 - **A list test did not recognize a backward index scan** (`ListChecks.AssertIndexedAsync` with an index, `ListChecks.PlanUsesIndex`): a descending order reads an ascending index backward, and the plan says `Index Scan Backward using …`, which the check did not count — so a descending list served by the named index failed its test.
+
+### Upgrade notes
+
+- A test that names the index serving a query gives the table a realistic volume and vacuums and analyzes it first: on a table of a few rows the planner finds any index cheapest, and a new GIN index's pending list makes it look costly until a vacuum — the named index is then the planner's choice only on statistics like a live table's.
 
 ## [1.17.0] - 2026-11-06
 
@@ -306,7 +312,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.17.1...HEAD
+[1.17.1]: https://github.com/platform-shared/platform-libs/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/platform-shared/platform-libs/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...v1.15.0
