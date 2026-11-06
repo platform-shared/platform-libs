@@ -25,8 +25,9 @@ public sealed class BusTracingTests
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.AddPlatformTestLogging();
+        builder.Configuration["RabbitMQ:Host"] = IntegrationTestFixture.RabbitMqConnectionString;
         builder.Services.AddPlatformMassTransitConsumers(
-            IntegrationTestFixture.RabbitMqConnectionString,
+            builder.Configuration,
             bus => bus.AddConsumer<TracedConsumer>());
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
 

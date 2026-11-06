@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
 
 namespace Platform.Shared.Web;
@@ -39,21 +39,29 @@ public static class WebServiceCollectionExtensions
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         // The client's address and scheme behind the edge proxy (X-Forwarded-For / -Proto), taken only from the
-        // proxies the configuration names: "ForwardedHeaders:KnownProxies" (addresses) and
-        // "ForwardedHeaders:KnownNetworks" (CIDR). None named — the headers are ignored: a client could otherwise
-        // claim any address (and dodge every limit per address) or scheme.
-        services.AddOptions<ForwardedHeadersOptions>().Configure<IConfiguration>((options, configuration) =>
+        // proxies the configuration names (TrustedProxiesOptions). None named — the headers are ignored: a client
+        // could otherwise claim any address (and dodge every limit per address) or scheme.
+        services.AddOptions<TrustedProxiesOptions>()
+            .BindConfiguration(TrustedProxiesOptions.SectionName)
+            .Validate(
+                o => o.KnownProxies.All(proxy => IPAddress.TryParse(proxy, out _)),
+                $"Every {TrustedProxiesOptions.SectionName}:{nameof(TrustedProxiesOptions.KnownProxies)} entry must be an IP address.")
+            .Validate(
+                o => o.KnownNetworks.All(network => System.Net.IPNetwork.TryParse(network, out _)),
+                $"Every {TrustedProxiesOptions.SectionName}:{nameof(TrustedProxiesOptions.KnownNetworks)} entry must be a network in CIDR form.")
+            .ValidateOnStart();
+
+        services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<TrustedProxiesOptions>>((options, settings) =>
         {
             // Only the configured proxies: the framework's default (loopback) goes.
             options.KnownProxies.Clear();
             options.KnownIPNetworks.Clear();
-            var section = configuration.GetSection(ForwardedHeadersSection);
-            foreach (var proxy in section.GetSection("KnownProxies").Get<string[]>() ?? [])
+            foreach (var proxy in settings.Value.KnownProxies)
             {
                 options.KnownProxies.Add(IPAddress.Parse(proxy));
             }
 
-            foreach (var network in section.GetSection("KnownNetworks").Get<string[]>() ?? [])
+            foreach (var network in settings.Value.KnownNetworks)
             {
                 options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
             }
@@ -67,8 +75,8 @@ public static class WebServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>The configuration section naming the trusted proxies (see <see cref="AddPlatformWeb"/>).</summary>
-    public const string ForwardedHeadersSection = "ForwardedHeaders";
+    /// <summary>The configuration section naming the trusted proxies (<see cref="TrustedProxiesOptions"/>).</summary>
+    public const string ForwardedHeadersSection = TrustedProxiesOptions.SectionName;
 
     /// <summary>
     /// Adds the platform error middleware and maps the probes (<c>/health</c>, <c>/ready</c>). Call it FIRST after

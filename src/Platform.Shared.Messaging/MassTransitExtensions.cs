@@ -1,7 +1,9 @@
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Serialization;
 
@@ -27,16 +29,18 @@ public static class MassTransitExtensions
     /// message type), each with the consumer retry policy from <c>Messaging:Retry</c> and the consumer outbox
     /// (inbox de-duplication + publish on commit). Producers need no explicit registration — publishing via
     /// <c>IPublishEndpoint</c> routes by message type through the exchange. The outbox gets its readiness check
-    /// (<see cref="OutboxReadinessCheck{TContext}"/>, <c>Messaging:Outbox</c>).
+    /// (<see cref="OutboxReadinessCheck{TContext}"/>, <c>Messaging:Outbox</c>). The broker is the one
+    /// <see cref="BrokerOptions"/> names (the <c>RabbitMQ</c> section; a missing host stops the start).
     /// </summary>
     public static IServiceCollection AddPlatformMassTransit<TContext>(
         this IServiceCollection services,
-        string rabbitMqHost,
+        IConfiguration configuration,
         Action<IBusRegistrationConfigurator>? configureConsumers = null)
         where TContext : DbContext
     {
         services.AddScoped<DomainEventDispatcherInterceptor>();
         BusTracing.Register(services);
+        AddBrokerOptions(services, configuration);
 
         services.AddOptions<OutboxReadinessOptions>()
             .BindConfiguration(OutboxReadinessOptions.SectionName)
@@ -67,7 +71,7 @@ public static class MassTransitExtensions
             // to the broker, before the commit), and the inbox recognises a redelivered message by its
             // MessageId and consumes it once. Added after the retry, so each attempt is its own transaction.
             x.AddConfigureEndpointsCallback((context, _, endpoint) => endpoint.UseEntityFrameworkOutbox<TContext>(context));
-            x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
+            x.UsingRabbitMq(ConfigureRabbitMq);
         });
 
         return services;
@@ -75,15 +79,16 @@ public static class MassTransitExtensions
 
     /// <summary>
     /// Adds MassTransit with RabbitMQ for a consumer-only service (it publishes nothing, so it needs no
-    /// outbox): the same JSON policy, endpoint naming and consumer retry policy as
+    /// outbox): the same JSON policy, endpoint naming, consumer retry policy and broker settings as
     /// <see cref="AddPlatformMassTransit{TContext}"/>.
     /// </summary>
     public static IServiceCollection AddPlatformMassTransitConsumers(
         this IServiceCollection services,
-        string rabbitMqHost,
+        IConfiguration configuration,
         Action<IBusRegistrationConfigurator> configureConsumers)
     {
         BusTracing.Register(services);
+        AddBrokerOptions(services, configuration);
 
         services.AddMassTransit(x =>
         {
@@ -91,11 +96,19 @@ public static class MassTransitExtensions
 
             ConsumerRetry.Register(services, x);
             ReportBusFailureAsDegraded(x);
-            x.UsingRabbitMq((ctx, cfg) => ConfigureRabbitMq(ctx, cfg, rabbitMqHost));
+            x.UsingRabbitMq(ConfigureRabbitMq);
         });
 
         return services;
     }
+
+    private static void AddBrokerOptions(IServiceCollection services, IConfiguration configuration)
+        => services.AddOptions<BrokerOptions>()
+            .Bind(configuration.GetSection(BrokerOptions.SectionName))
+            .Validate(
+                o => !string.IsNullOrWhiteSpace(o.Host),
+                $"{BrokerOptions.SectionName}:{nameof(BrokerOptions.Host)} is required.")
+            .ValidateOnStart();
 
     /// <summary>
     /// The broker is a soft dependency for readiness: while it is down a service still serves its HTTP traffic
@@ -107,10 +120,9 @@ public static class MassTransitExtensions
     private static void ReportBusFailureAsDegraded(IBusRegistrationConfigurator bus)
         => bus.ConfigureHealthCheckOptions(options => options.MinimalFailureStatus = HealthStatus.Degraded);
 
-    private static void ConfigureRabbitMq(
-        IBusRegistrationContext ctx, IRabbitMqBusFactoryConfigurator cfg, string rabbitMqHost)
+    private static void ConfigureRabbitMq(IBusRegistrationContext ctx, IRabbitMqBusFactoryConfigurator cfg)
     {
-        cfg.Host(rabbitMqHost);
+        cfg.Host(ctx.GetRequiredService<IOptions<BrokerOptions>>().Value.Host);
 
         // The bus serializes with the one platform JSON policy (resolved from DI; falls back to
         // the defaults if AddPlatformJson was not called), so bus payloads match HTTP and SignalR.

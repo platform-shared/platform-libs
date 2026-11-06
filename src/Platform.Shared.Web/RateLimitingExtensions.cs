@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Platform.Shared.Web;
 
@@ -16,20 +18,24 @@ namespace Platform.Shared.Web;
 public static class RateLimitingExtensions
 {
     /// <summary>
-    /// Registers the global rate limiter. Limits come from the "RateLimiting" config section: PermitLimit (writes,
-    /// default 30) and WindowSeconds (default 60); ReadPermitLimit (default 300) and ReadWindowSeconds (default 60).
+    /// Registers the global rate limiter with the limits of <see cref="RateLimitingOptions"/> (the
+    /// <c>RateLimiting</c> section; a limit or a window that is not positive stops the start).
     /// </summary>
     public static IServiceCollection AddPlatformRateLimiting(
         this IServiceCollection services, IConfiguration configuration)
     {
-        var section = configuration.GetSection("RateLimiting");
-        var permitLimit = section.GetValue("PermitLimit", 30);
-        var windowSeconds = section.GetValue("WindowSeconds", 60);
-        var readPermitLimit = section.GetValue("ReadPermitLimit", 300);
-        var readWindowSeconds = section.GetValue("ReadWindowSeconds", 60);
+        services.AddOptions<RateLimitingOptions>()
+            .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
+            .Validate(o => o.PermitLimit > 0, MustBePositive(nameof(RateLimitingOptions.PermitLimit)))
+            .Validate(o => o.WindowSeconds > 0, MustBePositive(nameof(RateLimitingOptions.WindowSeconds)))
+            .Validate(o => o.ReadPermitLimit > 0, MustBePositive(nameof(RateLimitingOptions.ReadPermitLimit)))
+            .Validate(o => o.ReadWindowSeconds > 0, MustBePositive(nameof(RateLimitingOptions.ReadWindowSeconds)))
+            .ValidateOnStart();
 
-        services.AddRateLimiter(options =>
+        services.AddRateLimiter(_ => { });
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitingOptions>>((options, settings) =>
         {
+            var limits = settings.Value;
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             // Tell the client when it may try again (Retry-After, whole seconds until the window resets).
@@ -73,16 +79,16 @@ public static class RateLimitingExtensions
                         "write:" + key,
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = permitLimit,
-                            Window = TimeSpan.FromSeconds(windowSeconds),
+                            PermitLimit = limits.PermitLimit,
+                            Window = TimeSpan.FromSeconds(limits.WindowSeconds),
                             QueueLimit = 0
                         })
                     : RateLimitPartition.GetFixedWindowLimiter(
                         "read:" + key,
                         _ => new FixedWindowRateLimiterOptions
                         {
-                            PermitLimit = readPermitLimit,
-                            Window = TimeSpan.FromSeconds(readWindowSeconds),
+                            PermitLimit = limits.ReadPermitLimit,
+                            Window = TimeSpan.FromSeconds(limits.ReadWindowSeconds),
                             QueueLimit = 0
                         });
             });
@@ -90,6 +96,8 @@ public static class RateLimitingExtensions
 
         return services;
     }
+
+    private static string MustBePositive(string key) => $"{RateLimitingOptions.SectionName}:{key} must be positive.";
 
     /// <summary>Enables the rate limiter middleware.</summary>
     public static IApplicationBuilder UsePlatformRateLimiting(this IApplicationBuilder app)

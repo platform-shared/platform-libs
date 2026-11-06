@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Platform.Shared.Security;
@@ -11,24 +13,35 @@ namespace Platform.Shared.Security;
 public static class JwtConfigurationExtensions
 {
     /// <summary>
-    /// Adds standard JWT Bearer authentication with Issuer/Audience/Lifetime validation.
+    /// Adds standard JWT Bearer authentication with Issuer/Audience/Lifetime validation, against the identity
+    /// provider and audience of <see cref="PlatformAuthOptions"/> (the <c>Auth</c> section, checked at start).
     /// </summary>
-    /// <param name="requireHttpsMetadata">
-    /// When true, the authority/metadata address must use HTTPS. Set false for local
-    /// development (identity on http://localhost). Defaults to true (secure).
-    /// </param>
     public static IServiceCollection AddPlatformAuthentication(
         this IServiceCollection services,
-        string authority,
-        string audience,
-        bool requireHttpsMetadata = true)
+        IConfiguration configuration)
     {
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options =>
+        const string section = PlatformAuthOptions.SectionName;
+        services.AddOptions<PlatformAuthOptions>()
+            .Bind(configuration.GetSection(section))
+            .Validate(
+                o => Uri.TryCreate(o.Authority, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps),
+                $"{section}:{nameof(PlatformAuthOptions.Authority)} must be an absolute http(s) address.")
+            .Validate(
+                o => !o.RequireHttpsMetadata || !Uri.TryCreate(o.Authority, UriKind.Absolute, out var url) || url.Scheme == Uri.UriSchemeHttps,
+                $"{section}:{nameof(PlatformAuthOptions.Authority)} must use https while {section}:{nameof(PlatformAuthOptions.RequireHttpsMetadata)} is true.")
+            .Validate(
+                o => !string.IsNullOrWhiteSpace(o.Audience),
+                $"{section}:{nameof(PlatformAuthOptions.Audience)} is required.")
+            .ValidateOnStart();
+
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<PlatformAuthOptions>>((options, settings) =>
             {
-                options.Authority = authority;
-                options.Audience = audience;
-                options.RequireHttpsMetadata = requireHttpsMetadata;
+                var auth = settings.Value;
+                options.Authority = auth.Authority;
+                options.Audience = auth.Audience;
+                options.RequireHttpsMetadata = auth.RequireHttpsMetadata;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,

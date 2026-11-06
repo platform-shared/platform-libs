@@ -85,7 +85,8 @@ public sealed class ReadinessTests
         builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
         builder.Services.AddPlatformDbContext<TestDbContext>(_postgres.GetConnectionString());
         builder.Services.AddPlatformRedis(builder.Configuration);
-        builder.Services.AddPlatformMassTransit<TestDbContext>(_rabbitMq.GetConnectionString(), bus => bus.AddConsumer<IdleConsumer>());
+        builder.Configuration["RabbitMQ:Host"] = _rabbitMq.GetConnectionString();
+        builder.Services.AddPlatformMassTransit<TestDbContext>(builder.Configuration, bus => bus.AddConsumer<IdleConsumer>());
 
         _app = builder.Build();
         _app.UsePlatformWeb();

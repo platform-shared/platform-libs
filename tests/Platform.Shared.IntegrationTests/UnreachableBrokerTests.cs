@@ -28,7 +28,8 @@ public sealed class UnreachableBrokerTests
         builder.Logging.AddPlatformTestLogging("MassTransit", "Microsoft.Extensions.Diagnostics.HealthChecks");
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddPlatformMassTransitConsumers(TestBroker.UnreachableHost, bus => bus.AddConsumer<NoteConsumer>());
+        builder.Configuration["RabbitMQ:Host"] = TestBroker.UnreachableHost;
+        builder.Services.AddPlatformMassTransitConsumers(builder.Configuration, bus => bus.AddConsumer<NoteConsumer>());
         await using var app = builder.Build();
         app.UsePlatformWeb();
 

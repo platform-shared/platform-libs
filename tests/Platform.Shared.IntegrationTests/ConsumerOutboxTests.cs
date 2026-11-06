@@ -43,7 +43,8 @@ public sealed class ConsumerOutboxTests
         builder.Services.AddPlatformInfrastructure();
         builder.Services.AddScoped<IDomainEventMapper, TestDomainEventMapper>();
         builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
-        builder.Services.AddPlatformMassTransit<TestDbContext>(IntegrationTestFixture.RabbitMqConnectionString, bus =>
+        builder.Configuration["RabbitMQ:Host"] = IntegrationTestFixture.RabbitMqConnectionString;
+        builder.Services.AddPlatformMassTransit<TestDbContext>(builder.Configuration, bus =>
         {
             bus.AddConsumer<CreateThingConsumer>();
             bus.AddConsumer<ThingHappenedListener>();

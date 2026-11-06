@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every settings section the libraries read is checked when the service starts.** A missing or invalid value stops the start with an error naming its key, instead of a silent fallback or a failure at the first request. Each section has a settings class: `RateLimiting` (`RateLimitingOptions` — every limit and window positive; the defaults stay 30 writes and 300 reads a minute), `ForwardedHeaders` (`TrustedProxiesOptions` — every proxy an IP address, every network in CIDR form), `ObjectStorage` (`ObjectStorageOptions` — an absolute http(s) address and both keys), `Auth` (`PlatformAuthOptions` — an absolute http(s) authority, https while `RequireHttpsMetadata` is true, an audience) and `RabbitMQ` (`BrokerOptions` — a host).
+- **The token validation and the bus read their own settings** — **breaking**: `AddPlatformSecurity(configuration)` takes the `Auth` section (it took the authority, the audience and the HTTPS flag), and `AddPlatformMassTransit<TContext>(configuration, …)` / `AddPlatformMassTransitConsumers(configuration, …)` take the broker from `RabbitMQ:Host` (they took the host). A service no longer passes these values in — nor falls back to `localhost` when they are missing.
+
+### Upgrade notes
+
+- A service calls `AddPlatformSecurity(builder.Configuration)` and `AddPlatformMassTransit<TContext>(configuration, …)` / `AddPlatformMassTransitConsumers(configuration, …)`, and drops its own reading of `Auth:*` and `RabbitMQ:Host` with its `localhost` fallbacks; its `Auth` section names `Authority`, `Audience` and — for a local identity provider over http — `RequireHttpsMetadata: false`. A test host sets `RabbitMQ:Host` (`TestBroker.UnreachableHost`) in its configuration.
+- `Platform.Shared.Storage` references `Microsoft.Extensions.Options.ConfigurationExtensions`.
+
 ## [1.16.0] - 2026-11-06
 
 ### Changed

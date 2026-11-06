@@ -16,6 +16,8 @@
     <ProjectReference Include="..\..\src\Platform.Shared.Infrastructure\Platform.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Testing\Platform.Shared.Testing.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Validation\Platform.Shared.Validation.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Messaging\Platform.Shared.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Storage\Platform.Shared.Storage.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />

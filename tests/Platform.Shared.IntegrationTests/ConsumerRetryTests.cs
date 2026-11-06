@@ -56,7 +56,8 @@ public sealed class ConsumerRetryTests
 
         // The consumer failures here are provoked, so the bus's own fault logs would be noise.
         builder.Logging.AddPlatformTestLogging("MassTransit");
-        builder.Services.AddPlatformMassTransitConsumers(IntegrationTestFixture.RabbitMqConnectionString, bus =>
+        builder.Configuration["RabbitMQ:Host"] = IntegrationTestFixture.RabbitMqConnectionString;
+        builder.Services.AddPlatformMassTransitConsumers(builder.Configuration, bus =>
         {
             bus.AddConsumer<FlakyConsumer>();
             bus.AddConsumer<BrokenConsumer>();
