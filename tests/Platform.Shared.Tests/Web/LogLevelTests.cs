@@ -1,0 +1,112 @@
+using FluentAssertions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NUnit.Framework;
+using Platform.Shared.Web;
+using Serilog.Core;
+using Serilog.Events;
+
+namespace Platform.Shared.Tests.Web;
+
+/// <summary>
+/// The levels of the platform logging as Serilog receives them: the standard <c>Logging:LogLevel</c> decides them, and
+/// only it; the framework's chatty categories start at Warning unless that section names them; the request log writes a
+/// request as Information, a slow one as a Warning and a 5xx as an Error.
+/// </summary>
+[TestFixture]
+public sealed class LogLevelTests
+{
+    [Test]
+    public async Task TheLevels_ShouldBeTheLoggingLogLevelSections_AndOnlyIts()
+    {
+        var capture = new CapturingSink();
+        await using var app = Build(capture, new()
+        {
+            ["Logging:LogLevel:Default"] = "Warning",
+            ["Logging:LogLevel:Verbose.Area"] = "Debug",
+            // Left over from when Serilog decided: it no longer filters anything.
+            ["Serilog:MinimumLevel"] = "Error"
+        });
+        var factory = app.Services.GetRequiredService<ILoggerFactory>();
+
+        factory.CreateLogger("Quiet.Area").LogInformation("Below the default");
+        factory.CreateLogger("Verbose.Area").LogDebug("Named down to Debug");
+        factory.CreateLogger("Quiet.Area").LogWarning("At the default");
+
+        Rendered(capture).Should().Contain(["Named down to Debug", "At the default"]).And.NotContain("Below the default");
+    }
+
+    [Test]
+    public async Task TheFrameworksChattyCategories_ShouldStartAtWarning_UnlessTheSectionNamesThem()
+    {
+        var quiet = new CapturingSink();
+        await using (var app = Build(quiet, []))
+        {
+            Log(app, "Microsoft.EntityFrameworkCore.Database.Command", "Executed a command");
+            Log(app, "Microsoft.AspNetCore.Routing", "Matched an endpoint");
+        }
+
+        var named = new CapturingSink();
+        await using (var app = Build(named, new() { ["Logging:LogLevel:Microsoft.EntityFrameworkCore"] = "Information" }))
+        {
+            Log(app, "Microsoft.EntityFrameworkCore.Database.Command", "Executed a command");
+        }
+
+        Rendered(quiet).Should().NotContain(["Executed a command", "Matched an endpoint"]);
+        Rendered(named).Should().Contain("Executed a command");
+
+        static void Log(WebApplication app, string category, string message)
+            => app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(category).LogInformation(message);
+    }
+
+    [TestCase("/fast", LogEventLevel.Information)]
+    [TestCase("/slow", LogEventLevel.Warning)]
+    [TestCase("/broken", LogEventLevel.Error)]
+    public async Task TheRequestLog_ShouldWriteARequestAtItsLevel(string path, LogEventLevel level)
+    {
+        var capture = new CapturingSink();
+        await using var app = Build(capture, new() { ["SlowRequests:Threshold"] = "00:00:00.05" }, web: true);
+        app.UsePlatformRequestLogging();
+        app.MapGet("/fast", () => Results.Ok());
+        app.MapGet("/slow", async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            return Results.Ok();
+        });
+        app.MapGet("/broken", () => Results.StatusCode(StatusCodes.Status500InternalServerError));
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        await client.GetAsync(path);
+        await app.StopAsync();
+
+        capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text.StartsWith("HTTP "),
+                "Serilog received: {0}", string.Join(" | ", capture.Events.Select(e => e.MessageTemplate.Text)))
+            .Which.Level.Should().Be(level);
+    }
+
+    private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage());
+
+    private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration.AddInMemoryCollection(settings);
+        if (web)
+        {
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.Services.AddPlatformWeb();
+        }
+        else
+        {
+            builder.Services.AddHttpContextAccessor();
+        }
+
+        builder.Services.AddSingleton<ILogEventSink>(capture);
+        builder.UsePlatformSerilog();
+        return builder.Build();
+    }
+}

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Shared.Kernel.Diagnostics;
 
 namespace Platform.Shared.Web;
 
@@ -21,6 +22,13 @@ public static class WebServiceCollectionExtensions
     public static IServiceCollection AddPlatformWeb(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
+
+        // How long a request may take before the request log writes it as a Warning (UsePlatformRequestLogging).
+        services.AddOptions<SlowRequestOptions>()
+            .BindConfiguration(SlowRequestOptions.SectionName)
+            .Validate(options => options.Threshold > TimeSpan.Zero, "SlowRequests:Threshold must be positive.")
+            .ValidateOnStart();
+
         services.AddPlatformProblemDetails();
         services.AddSingleton<IExceptionHandler, GlobalExceptionHandler>();
         services.AddPlatformHealthChecks();

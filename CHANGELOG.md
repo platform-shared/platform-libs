@@ -11,7 +11,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
-- **Serilog is the provider of the logger factory, no longer the factory itself** (`UsePlatformSerilog`): only the Microsoft.Extensions.Logging factory redacts, and with Serilog as the factory the redacting one handed Serilog nothing. Serilog still decides every level (its `MinimumLevel` and overrides — a `Logging:LogLevel` section still has no effect), and the framework's default providers are still not used.
+- **Serilog is the provider of the logger factory, no longer the factory itself** (`UsePlatformSerilog`): only the Microsoft.Extensions.Logging factory redacts, and with Serilog as the factory the redacting one handed Serilog nothing. The framework's default providers are still not used.
+- **The levels are the standard `Logging:LogLevel` section's, and only its**: Serilog now passes every level it is handed and decides only where and how lines go (sinks, template, enrichers); `Serilog:MinimumLevel` no longer filters anything. Unless the section names them, `Microsoft.AspNetCore` and `Microsoft.EntityFrameworkCore` start at Warning.
+- **Fewer, more telling request lines.** `LoggingBehavior` writes the entry of a request at Debug, the end of a command at Information and the end of a query at Debug (the request log already has a line for it under the same trace id); a request slower than `SlowRequests:Threshold` (default 500 ms) is a Warning naming its handler — a consumer's too. The request log (`UsePlatformRequestLogging`) writes a request as Information, a slow one as a Warning and a 5xx as an Error, and writes through the application's logger rather than the static one.
 - **A text search needs at least three characters** (`ListLimits.MinSearchLength` 2 → 3, `ValidSearch()`): a "contains" search runs on a trigram index, and a pattern of one or two characters gives it no trigram to look up, so the whole index was read. A shorter `q` is a 400 under `q` — **breaking** for a client that sent two characters.
 
 ### Added
@@ -34,6 +36,7 @@ All packages in this repository are versioned in lockstep (same version number).
 ### Upgrade notes
 
 - A service with scheduled jobs calls `AddPlatformScheduler` with its own connection string and names each job's cron under `Scheduler:Jobs`. Its database account needs to create tables the first time (Quartz creates its `qrtz_` tables); a later Quartz version that changes them comes with its migration scripts. `Platform.Shared.Infrastructure` references `Quartz` 4.
+- A service sets its levels in `Logging:LogLevel` and drops `Serilog:MinimumLevel` (it filters nothing now); a slow-request threshold other than 500 ms goes under `SlowRequests:Threshold`.
 - A service marks the personal data of its log methods with `[PersonalData]` — on `[LoggerMessage]` methods only; a plain `LogInformation(…)` call writes its values as they are.
 - A test host that replaces the logging providers (`AddPlatformTestLogging`) now replaces Serilog with them: the platform logging writes through the providers.
 

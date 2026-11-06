@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Infrastructure.Persistence;
+using Platform.Shared.Kernel.Diagnostics;
 
 namespace Platform.Shared.Infrastructure;
 
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
         this IServiceCollection services,
         bool withCacheInvalidation = false)
     {
+        services.AddSlowRequestOptions();
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
@@ -103,6 +105,16 @@ public static class ServiceCollectionExtensions
 
         services.AddHealthChecks().AddPlatformDatabaseCheck(connectionString);
 
+        return services;
+    }
+
+    /// <summary>Binds the <c>SlowRequests</c> section, refusing to start on a threshold that is not positive.</summary>
+    internal static IServiceCollection AddSlowRequestOptions(this IServiceCollection services)
+    {
+        services.AddOptions<SlowRequestOptions>()
+            .BindConfiguration(SlowRequestOptions.SectionName)
+            .Validate(options => options.Threshold > TimeSpan.Zero, "SlowRequests:Threshold must be positive.")
+            .ValidateOnStart();
         return services;
     }
 }

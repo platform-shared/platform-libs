@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Platform.Shared.Kernel.Diagnostics;
 using Serilog;
 using Serilog.Events;
 using Serilog.Extensions.Logging;
@@ -46,29 +48,36 @@ public static class LoggingExtensions
     /// in the property alike. Only such parameters are masked: a plain <c>LogInformation("… {Email}", email)</c> is not.</item>
     /// <item>Serilog is the provider of the Microsoft.Extensions.Logging factory, not the factory itself: only that factory
     /// redacts — with Serilog as the factory, the redacting factory would hand Serilog nothing at all.</item>
-    /// <item>Serilog alone decides the levels (its <c>MinimumLevel</c> and overrides): the provider passes every level
-    /// on, whatever a <c>Logging:LogLevel</c> section says.</item>
+    /// <item>The levels are the standard <c>Logging:LogLevel</c> section's, and only its: Serilog passes every level it is
+    /// handed and decides where and how lines are written (sinks, template, enrichers). Unless the section names them, the
+    /// framework's chatty categories — <c>Microsoft.AspNetCore</c>, <c>Microsoft.EntityFrameworkCore</c> (every SQL
+    /// command at Information) — start at Warning.</item>
     /// </list>
     /// </summary>
     public static WebApplicationBuilder UsePlatformSerilog(this WebApplicationBuilder builder)
     {
         // Builds the logger from configuration and services, freezes the bootstrap logger, and registers the
-        // diagnostic context request logging writes to.
+        // diagnostic context request logging writes to. Verbose comes AFTER ReadFrom.Configuration, so a leftover
+        // Serilog:MinimumLevel cannot filter a second time what Logging:LogLevel already let through.
         builder.Host.UseSerilog((ctx, services, cfg) => cfg
             .ReadFrom.Configuration(ctx.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
             .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
             .Enrich.With(new PlatformLogEnricher(services.GetRequiredService<IHttpContextAccessor>()))
-            // Must come AFTER ReadFrom.Configuration, otherwise the config's global
-            // MinimumLevel (Information) resets these overrides.
-            .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-            .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning));
+            .MinimumLevel.Verbose());
 
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton<ILoggerProvider>(services =>
             new SerilogLoggerProvider(services.GetRequiredService<Serilog.ILogger>()));
-        builder.Logging.AddFilter<SerilogLoggerProvider>(null, LogLevel.Trace);
+
+        foreach (var chatty in ChattyCategories)
+        {
+            if (builder.Configuration[$"Logging:LogLevel:{chatty}"] is null)
+            {
+                builder.Logging.AddFilter(chatty, LogLevel.Warning);
+            }
+        }
 
         builder.Services.AddRedaction(redaction => redaction.SetFallbackRedactor<MaskingRedactor>());
         builder.Logging.EnableRedaction();
@@ -76,17 +85,29 @@ public static class LoggingExtensions
         return builder;
     }
 
+    /// <summary>The framework categories that start at Warning unless <c>Logging:LogLevel</c> names them.</summary>
+    private static readonly string[] ChattyCategories = ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"];
+
     /// <summary>
     /// Adds Serilog request logging (method, path, status, elapsed, client IP) with
-    /// the trace correlation properties from <see cref="PlatformLogEnricher"/>.
+    /// the trace correlation properties from <see cref="PlatformLogEnricher"/>: one line per request — Information, a
+    /// Warning when it took longer than <c>SlowRequests:Threshold</c>, an Error for a 5xx or an exception.
     /// Call after <c>UsePlatformSerilog</c> and before endpoint mapping.
     /// </summary>
     public static WebApplication UsePlatformRequestLogging(this WebApplication app)
     {
+        var slow = app.Services.GetRequiredService<IOptions<SlowRequestOptions>>().Value.Threshold.TotalMilliseconds;
         app.UseSerilogRequestLogging(options =>
         {
+            // The application's logger, not the static one: the static Log.Logger is the application's only after a
+            // bootstrap logger was reloaded — Serilog is a provider here, not the factory that used to set it.
+            options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
             options.MessageTemplate =
                 "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.000} ms";
+            options.GetLevel = (httpContext, elapsedMs, exception) =>
+                exception is not null || httpContext.Response.StatusCode >= StatusCodes.Status500InternalServerError
+                    ? LogEventLevel.Error
+                    : elapsedMs > slow ? LogEventLevel.Warning : LogEventLevel.Information;
             options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
             {
                 diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString());

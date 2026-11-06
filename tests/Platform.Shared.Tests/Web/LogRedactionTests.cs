@@ -46,25 +46,19 @@ public sealed partial class LogRedactionTests
     }
 
     [Test]
-    public async Task EveryOtherLine_ShouldStillReachSerilog_AtTheLevelsSerilogSets_WithTheScope()
+    public async Task EveryOtherLine_ShouldStillReachSerilog_WithTheAppAndTheScope()
     {
         var capture = new CapturingSink();
-        await using var app = Build(capture, new()
-        {
-            ["Serilog:MinimumLevel"] = "Debug",
-            // Read no more: the levels are Serilog's.
-            ["Logging:LogLevel:Default"] = "Warning"
-        });
+        await using var app = Build(capture);
         var logger = app.Services.GetRequiredService<ILogger<LogRedactionTests>>();
 
-        using (logger.BeginScope(new Dictionary<string, object> { ["HousekeepingTask"] = "token-pruning" }))
+        using (logger.BeginScope(new Dictionary<string, object> { ["Job"] = "token-pruning" }))
         {
-            logger.LogDebug("A debug line with {Value}", 42);
+            logger.LogInformation("A plain line with {Value}", 42);
         }
 
-        var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text == "A debug line with {Value}").Which;
-        line.Level.Should().Be(LogEventLevel.Debug);
-        line.Properties.Should().ContainKeys("Application", "HousekeepingTask");
+        var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text == "A plain line with {Value}").Which;
+        line.Properties.Should().ContainKeys("Application", "Job");
     }
 
     private const string SentTemplate = "Sent the confirmation email to {Email}";
@@ -81,29 +75,5 @@ public sealed partial class LogRedactionTests
         builder.Services.AddSingleton<ILogEventSink>(capture);
         builder.UsePlatformSerilog();
         return builder.Build();
-    }
-
-    private sealed class CapturingSink : ILogEventSink
-    {
-        private readonly List<LogEvent> _events = [];
-
-        public IReadOnlyList<LogEvent> Events
-        {
-            get
-            {
-                lock (_events)
-                {
-                    return [.. _events];
-                }
-            }
-        }
-
-        public void Emit(LogEvent logEvent)
-        {
-            lock (_events)
-            {
-                _events.Add(logEvent);
-            }
-        }
     }
 }
