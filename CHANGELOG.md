@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-11-06
+
 ### Changed
 
 - **Serilog is the provider of the logger factory, no longer the factory itself** (`UsePlatformSerilog`): only the Microsoft.Extensions.Logging factory redacts, and with Serilog as the factory the redacting one handed Serilog nothing. The framework's default providers are still not used.
@@ -288,7 +290,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/platform-shared/platform-libs/compare/v1.12.0...v1.13.0
