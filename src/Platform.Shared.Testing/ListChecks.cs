@@ -19,7 +19,10 @@ public static class ListChecks
     /// Raw SQL because EF Core has no form for <c>EXPLAIN</c>; the query itself is the one the service runs.
     /// With <paramref name="index"/> the plan must also read that index (<see cref="PlanUsesIndex"/>): "no
     /// <c>Seq Scan</c>" alone passes another index than the one the list is meant for — the full one where a partial
-    /// index should serve. Returns the plan.
+    /// index should serve. Which of several indexes the planner picks depends on the table's statistics: on a table
+    /// of a few rows any index is cheapest, so a test that names the index gives the table a realistic volume first,
+    /// vacuumed and analyzed as autovacuum keeps a live one (a GIN index holds new rows in a pending list until a
+    /// vacuum, and its cost looks high meanwhile). Returns the plan.
     /// </summary>
     public static async Task<string> AssertIndexedAsync<T>(DbContext db, IQueryable<T> query, string table, string? index = null)
     {
