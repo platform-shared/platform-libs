@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-11-06
+
 ### Changed
 
 - **Every settings section the libraries read is checked when the service starts.** A missing or invalid value stops the start with an error naming its key, instead of a silent fallback or a failure at the first request. Each section has a settings class: `RateLimiting` (`RateLimitingOptions` — every limit and window positive; the defaults stay 30 writes and 300 reads a minute), `ForwardedHeaders` (`TrustedProxiesOptions` — every proxy an IP address, every network in CIDR form), `ObjectStorage` (`ObjectStorageOptions` — an absolute http(s) address and both keys), `Auth` (`PlatformAuthOptions` — an absolute http(s) authority, https while `RequireHttpsMetadata` is true, an audience) and `RabbitMQ` (`BrokerOptions` — a host).
@@ -300,7 +302,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/platform-shared/platform-libs/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/platform-shared/platform-libs/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/platform-shared/platform-libs/compare/v1.13.0...v1.14.0
