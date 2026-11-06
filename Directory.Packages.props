@@ -22,6 +22,10 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
     <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
 
+    <!-- Scheduled jobs: Quartz.NET with its store in the service's database, clustered (hosting and the JSON serializer
+         are in the main package since 4.x) -->
+    <PackageVersion Include="Quartz" Version="4.7.2" />
+
     <!-- MediatR -->
     <PackageVersion Include="MediatR" Version="12.4.1" />
 

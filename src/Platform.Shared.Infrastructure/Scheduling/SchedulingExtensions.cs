@@ -1,0 +1,98 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Quartz;
+
+namespace Platform.Shared.Infrastructure.Scheduling;
+
+/// <summary>
+/// The scheduled jobs of a service, on Quartz.NET:
+/// <list type="bullet">
+/// <item>the schedules, the jobs' state and their run history live in the service's database, in Quartz's own tables
+/// (<c>qrtz_</c>, created by Quartz when missing), so a restart loses nothing and runs nothing at start;</item>
+/// <item>the instances of a service are one cluster: a run is taken by one instance;</item>
+/// <item>a job never runs twice at once — neither on two instances nor when its run is late — while different jobs run in
+/// parallel;</item>
+/// <item>a run missed while the service was down runs once when it is back;</item>
+/// <item>every run is logged: its start, its end and its duration, a failure with its exception; the next run stays
+/// scheduled.</item>
+/// </list>
+/// </summary>
+public static class SchedulingExtensions
+{
+    /// <summary>
+    /// Registers the service's scheduler on the database at <paramref name="connectionString"/> (the service's own); the
+    /// <c>Scheduler</c> section names it and holds the jobs' schedules (<see cref="SchedulerOptions"/>). Add the jobs with
+    /// <see cref="SchedulerBuilder.AddJob{TJob}"/>. The database account needs to create tables the first time.
+    /// </summary>
+    public static SchedulerBuilder AddPlatformScheduler(
+        this IServiceCollection services, IConfiguration configuration, string connectionString)
+    {
+        var options = configuration.GetSection(SchedulerOptions.SectionName).Get<SchedulerOptions>() ?? new SchedulerOptions();
+
+        IQuartzBuilder? quartz = null;
+        services.AddQuartz(builder =>
+        {
+            quartz = builder;
+            builder.ConfigureScheduler(scheduler => scheduler.InstanceName = options.Name);
+            builder.UsePersistentStore(store =>
+            {
+                store.UsePostgres(connectionString);
+                store.ProvisionSchema();
+                store.UseExecutionHistory();
+                store.UseSystemTextJsonSerializer();
+                store.UseClustering();
+            });
+            builder.AddJobListener<JobLoggingListener>();
+        });
+        services.AddQuartzHostedService(hosted => hosted.WaitForJobsToComplete = true);
+
+        // The run history in the database: two weeks of runs, a month of failures, and a cap per job, so a job that runs
+        // every few seconds cannot crowd out the history of a daily one.
+        services.AddQuartzExecutionHistory(history =>
+        {
+            history.Retention = TimeSpan.FromDays(14);
+            history.RetentionByResult[JobRunResult.Failed] = TimeSpan.FromDays(30);
+            history.MaxEntriesPerJob = 100;
+        });
+
+        return new SchedulerBuilder(quartz!, options);
+    }
+}
+
+/// <summary>Adds the jobs of a service's scheduler.</summary>
+public sealed class SchedulerBuilder
+{
+    private readonly IQuartzBuilder _quartz;
+    private readonly SchedulerOptions _options;
+
+    internal SchedulerBuilder(IQuartzBuilder quartz, SchedulerOptions options)
+    {
+        _quartz = quartz;
+        _options = options;
+    }
+
+    /// <summary>
+    /// Adds a job under <paramref name="name"/>, on the schedule <c>Scheduler:Jobs:{name}:Cron</c> (a missing or invalid
+    /// one stops the start). The job runs in a scope of its own — it takes scoped services through its constructor —
+    /// never twice at once, and a run missed while the service was down runs once when it is back.
+    /// </summary>
+    public SchedulerBuilder AddJob<TJob>(string name)
+        where TJob : class, IJob
+    {
+        var cron = _options.Jobs.TryGetValue(name, out var schedule) ? schedule.Cron : string.Empty;
+        if (!CronExpression.TryParse(cron, out _))
+        {
+            throw new InvalidOperationException(
+                $"Scheduler:Jobs:{name}:Cron must be a Quartz cron expression (seconds first, e.g. \"0 0 3 * * ?\"); it is \"{cron}\".");
+        }
+
+        _quartz.ScheduleJob<TJob>(
+            trigger => trigger
+                .WithIdentity(name)
+                .WithCronSchedule(cron, cronSchedule => cronSchedule
+                    .InTimeZone(TimeZoneInfo.Utc)
+                    .WithMisfireInstruction(CronTriggerMisfireInstruction.FireAndProceed)),
+            job => job.WithIdentity(name).DisallowConcurrentExecution());
+        return this;
+    }
+}

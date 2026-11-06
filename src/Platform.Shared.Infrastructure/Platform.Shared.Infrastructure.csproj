@@ -20,6 +20,8 @@
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.EntityFrameworkCore" />
     <PackageReference Include="MediatR" />
+    <!-- Scheduled jobs (AddPlatformScheduler). -->
+    <PackageReference Include="Quartz" />
     <!-- ValidationBehavior runs the services' FluentValidation validators in the MediatR pipeline. -->
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

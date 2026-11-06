@@ -18,7 +18,7 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **A list test names the index that must serve a query** (`Platform.Shared.Testing`): `ListChecks.AssertIndexedAsync(db, query, table, index)` also requires the plan to read that index, and `ListChecks.PlanUsesIndex(plan, index)` tells it. "No `Seq Scan`" alone passes another index than the one meant — the full one where a partial index should serve.
 
-- **One housekeeping job per service** (`Platform.Shared.Infrastructure`): `AddPlatformHousekeeping<TContext>(configuration).AddTask<T>()` runs the service's `IHousekeepingTask`s — clearing what it keeps and no longer needs — at start and every `Housekeeping:Period` (default one day), one after another in the order they were added, each in a scope of its own. A failing task is logged with its exception and the next ones still run; every pass and every task logs its start, its end and its duration. A pass holds a PostgreSQL advisory lock on the service's database, so of several instances one runs it and the others skip theirs.
+- **Scheduled jobs on Quartz.NET** (`Platform.Shared.Infrastructure`): `AddPlatformScheduler(configuration, connectionString).AddJob<TJob>(name)` runs a service's jobs on the schedules its `Scheduler:Jobs:{name}:Cron` names (a Quartz cron, seconds first, read in UTC; a missing or invalid one stops the start). The schedules, the jobs' state and their run history live in the service's database, in Quartz's own `qrtz_` tables, which Quartz creates when they are missing — so a restart loses nothing and runs nothing at start. The instances of a service are one cluster: a run is taken by one of them; a job never runs twice at once, while different jobs run in parallel; a run missed while the service was down runs once when it is back. A job runs in a scope of its own. A failing run is logged at Error with its exception, and the next one stays scheduled; the start and the end of a run are logged at Debug — what a run did is the job's own line.
 
 - **A lock by key for the current transaction** (`Platform.Shared.Infrastructure`): `Database.LockForTransactionAsync(key)` takes PostgreSQL's transaction-level advisory lock, so of two requests that "find or create" the same thing at once the second waits for the first to commit and finds what it created instead of inserting a duplicate (a unique index stays the guarantee). Another key never waits; a command holds the lock until it commits; outside a transaction the call is refused.
 
@@ -33,6 +33,7 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Upgrade notes
 
+- A service with scheduled jobs calls `AddPlatformScheduler` with its own connection string and names each job's cron under `Scheduler:Jobs`. Its database account needs to create tables the first time (Quartz creates its `qrtz_` tables); a later Quartz version that changes them comes with its migration scripts. `Platform.Shared.Infrastructure` references `Quartz` 4.
 - A service marks the personal data of its log methods with `[PersonalData]` — on `[LoggerMessage]` methods only; a plain `LogInformation(…)` call writes its values as they are.
 - A test host that replaces the logging providers (`AddPlatformTestLogging`) now replaces Serilog with them: the platform logging writes through the providers.
 
