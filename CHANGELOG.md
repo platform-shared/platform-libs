@@ -9,6 +9,18 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-11-06
+
+### Added
+
+- **The platform's database, checked at start** (`PlatformDatabase`, `Platform.Shared.Infrastructure`): UTF-8, collated by PostgreSQL's built-in provider (`C.UTF-8`, PostgreSQL 17 and later) — strings ordered by code point, the same on every server and after every OS upgrade (a libc collation changes with the C library, and the indexes built on it silently go wrong), with Unicode upper and lower case. `MigrateWithAdvisoryLock` checks it before the migrations, and on another database the service does not start: the error names what differs and how to create the database. A column that needs a language's order says so in its own migration, with an ICU collation.
+- **The test infrastructure is the platform's** (`Platform.Shared.Testing`): `TestImages` pins the images every test runs on to the versions the local stack runs — PostgreSQL 18.3 (on Debian, as the stack's), Redis 8.6, RabbitMQ 4.3 (the tests ran on PostgreSQL 16 on Alpine, Redis 7 and RabbitMQ 3) — and `TestPostgres.Builder()` creates the test cluster as the platform's database. `Platform.Shared.Testing` references `Testcontainers.PostgreSql`.
+
+### Upgrade notes
+
+- **Breaking for a database created otherwise:** an image's default cluster is collated by libc, and a service on it no longer starts. Recreate the database with `initdb --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8` (an image: `POSTGRES_INITDB_ARGS`) — locally, reset its volume; a pre-release schema loses nothing.
+- A service's tests build their containers with `TestPostgres.Builder()` and `TestImages.Redis` / `TestImages.RabbitMq` instead of image names of their own.
+
 ## [1.17.1] - 2026-11-06
 
 ### Fixed
@@ -312,7 +324,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.17.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/platform-shared/platform-libs/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/platform-shared/platform-libs/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/platform-shared/platform-libs/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/platform-shared/platform-libs/compare/v1.15.0...v1.16.0
