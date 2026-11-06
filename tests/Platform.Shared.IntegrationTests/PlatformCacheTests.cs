@@ -164,7 +164,7 @@ public sealed class PlatformCacheTests
     public async Task RedisHanging_ShouldBeBypassed_WithinTheTimeout_ThenWithoutWaiting_UntilItIsBack()
     {
         TestLog.Arrange("a cache over a Redis of its own holding a value; then Redis stops answering");
-        await using var redis = new RedisBuilder("redis:7-alpine").Build();
+        await using var redis = new RedisBuilder(TestImages.Redis).Build();
         await redis.StartAsync();
         using var connection = await ConnectionMultiplexer.ConnectAsync(redis.GetConnectionString());
         var cache = NewCache(connection);

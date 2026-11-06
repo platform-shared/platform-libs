@@ -56,9 +56,9 @@ public sealed class ReadinessTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        _postgres = new PostgreSqlBuilder("postgres:16-alpine").WithPortBinding(FreePort(), 5432).Build();
-        _redis = new RedisBuilder("redis:7-alpine").WithPortBinding(FreePort(), 6379).Build();
-        _rabbitMq = new RabbitMqBuilder("rabbitmq:3-alpine").WithPortBinding(FreePort(), 5672).Build();
+        _postgres = TestPostgres.Builder().WithPortBinding(FreePort(), 5432).Build();
+        _redis = new RedisBuilder(TestImages.Redis).WithPortBinding(FreePort(), 6379).Build();
+        _rabbitMq = new RabbitMqBuilder(TestImages.RabbitMq).WithPortBinding(FreePort(), 5672).Build();
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
         await using (var db = TestDb.Create(_postgres.GetConnectionString()))
         {

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
@@ -36,9 +37,9 @@ public sealed class IntegrationTestFixture
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        _postgres = new PostgreSqlBuilder("postgres:16-alpine").Build();
-        _redis = new RedisBuilder("redis:7-alpine").Build();
-        _rabbitMq = new RabbitMqBuilder("rabbitmq:3-management")
+        _postgres = TestPostgres.Builder().Build();
+        _redis = new RedisBuilder(TestImages.Redis).Build();
+        _rabbitMq = new RabbitMqBuilder(TestImages.RabbitMq)
             .WithUsername(BrokerUser)
             .WithPassword(BrokerPassword)
             .WithPortBinding(BrokerManagementPort, true)
