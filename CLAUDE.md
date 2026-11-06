@@ -49,6 +49,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **In-memory DB for tests** — use Testcontainers (real PostgreSQL container); no EF Core InMemory or SQLite
 
 ## Architectural Rules
+- **The database:** PostgreSQL 17+ (the stack runs 18.3), every database UTF-8 and collated by the built-in `C.UTF-8` provider — `MigrateWithAdvisoryLock` checks it (`PlatformDatabase`) and a service does not start on another; a language's order is a column's own ICU collation, in its migration. Tests: `TestPostgres.Builder()`, `TestImages` (the stack's versions)
 - **Settings:** every section a registration reads has a settings class bound with `IOptions`, validated with `Validate(…)` messages that name the key, and `ValidateOnStart` — a missing or invalid value stops the start; no silent fallback (`localhost`) in code
 - **Clean Architecture:** Domain → Application → Infrastructure → API. Domain depends on nothing except `Platform.Shared.Kernel`
 - **DDD Aggregates:** state changes only through explicit methods on Aggregate Root; no public setters; no anemic models
