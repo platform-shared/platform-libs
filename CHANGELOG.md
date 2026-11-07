@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The migration lock could stay held, and every later start wait for it** (`MigrateWithAdvisoryLock`, `Platform.Shared.Infrastructure`): the session-level advisory lock was taken and released by separate commands, each on whichever pooled connection came first. With anything else in the process using the pool meanwhile — a host's background services start while its startup code still runs — the release went to another connection, the lock stayed with the first one, idle in the pool, and the next start (another instance, a restart) waited for it until its command timed out. The lock, the migrations and the release now run on one connection, held open throughout.
+
 ## [1.18.0] - 2026-11-06
 
 ### Added

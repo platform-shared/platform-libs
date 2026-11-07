@@ -23,17 +23,30 @@ public static class MigrationExtensions
     {
         database.EnsurePlatformDatabase();
 
-        // Session-level advisory lock: held until explicitly released, so Migrate()
-        // (which manages its own transactions) is not nested inside an outer transaction.
-        database.ExecuteSqlRaw("SELECT pg_advisory_lock({0})", lockId);
-
+        // A session lock belongs to one connection, and each command here would otherwise take whichever pooled
+        // connection comes first: with anything else in the process using the pool meanwhile (a host's background
+        // services start while its startup code runs), the lock taken on one connection and released on another stays
+        // with the first, and every later start waits for it. So one connection is held open for the lock, the
+        // migrations and the release.
+        database.OpenConnection();
         try
         {
-            database.Migrate();
+            // Session-level advisory lock: held until explicitly released, so Migrate()
+            // (which manages its own transactions) is not nested inside an outer transaction.
+            database.ExecuteSqlRaw("SELECT pg_advisory_lock({0})", lockId);
+
+            try
+            {
+                database.Migrate();
+            }
+            finally
+            {
+                database.ExecuteSqlRaw("SELECT pg_advisory_unlock({0})", lockId);
+            }
         }
         finally
         {
-            database.ExecuteSqlRaw("SELECT pg_advisory_unlock({0})", lockId);
+            database.CloseConnection();
         }
     }
 
