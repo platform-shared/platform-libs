@@ -53,6 +53,7 @@ public class ErrorPipelineTests
         app.UseAuthorization();
 
         app.MapPost("/typed", (TypedRequest request) => Results.Ok());
+        app.MapGet("/query", (int limit = 5) => Results.Ok(new { limit }));
         app.MapGet("/domain", IResult () =>
             throw new DomainException("Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/result", (HttpContext http) =>
@@ -92,6 +93,20 @@ public class ErrorPipelineTests
         var error = body.GetProperty("errors").EnumerateArray().Single();
         error.GetProperty("code").GetString().Should().Be("Request.InvalidJson");
         error.GetProperty("field").ValueKind.Should().Be(JsonValueKind.Null, "a syntax error names no field");
+    }
+
+    [Test]
+    public async Task AQueryValueOfTheWrongType_ShouldNameItsParameter_NotEchoIt()
+    {
+        var (response, body) = await SendAsync(Request("GET", "/query?limit=abc"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body.GetProperty("errorCode").GetString().Should().Be("General.BadRequest");
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        error.GetProperty("field").GetString().Should().Be("limit");
+        error.GetProperty("code").GetString().Should().Be("Request.InvalidValue");
+        error.GetProperty("message").GetString().Should().NotContain("abc", "the client's own input is not echoed")
+            .And.NotContain("Int32", "server type names never leak");
     }
 
     [TestCase("""{"count":"abc","kind":"Alpha"}""", "count")]

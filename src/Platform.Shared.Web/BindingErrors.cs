@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 
 namespace Platform.Shared.Web;
@@ -18,6 +19,16 @@ internal static class BindingErrors
     private const string InvalidJsonMessage =
         "The request body is not valid JSON, or a value does not match the expected type.";
 
+    /// <summary>The entry code for a query or route value that could not be read as its parameter's type.</summary>
+    public const string InvalidValueCode = "Request.InvalidValue";
+
+    private const string InvalidValueMessage = "This value does not match the expected type.";
+
+    // The framework names the parameter only in its message: Failed to bind parameter "Int32 limit" from "abc".
+    // A test pins the wording, so a framework that rewords it fails there, not in production.
+    private static readonly Regex UnboundParameter = new(
+        "^Failed to bind parameter \".* (?<name>[^ \"]+)\" from \"", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     public static IReadOnlyList<ProblemError>? From(BadHttpRequestException exception)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
@@ -28,8 +39,13 @@ internal static class BindingErrors
             }
         }
 
-        // Any other binding failure (a missing body, an unparsable query value, a wrong content type) is
-        // described by the status and errorCode alone.
+        var parameter = UnboundParameter.Match(exception.Message);
+        if (parameter.Success)
+        {
+            return [new ProblemError(parameter.Groups["name"].Value, InvalidValueCode, InvalidValueMessage)];
+        }
+
+        // Any other binding failure (a missing body, a wrong content type) is described by the status and errorCode alone.
         return null;
     }
 

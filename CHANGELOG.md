@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A query or route value of the wrong type named no field** (`limit=abc`): the 400 carried only `General.BadRequest`. It now lists `{ field: "limit", code: "Request.InvalidValue" }`, the parameter by name and never the value sent.
+
 ## [1.18.1] - 2026-11-08
 
 ### Fixed
