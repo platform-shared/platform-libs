@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-11-08
+
 ### Added
 
 - **`EnumName<T>`** (`Platform.Shared.Web`) — an enum in a query, read exactly as the responses spell it. An endpoint declares its parameter with it (`[FromQuery] EnumName<Status>? status`, the value in `status?.Value`): the framework binds it through its `TryParse`, in the endpoint, and anything but a member's exact name is the 400 every wrong query value gets (`Request.InvalidValue` under the parameter). The OpenAPI document describes it as a string of the members' names.
@@ -357,7 +359,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/platform-shared/platform-libs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/platform-shared/platform-libs/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/platform-shared/platform-libs/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/platform-shared/platform-libs/compare/v1.17.1...v1.18.0
