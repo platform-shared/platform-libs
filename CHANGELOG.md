@@ -12,6 +12,7 @@ All packages in this repository are versioned in lockstep (same version number).
 ### Fixed
 
 - **A query or route value of the wrong type named no field** (`limit=abc`): the 400 carried only `General.BadRequest`. It now lists `{ field: "limit", code: "Request.InvalidValue" }`, the parameter by name and never the value sent.
+- **An enum in a query was read three ways:** another spelling was a 400 naming no field, a number that names a member passed as that member, a number that names none failed later. Any value not spelled exactly as the responses spell it is now a 400 `Validation.Enum` under the parameter, on every endpoint, from the endpoint's own signature (`UsePlatformWeb`). The check runs before authentication, like the routing, so such a request gets its 400 before a 401.
 
 ## [1.18.1] - 2026-11-08
 

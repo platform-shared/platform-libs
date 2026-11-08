@@ -54,6 +54,7 @@ public class ErrorPipelineTests
 
         app.MapPost("/typed", (TypedRequest request) => Results.Ok());
         app.MapGet("/query", (int limit = 5) => Results.Ok(new { limit }));
+        app.MapGet("/filtered", ([Microsoft.AspNetCore.Mvc.FromQuery] SampleKind? kind) => Results.Ok(new { kind }));
         app.MapGet("/domain", IResult () =>
             throw new DomainException("Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/result", (HttpContext http) =>
@@ -107,6 +108,30 @@ public class ErrorPipelineTests
         error.GetProperty("code").GetString().Should().Be("Request.InvalidValue");
         error.GetProperty("message").GetString().Should().NotContain("abc", "the client's own input is not echoed")
             .And.NotContain("Int32", "server type names never leak");
+    }
+
+    [TestCase("alpha")] // another case
+    [TestCase("Gamma")] // no such member
+    [TestCase("1")] // a number that names a member
+    [TestCase("9")] // a number that names none
+    [TestCase("")] // sent, but empty
+    public async Task AnEnumInAQuery_NotSpelledAsTheResponsesSpellIt_ShouldBeRefusedUnderItsName(string value)
+    {
+        var (response, body) = await SendAsync(Request("GET", $"/filtered?kind={value}"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = body.GetProperty("errors").EnumerateArray().Single();
+        error.GetProperty("field").GetString().Should().Be("kind");
+        error.GetProperty("code").GetString().Should().Be("Validation.Enum");
+    }
+
+    [TestCase("?kind=Beta")]
+    [TestCase("")]
+    public async Task AnEnumInAQuery_SpelledAsTheResponsesSpellIt_OrNotGiven_ShouldPass(string query)
+    {
+        var (response, _) = await SendAsync(Request("GET", $"/filtered{query}"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [TestCase("""{"count":"abc","kind":"Alpha"}""", "count")]

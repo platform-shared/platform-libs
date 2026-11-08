@@ -96,6 +96,7 @@ public static class WebServiceCollectionExtensions
         // a wrong method, the rate limiter, Results.StatusCode) becomes a ProblemDetails with errorCode +
         // traceId through the ProblemDetails service.
         app.UseStatusCodePages();
+        app.Use(EnumQueryGuard.InvokeAsync);
         app.MapPlatformHealthChecks();
         return app;
     }
