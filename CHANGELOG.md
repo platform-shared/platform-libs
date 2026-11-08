@@ -3,7 +3,7 @@
 All notable changes to the `Platform.Shared.*` libraries are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html), except that until the platform's first real release a breaking change ships as a minor version, marked **breaking** here.
 
 All packages in this repository are versioned in lockstep (same version number).
 
