@@ -54,7 +54,8 @@ public class ErrorPipelineTests
 
         app.MapPost("/typed", (TypedRequest request) => Results.Ok());
         app.MapGet("/query", (int limit = 5) => Results.Ok(new { limit }));
-        app.MapGet("/filtered", ([Microsoft.AspNetCore.Mvc.FromQuery] SampleKind? kind) => Results.Ok(new { kind }));
+        app.MapGet("/filtered", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleKind>? kind) => Results.Ok(new { kind = kind?.Value }));
+        app.MapGet("/filtered-protected", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleKind>? kind) => Results.Ok()).RequireAuthorization();
         app.MapGet("/domain", IResult () =>
             throw new DomainException("Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/result", (HttpContext http) =>
@@ -122,7 +123,17 @@ public class ErrorPipelineTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var error = body.GetProperty("errors").EnumerateArray().Single();
         error.GetProperty("field").GetString().Should().Be("kind");
-        error.GetProperty("code").GetString().Should().Be("Validation.Enum");
+        error.GetProperty("code").GetString().Should().Be("Request.InvalidValue");
+    }
+
+    [Test]
+    public async Task AWrongEnumInAQuery_FromACallerWithoutAccess_ShouldBeAnsweredAsUnauthorized()
+    {
+        var (response, body) = await SendAsync(Request("GET", "/filtered-protected?kind=Gamma"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "who is asking comes before what was asked");
+        body.GetProperty("errorCode").GetString().Should().Be("General.Unauthorized");
+        body.TryGetProperty("errors", out _).Should().BeFalse("a caller without access learns nothing of the route's parameters");
     }
 
     [TestCase("?kind=Beta")]

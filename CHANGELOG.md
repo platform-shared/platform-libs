@@ -13,6 +13,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **`EnumName<T>`** (`Platform.Shared.Web`) — an enum in a query, read exactly as the responses spell it. An endpoint declares its parameter with it (`[FromQuery] EnumName<Status>? status`, the value in `status?.Value`): the framework binds it through its `TryParse`, in the endpoint, and anything but a member's exact name is the 400 every wrong query value gets (`Request.InvalidValue` under the parameter). The OpenAPI document describes it as a string of the members' names.
 
+### Fixed
+
+- **A wrong enum in a query was refused before authentication** (1.19.0, `UsePlatformWeb`): an anonymous caller got a 400 naming a parameter of a route it may not use instead of a 401, and each such request threw and wrote a Warning, ahead of the rate limiter. That check is gone: an enum is read at binding, in the endpoint (`EnumName<T>`), so a caller without access gets its 401 or 403 first. A wrong value is now `Request.InvalidValue` under the parameter, as for any other type — **breaking** for a client that read the `Validation.Enum` of 1.19.0.
+
+### Upgrade notes
+
+- An enum parameter of a query is declared `EnumName<T>`; a plain enum goes back to the framework's binding, which also takes a number. A test that sends a wrong enum in a query expects `Request.InvalidValue`.
+
 ## [1.19.0] - 2026-11-08
 
 ### Changed
