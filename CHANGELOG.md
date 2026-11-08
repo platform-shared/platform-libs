@@ -9,10 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **An enum in JSON is read by its name only** (`PlatformJson`, so on every channel: HTTP, the bus, SignalR, the cache): `"kind": 1` read as that member, and a number naming no member as a value of none, left to fail later or never. In a request body it is now a 400 `Request.InvalidJson` under the field — **breaking** for a client that sent a number. The responses do not change: enums were always written by name; a value of no member, which only a bug can produce, now fails instead of going out as a number.
+
 ### Fixed
 
 - **A query or route value of the wrong type named no field** (`limit=abc`): the 400 carried only `General.BadRequest`. It now lists `{ field: "limit", code: "Request.InvalidValue" }`, the parameter by name and never the value sent.
-- **An enum in a query was read three ways:** another spelling was a 400 naming no field, a number that names a member passed as that member, a number that names none failed later. Any value not spelled exactly as the responses spell it is now a 400 `Validation.Enum` under the parameter, on every endpoint, from the endpoint's own signature (`UsePlatformWeb`). The check runs before authentication, like the routing, so such a request gets its 400 before a 401.
+- **An enum in a query was read three ways:** another spelling was a 400 naming no field, a number that names a member passed as that member, a number that names none failed later. Any value not spelled exactly as the responses spell it is now a 400 `Validation.Enum` under the parameter, on every endpoint, from the endpoint's own signature (`UsePlatformWeb`). The check runs before authentication, like the routing, so such a request gets its 400 before a 401. **Breaking** for a client that sent a number.
 
 ## [1.18.1] - 2026-11-08
 

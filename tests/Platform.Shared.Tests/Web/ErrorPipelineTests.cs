@@ -136,6 +136,8 @@ public class ErrorPipelineTests
 
     [TestCase("""{"count":"abc","kind":"Alpha"}""", "count")]
     [TestCase("""{"count":1,"kind":"Gamma"}""", "kind")]
+    [TestCase("""{"count":1,"kind":1}""", "kind")] // a number that names a member
+    [TestCase("""{"count":1,"kind":9}""", "kind")] // a number that names none
     [TestCase("""{"count":1,"kind":"Alpha","items":[{"row":"x"}]}""", "items[0].row")]
     public async Task WrongValue_ShouldNameTheFieldAsTheClientSentIt(string json, string field)
     {

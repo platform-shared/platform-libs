@@ -25,9 +25,11 @@ public static class PlatformJson
         // match the schemas generated from the C# contracts (`T | null`, required). Set explicitly
         // because the policy is stamped onto framework-owned options whose own default may differ.
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        // An enum travels by name only, as the responses and the OpenAPI document spell it: with numbers
+        // allowed, 1 would read as a member under a spelling no contract names, and 9 as a value of none.
         if (!options.Converters.Any(c => c is JsonStringEnumConverter))
         {
-            options.Converters.Add(new JsonStringEnumConverter());
+            options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
         }
     }
 

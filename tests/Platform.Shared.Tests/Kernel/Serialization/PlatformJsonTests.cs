@@ -61,6 +61,38 @@ public class PlatformJsonTests
     }
 
     [Test]
+    public void CreateDefault_reads_an_enum_by_its_name_in_any_case()
+    {
+        var options = PlatformJson.CreateDefault();
+
+        var card = JsonSerializer.Deserialize<Card>("""{"name":"king","suit":"spades"}""", options);
+
+        card!.Suit.Should().Be(Suit.Spades);
+    }
+
+    [TestCase("""{"name":"ace","suit":1}""")] // a number that names a member
+    [TestCase("""{"name":"ace","suit":9}""")] // a number that names none
+    [TestCase("""{"name":"ace","suit":"1"}""")] // a number in quotes
+    public void CreateDefault_does_not_read_an_enum_from_a_number(string json)
+    {
+        var options = PlatformJson.CreateDefault();
+
+        var read = () => JsonSerializer.Deserialize<Card>(json, options);
+
+        read.Should().Throw<JsonException>();
+    }
+
+    [Test]
+    public void CreateDefault_does_not_write_an_enum_as_a_number()
+    {
+        var options = PlatformJson.CreateDefault();
+
+        var write = () => JsonSerializer.Serialize(new Card("ace", (Suit)9, null), options);
+
+        write.Should().Throw<JsonException>();
+    }
+
+    [Test]
     public void Default_policy_applies_the_canonical_defaults()
     {
         var options = new JsonSerializerOptions();
