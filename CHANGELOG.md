@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`EnumName<T>`** (`Platform.Shared.Web`) — an enum in a query, read exactly as the responses spell it. An endpoint declares its parameter with it (`[FromQuery] EnumName<Status>? status`, the value in `status?.Value`): the framework binds it through its `TryParse`, in the endpoint, and anything but a member's exact name is the 400 every wrong query value gets (`Request.InvalidValue` under the parameter). The OpenAPI document describes it as a string of the members' names.
+
 ## [1.19.0] - 2026-11-08
 
 ### Changed

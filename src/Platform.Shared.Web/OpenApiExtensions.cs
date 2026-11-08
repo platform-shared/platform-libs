@@ -1,6 +1,9 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.OpenApi;
 
 namespace Platform.Shared.Web;
 
@@ -14,8 +17,22 @@ public static class OpenApiExtensions
     /// </summary>
     public static IServiceCollection AddPlatformOpenApi(this IServiceCollection services)
     {
-        services.AddOpenApi();
+        services.AddOpenApi(options => options.AddSchemaTransformer(DescribeEnumName));
         return services;
+    }
+
+    // An EnumName<T> travels as one of T's names; left alone, the document would describe the struct.
+    private static Task DescribeEnumName(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
+    {
+        var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(EnumName<>))
+        {
+            schema.Type = JsonSchemaType.String;
+            schema.Properties?.Clear();
+            schema.Enum = [.. Enum.GetNames(type.GetGenericArguments()[0]).Select(name => (JsonNode)name)];
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>

@@ -50,6 +50,7 @@ public sealed class ProcessEndpointsTests
         _app.UseAuthorization();
         _app.MapPlatformVersion("sample");
         _app.MapGet("/business", () => Results.Ok());
+        _app.MapGet("/filtered", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleKind>? kind) => Results.Ok());
 
         await _app.StartAsync();
         _client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -88,6 +89,25 @@ public sealed class ProcessEndpointsTests
 
         body.GetProperty("status").GetString().Should().Be("ready");
         body.GetProperty("checks").GetArrayLength().Should().Be(0);
+    }
+
+    [Test]
+    public async Task TheOpenApiDocument_ShouldDescribeAnEnumName_AsItsMembersNames()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+
+        var parameter = document.GetProperty("paths").GetProperty("/filtered").GetProperty("get")
+            .GetProperty("parameters").EnumerateArray().Single();
+        var schemaName = parameter.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/')[^1];
+        var schema = document.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
+        schema.GetProperty("type").GetString().Should().Be("string");
+        schema.GetProperty("enum").EnumerateArray().Select(name => name.GetString()).Should().Equal("Alpha", "Beta");
+    }
+
+    public enum SampleKind
+    {
+        Alpha,
+        Beta
     }
 
     /// <summary>An authentication scheme that never finds credentials — every protected call is challenged.</summary>
