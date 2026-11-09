@@ -8,7 +8,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 
 ## Technology Stack
 - **Runtime:** .NET 10, C# 14
-- **Persistence:** EF Core 10, Npgsql (PostgreSQL 16+), xmin concurrency
+- **Persistence:** EF Core 10, Npgsql (PostgreSQL 18; 17 at least — the built-in `C.UTF-8` collation), xmin concurrency
 - **Messaging:** MassTransit 8.3.4 + RabbitMQ (Transactional Outbox)
 - **CQRS:** MediatR 12.4.1 (commands/queries only, NOT notifications)
 - **Caching:** Redis via StackExchange.Redis
@@ -33,14 +33,14 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 | `Platform.Shared.Messaging` | Kernel + MassTransit + RabbitMQ | `AddPlatformMassTransit<TContext>(configuration, …)` (RabbitMQ + EF outbox, consumer inbox/outbox, the outbox's readiness check), `AddPlatformMassTransitConsumers(configuration, …)` (a consumer-only service); both: the broker from `RabbitMQ:Host` (`BrokerOptions`), retries from `Messaging:Retry`, the trace through the broker, the platform JSON policy |
 | `Platform.Shared.Storage` | Kernel + AWSSDK.S3 | IObjectStorageClient, S3ObjectStorageClient, StorageBuckets, StorageFolders, `AddPlatformObjectStorage` (the `ObjectStorage` section — `ObjectStorageOptions`) |
 | `Platform.Shared.Caching` | Kernel + StackExchange.Redis + Polly.Core | `AddPlatformRedis` (Redis required — a BFF's sessions), `AddPlatformRedisCache` (Redis only as a cache: best effort, a failing Redis is `degraded`), IPlatformCache (typed cache-aside), CacheKey, ICacheEvictionCollector (after-commit eviction) |
-| `Platform.Shared.Testing` | Kernel + NUnit + EF Core Relational | Test projects only, never a service: TestLog, `AddPlatformTestLogging`, Eventually, `FakeIdentityServer` (an OIDC authority: the code flow with a signed identity token, refresh, revocation; a test chooses the access tokens it issues), `TestBroker.UnreachableHost`, ListChecks (`AssertIndexedAsync` — the named index serves the query; `WalkAsync` — a feed under writes) |
+| `Platform.Shared.Testing` | Kernel + NUnit + EF Core Relational | Test projects only, never a service: TestLog, `AddPlatformTestLogging`, Eventually, `FakeIdentityServer` (an OIDC authority: the code flow with a signed identity token, refresh, revocation; a test chooses the access tokens it issues), `TestBroker.UnreachableHost`, `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()` (a test cluster created as the platform's database), ListChecks (`AssertIndexedAsync` — the named index serves the query; `WalkAsync` — a feed under writes) |
 
 ## Forbidden Patterns
 - **AutoMapper** — use explicit static factory methods (`FromEntity()`) instead; no "magic" object-to-object mappers
 - **MediatR as event bus** — `INotification` must not be used for domain events; only RabbitMQ via Transactional Outbox
 - **Data Annotations for EF mapping** — `[Table]`, `[Required]`, etc. pollute domain; use `IEntityTypeConfiguration<T>` exclusively
 - **Custom IUnitOfWork** — `DbContext.SaveChangesAsync()` is the unit of work; no wrapper interfaces
-- **Custom RowVersion** — use PostgreSQL `xmin` via `.UseXminAsConcurrencyToken()`; no `byte[] Version` or `int Version` properties
+- **Custom RowVersion** — use PostgreSQL `xmin` (`builder.Property<uint>("xmin").IsRowVersion().IsConcurrencyToken()`); no `byte[] Version` or `int Version` properties
 - **Magic strings** — all functional identifiers (cache keys, error codes, bucket names, folder names) must be type-safe constants/factories
 - **MinIO-specific SDK** — only `AWSSDK.S3` (S3-compatible API); MinIO is indistinguishable from S3 at the API level
 - **Direct `IPublishEndpoint` in command handlers** — events go through `SaveChangesInterceptor` → MassTransit EF Outbox; handler calls `Publish()` only via the interceptor
