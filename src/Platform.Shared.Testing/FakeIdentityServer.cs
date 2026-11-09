@@ -1,6 +1,8 @@
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -14,22 +16,37 @@ namespace Platform.Shared.Testing;
 
 /// <summary>
 /// A stand-in for an identity provider as the OpenID Connect authority of a BFF, on a real port, speaking just enough
-/// of the protocol for an OpenIddict client — discovery, the key set, the token endpoint (refresh grant) and
-/// revocation. A protocol client is tested against a protocol-level stand-in, not a fake of its own wrapper: the
-/// client's real configuration then meets a real exchange. Tests choose how the token endpoint answers and read what
-/// reached it. It plays the authority only; the identity provider as a proxied downstream is a stand-in of its own.
+/// of the protocol for an OpenIddict client — discovery, the key set, the authorization code flow with a signed
+/// identity token, the refresh grant and revocation. A protocol client is tested against a protocol-level stand-in,
+/// not a fake of its own wrapper: the client's real configuration then meets a real exchange. Tests choose how the
+/// token endpoint answers and read what reached it. It plays the authority only; the identity provider as a proxied
+/// downstream is a stand-in of its own.
 /// </summary>
 public sealed class FakeIdentityServer : IAsyncDisposable
 {
+    public const string SignedInAccessToken = "access-signed-in";
+    public const string SignedInRefreshToken = "refresh-signed-in";
     public const string RefreshedAccessToken = "access-refreshed";
     public const string RotatedRefreshToken = "refresh-rotated";
 
+    private const string SigningKeyId = "fake-identity";
+    private const string DefaultSubject = "fake-subject";
+    private static readonly TimeSpan DefaultAccessTokenLifetime = TimeSpan.FromHours(1);
+
     private readonly WebApplication _app;
+    private readonly RSA _signingKey = RSA.Create(2048);
+    private readonly ConcurrentDictionary<string, AuthorizationGrant> _grants = new();
 
     private FakeIdentityServer(WebApplication app) => _app = app;
 
     /// <summary>The server's base address, e.g. <c>http://127.0.0.1:51234/</c>.</summary>
     public Uri BaseAddress { get; private set; } = null!;
+
+    /// <summary>The account that signs in at the authorization endpoint (the identity token's <c>sub</c>).</summary>
+    public string Subject { get; set; } = DefaultSubject;
+
+    /// <summary>How long the access tokens this server issues live (<c>expires_in</c>).</summary>
+    public TimeSpan AccessTokenLifetime { get; set; } = DefaultAccessTokenLifetime;
 
     /// <summary>When true the token endpoint rejects every refresh token with <c>invalid_grant</c>.</summary>
     public bool RejectRefreshTokens { get; set; }
@@ -57,15 +74,22 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         return server;
     }
 
-    /// <summary>Back to answering every refresh, with nothing recorded.</summary>
+    /// <summary>Back to answering every refresh for the default account, with nothing recorded.</summary>
     public void Reset()
     {
         RejectRefreshTokens = false;
+        Subject = DefaultSubject;
+        AccessTokenLifetime = DefaultAccessTokenLifetime;
         RefreshRequests.Clear();
         RevokedTokens.Clear();
+        _grants.Clear();
     }
 
-    public async ValueTask DisposeAsync() => await _app.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await _app.DisposeAsync();
+        _signingKey.Dispose();
+    }
 
     private void MapEndpoints()
     {
@@ -86,9 +110,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             ["id_token_signing_alg_values_supported"] = new[] { "RS256" }
         }));
 
-        // A real (if unused) signing key: the client loads the key set together with the configuration.
-        using var rsa = RSA.Create(2048);
-        var key = rsa.ExportParameters(includePrivateParameters: false);
+        var key = _signingKey.ExportParameters(includePrivateParameters: false);
         var jwks = new
         {
             keys = new[]
@@ -98,7 +120,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
                     kty = "RSA",
                     use = "sig",
                     alg = "RS256",
-                    kid = "fake-identity",
+                    kid = SigningKeyId,
                     n = Base64Url.EncodeToString(key.Modulus),
                     e = Base64Url.EncodeToString(key.Exponent)
                 }
@@ -106,22 +128,22 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         };
         _app.MapGet("/.well-known/jwks", () => Results.Json(jwks));
 
+        // The account has already signed in: the code goes straight back to the client.
+        _app.MapGet("/connect/authorize", (HttpRequest request) =>
+        {
+            var code = Guid.NewGuid().ToString("N");
+            _grants[code] = new AuthorizationGrant(request.Query["client_id"].ToString(), request.Query["nonce"].ToString());
+
+            var state = Uri.EscapeDataString(request.Query["state"].ToString());
+            return Results.Redirect($"{request.Query["redirect_uri"]}?code={code}&state={state}");
+        });
+
         _app.MapPost("/connect/token", async (HttpRequest request) =>
         {
             var form = await request.ReadFormAsync();
-            RefreshRequests.Enqueue(form["refresh_token"].ToString());
-
-            return RejectRefreshTokens
-                ? Results.Json(
-                    new { error = "invalid_grant", error_description = "The refresh token is no longer valid." },
-                    statusCode: StatusCodes.Status400BadRequest)
-                : Results.Json(new
-                {
-                    access_token = RefreshedAccessToken,
-                    token_type = "Bearer",
-                    expires_in = 3600,
-                    refresh_token = RotatedRefreshToken
-                });
+            return form["grant_type"] == "authorization_code"
+                ? ExchangeCode(form["code"].ToString())
+                : Refresh(form["refresh_token"].ToString());
         });
 
         _app.MapPost("/connect/revoke", async (HttpRequest request) =>
@@ -131,4 +153,63 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             return Results.Ok();
         });
     }
+
+    private IResult ExchangeCode(string code)
+    {
+        if (!_grants.TryRemove(code, out var grant))
+        {
+            return InvalidGrant("The authorization code is not valid.");
+        }
+
+        return Results.Json(new
+        {
+            access_token = SignedInAccessToken,
+            token_type = "Bearer",
+            expires_in = (long)AccessTokenLifetime.TotalSeconds,
+            refresh_token = SignedInRefreshToken,
+            id_token = SignIdentityToken(grant)
+        });
+    }
+
+    private IResult Refresh(string refreshToken)
+    {
+        RefreshRequests.Enqueue(refreshToken);
+
+        return RejectRefreshTokens
+            ? InvalidGrant("The refresh token is no longer valid.")
+            : Results.Json(new
+            {
+                access_token = RefreshedAccessToken,
+                token_type = "Bearer",
+                expires_in = (long)AccessTokenLifetime.TotalSeconds,
+                refresh_token = RotatedRefreshToken
+            });
+    }
+
+    private static IResult InvalidGrant(string description) => Results.Json(
+        new { error = "invalid_grant", error_description = description },
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private string SignIdentityToken(AuthorizationGrant grant)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var header = Encode(new { alg = "RS256", typ = "JWT", kid = SigningKeyId });
+        var payload = Encode(new
+        {
+            iss = BaseAddress.AbsoluteUri,
+            sub = Subject,
+            aud = grant.ClientId,
+            iat = now.ToUnixTimeSeconds(),
+            exp = now.AddMinutes(20).ToUnixTimeSeconds(),
+            nonce = grant.Nonce
+        });
+
+        var signature = _signingKey.SignData(
+            Encoding.ASCII.GetBytes($"{header}.{payload}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return $"{header}.{payload}.{Base64Url.EncodeToString(signature)}";
+    }
+
+    private static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
+
+    private sealed record AuthorizationGrant(string ClientId, string Nonce);
 }

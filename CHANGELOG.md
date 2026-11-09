@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`FakeIdentityServer` signs in** (`Platform.Shared.Testing`): the authorization endpoint hands back a code at once, and the token endpoint exchanges it for tokens and an identity token signed by the published key set, for the account in `Subject`; `AccessTokenLifetime` sets `expires_in`. A BFF's test can now go through the whole sign-in flow against its real OpenIddict client.
+
 ## [1.20.0] - 2026-11-08
 
 ### Added
