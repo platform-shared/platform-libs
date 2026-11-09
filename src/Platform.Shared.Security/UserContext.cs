@@ -38,13 +38,7 @@ public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstracti
 
     string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
 
-    public bool HasScope(string scope)
-    {
-        // OpenIddict normalizes the JWT "scope" claim into one claim per scope, so
-        // FindFirst("scope") would only return the first scope. Check all of them.
-        return User?.FindAll("scope")
-            .Any(c => c.Value.Split(' ').Contains(scope)) == true;
-    }
+    public bool HasScope(string scope) => User?.HasScope(scope) == true;
 
     public bool HasRole(string role)
     {
