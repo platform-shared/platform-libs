@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **What a service's integration tests start from** (`Platform.Shared.Testing`): `ServiceTestContainers.StartAsync(database, withRedis)` (the run's PostgreSQL, created as the platform's, and a Redis), `UsePlatformTestHost(connectionString, redisConnectionString)` (the Testing environment, the run's stores, no broker, quiet logs; a fixture's own settings go after it), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header: the real authorization, no identity provider) and `SchemaChecks.ShadowProperties` (a column no code sets). The package references `Testcontainers.Redis`.
+
 ## [1.22.0] - 2026-11-09
 
 ### Added

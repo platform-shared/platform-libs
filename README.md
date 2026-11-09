@@ -15,7 +15,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, MassTransit |
 | `Platform.Shared.Storage` | S3-compatible object storage abstraction (MinIO ready) | Kernel, AWSSDK.S3 |
 | `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
-| `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list checks, the pinned test images | Kernel, NUnit, EF Core Relational, Testcontainers |
+| `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list and schema checks, the pinned test images, the start of a service's test host | Kernel, NUnit, EF Core Relational, Testcontainers |
 
 ## What a service gets
 
@@ -87,7 +87,7 @@ Every section a registration reads has a settings class checked at start: a miss
 
 ### Testing
 
-`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes).
+`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets).
 
 ## Build
 
