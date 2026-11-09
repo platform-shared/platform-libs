@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-11-09
+
+### Added
+
+- **A test chooses the access tokens `FakeIdentityServer` issues** (`AccessTokenAtSignIn`, `AccessTokenAtRefresh`; `Platform.Shared.Testing`): a client that reads a token's claims, a BFF deciding by its scopes, is given a JWT. By default they stay the opaque constants.
+
 ## [1.21.0] - 2026-11-09
 
 ### Added
@@ -370,7 +376,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/platform-shared/platform-libs/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/platform-shared/platform-libs/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/platform-shared/platform-libs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/platform-shared/platform-libs/compare/v1.18.1...v1.19.0
