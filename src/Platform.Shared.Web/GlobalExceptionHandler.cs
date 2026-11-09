@@ -104,7 +104,8 @@ public sealed class GlobalExceptionHandler(
                 break;
         }
 
-        // Log the exception so it is observable in logs (not just masked in the response).
+        // Log what happened so it is observable (not just masked in the response). A stack is for a failure of
+        // ours; a rejection (4xx) is the code working as designed, and its code and reason tell the whole story.
         if (statusCode >= 500)
         {
             logger.LogError(exception, "Unhandled exception while processing {Method} {Path}",
@@ -112,8 +113,8 @@ public sealed class GlobalExceptionHandler(
         }
         else
         {
-            logger.LogWarning(exception, "Handled {ErrorCode} while processing {Method} {Path}",
-                errorCode, httpContext.Request.Method, httpContext.Request.Path);
+            logger.LogWarning("Handled {ErrorCode} while processing {Method} {Path}: {Reason}",
+                errorCode, httpContext.Request.Method, httpContext.Request.Path, exception.Message);
         }
 
         var problem = PlatformProblem.Create(statusCode, title, errorCode, parameters, httpContext);

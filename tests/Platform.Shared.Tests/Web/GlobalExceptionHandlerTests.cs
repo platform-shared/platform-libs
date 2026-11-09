@@ -168,9 +168,40 @@ public class GlobalExceptionHandlerTests
         public bool IsTransient(Exception exception) => exception is ClassifiedOutage;
     }
 
+    [Test]
+    public async Task ARejection_ShouldLogItsReasonWithoutAStack_AndAFailureWithOne()
+    {
+        TestLog.Arrange("a handler in Production");
+        var logger = new RecordingLogger<GlobalExceptionHandler>();
+        var handler = new GlobalExceptionHandler(
+            new HostingEnvironment { EnvironmentName = Environments.Production }, logger, []);
+
+        TestLog.Act("a rejection, then a failure");
+        await handler.TryHandleAsync(NewContext(), new UnauthorizedAccessException("not yours"), CancellationToken.None);
+        await handler.TryHandleAsync(NewContext(), new InvalidOperationException("a bug"), CancellationToken.None);
+
+        TestLog.Assert("a Warning with the code and reason and no exception; an Error with the exception");
+        logger.Entries[0].Level.Should().Be(LogLevel.Warning);
+        logger.Entries[0].Exception.Should().BeNull();
+        logger.Entries[0].Message.Should().Contain("General.Forbidden").And.Contain("not yours");
+        logger.Entries[1].Level.Should().Be(LogLevel.Error);
+        logger.Entries[1].Exception.Should().BeOfType<InvalidOperationException>();
+
+        static DefaultHttpContext NewContext()
+        {
+            var http = new DefaultHttpContext();
+            http.Response.Body = new MemoryStream();
+            return http;
+        }
+    }
+
+    private sealed record LogEntry(LogLevel Level, Exception? Exception, string Message);
+
     private sealed class RecordingLogger<T> : ILogger<T>
     {
-        public List<LogLevel> Levels { get; } = [];
+        public List<LogEntry> Entries { get; } = [];
+
+        public IEnumerable<LogLevel> Levels => Entries.Select(entry => entry.Level);
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -178,7 +209,7 @@ public class GlobalExceptionHandlerTests
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => Levels.Add(logLevel);
+            => Entries.Add(new LogEntry(logLevel, exception, formatter(state, exception)));
     }
 
     [Test]
