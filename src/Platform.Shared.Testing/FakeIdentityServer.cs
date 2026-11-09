@@ -48,6 +48,12 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     /// <summary>How long the access tokens this server issues live (<c>expires_in</c>).</summary>
     public TimeSpan AccessTokenLifetime { get; set; } = DefaultAccessTokenLifetime;
 
+    /// <summary>The access token a sign-in issues: opaque by default, a JWT for a client that reads its claims.</summary>
+    public string AccessTokenAtSignIn { get; set; } = SignedInAccessToken;
+
+    /// <summary>The access token a refresh issues: opaque by default, a JWT for a client that reads its claims.</summary>
+    public string AccessTokenAtRefresh { get; set; } = RefreshedAccessToken;
+
     /// <summary>When true the token endpoint rejects every refresh token with <c>invalid_grant</c>.</summary>
     public bool RejectRefreshTokens { get; set; }
 
@@ -74,12 +80,14 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         return server;
     }
 
-    /// <summary>Back to answering every refresh for the default account, with nothing recorded.</summary>
+    /// <summary>Back to answering every refresh for the default account, with the default tokens and nothing recorded.</summary>
     public void Reset()
     {
         RejectRefreshTokens = false;
         Subject = DefaultSubject;
         AccessTokenLifetime = DefaultAccessTokenLifetime;
+        AccessTokenAtSignIn = SignedInAccessToken;
+        AccessTokenAtRefresh = RefreshedAccessToken;
         RefreshRequests.Clear();
         RevokedTokens.Clear();
         _grants.Clear();
@@ -163,7 +171,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
         return Results.Json(new
         {
-            access_token = SignedInAccessToken,
+            access_token = AccessTokenAtSignIn,
             token_type = "Bearer",
             expires_in = (long)AccessTokenLifetime.TotalSeconds,
             refresh_token = SignedInRefreshToken,
@@ -179,7 +187,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             ? InvalidGrant("The refresh token is no longer valid.")
             : Results.Json(new
             {
-                access_token = RefreshedAccessToken,
+                access_token = AccessTokenAtRefresh,
                 token_type = "Bearer",
                 expires_in = (long)AccessTokenLifetime.TotalSeconds,
                 refresh_token = RotatedRefreshToken

@@ -104,6 +104,37 @@ public class FakeIdentityServerTests
         (await repeated.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString().Should().Be("invalid_grant");
     }
 
+    [Test]
+    public async Task TheAccessTokens_ShouldBeTheOnesTheTestChose_UntilAReset()
+    {
+        TestLog.Arrange("a test that chooses both access tokens");
+        _server.AccessTokenAtSignIn = "token-of-the-sign-in";
+        _server.AccessTokenAtRefresh = "token-of-the-refresh";
+
+        TestLog.Act("sign in and refresh, then the same after a reset");
+        var signedIn = await AccessTokenOfAsync(await SignInAsync());
+        var refreshed = await AccessTokenOfAsync(await RefreshAsync("refresh-1"));
+        _server.Reset();
+        var signedInByDefault = await AccessTokenOfAsync(await SignInAsync());
+        var refreshedByDefault = await AccessTokenOfAsync(await RefreshAsync("refresh-2"));
+
+        TestLog.Assert("the chosen tokens, then the defaults");
+        signedIn.Should().Be("token-of-the-sign-in");
+        refreshed.Should().Be("token-of-the-refresh");
+        signedInByDefault.Should().Be(FakeIdentityServer.SignedInAccessToken);
+        refreshedByDefault.Should().Be(FakeIdentityServer.RefreshedAccessToken);
+    }
+
+    private async Task<HttpResponseMessage> SignInAsync()
+    {
+        using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = _server.BaseAddress };
+        var authorized = await browser.GetAsync("connect/authorize?client_id=the-client&nonce=the-nonce&state=a-state&redirect_uri=https://app.test/callback");
+        return await ExchangeAsync(QueryHelpers.ParseQuery(authorized.Headers.Location!.Query)["code"].ToString());
+    }
+
+    private static async Task<string> AccessTokenOfAsync(HttpResponseMessage response)
+        => (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("access_token").GetString()!;
+
     private Task<HttpResponseMessage> ExchangeAsync(string code)
         => _client.PostAsync("connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
         {
