@@ -1,19 +1,93 @@
 # Platform Shared Libraries
 
-Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blocks, interceptors, and helpers for .NET microservices. Published as NuGet packages to GitHub Packages with lockstep versioning.
+Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blocks, interceptors, and helpers for .NET microservices. They provide capabilities, never domain features, and know no product. Published as NuGet packages to GitHub Packages with lockstep versioning.
 
 ## Libraries
 
 | Package | Description | Dependencies |
 |---|---|---|
-| `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy | None |
+| `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy; the list contract (`Paging`); `ITransientFailureClassifier`, `UpstreamException` | None |
 | `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
-| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory, SoftDelete), base configurations, MediatR behaviors (logging, save-changes, cache invalidation) | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql |
-| `Platform.Shared.Web` | ASP.NET Core helpers: ProblemDetails error contract, Health Checks, Pagination, Rate Limiting, JSON policy wiring, `/version` | Kernel, ASP.NET Core |
-| `Platform.Shared.Security` | Auth primitives: local JWT validation, IUserContext, platform.admin handler | Kernel, ASP.NET Core Auth |
-| `Platform.Shared.Messaging` | MassTransit/RabbitMQ configuration helpers (EF outbox) | Kernel, MassTransit |
+| `Platform.Shared.Validation` | The list rules for an application layer's validators, without ASP.NET | Kernel, FluentValidation |
+| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory, SoftDelete), base configurations, MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, Quartz |
+| `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, `/version` | Kernel, ASP.NET Core |
+| `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
+| `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, MassTransit |
 | `Platform.Shared.Storage` | S3-compatible object storage abstraction (MinIO ready) | Kernel, AWSSDK.S3 |
-| `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis |
+| `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
+| `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list checks, the pinned test images | Kernel, NUnit, EF Core Relational, Testcontainers |
+
+## What a service gets
+
+### Errors
+
+`AddPlatformWeb` and `UsePlatformWeb()`; call `UsePlatformWeb()` first after `Build()`, right after `UsePlatformRequestLogging()`, because the error middleware covers only what runs after it. Every error status is an RFC 7807 problem with `errorCode` and `traceId`, and `errors` is one list of `ProblemError { field, code, message, params }`.
+
+| Failure | Answer |
+|---|---|
+| FluentValidation | 400 `General.Validation`, under the request's own camelCase fields |
+| A request that cannot be bound | 400 `General.BadRequest`: `Request.InvalidJson` under the field, `Request.InvalidValue` under the parameter |
+| `DomainException` / a `Result` failure (`result.ToProblem(http)`) | By its `DomainErrorKind`: 404, 403, 401, 422, 409 |
+| A unique-index violation / a lost `xmin` update | 409 `General.Conflict` / `General.ConcurrencyConflict` |
+| `UpstreamException` | 502 `General.UpstreamFailure`, `params.dependency` naming it |
+| A temporarily unavailable database, Redis or a timeout | 503 `General.ServiceUnavailable` + `Retry-After`; a client's registration declares its own transient failures with `ITransientFailureClassifier` |
+| A request the client aborted | 499, no body, logged at Debug |
+
+An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
+
+### Lists
+
+- **Contract** (Kernel, `Paging`): `CursorPageRequest` → `CursorPage<T>` for a feed, `OffsetPageRequest` → `OffsetPage<T>` (`PageResult<T>` in Web) for a registry; `ListSortSpec` (the whitelist of a resource's sort fields), `PageCursor` (opaque, bound to its sort), `ListLimits` (`limit` and `pageSize` 1 to 100, `q` 3 to 100), `ListErrorCodes`.
+- **Validation** (`Platform.Shared.Validation`): `CursorPageRules<T>`, `OffsetPageRules<T>`, `ValidSearch()` — a bad request is a 400 under the field the client sent.
+- **Reading** (Infrastructure): `ListSpec<TEntity>` maps the sort fields to members; `ToCursorPageAsync` reads by keyset with a row-value comparison, `ToOffsetPageAsync` by page, `ToOffsetQuery` is the same query unexecuted, for a service's index check.
+
+### The database
+
+`AddPlatformDbContext` and `UsePlatformNpgsql(connectionString)` (every name in snake_case; a design-time factory calls it too). `MigrateWithAdvisoryLock` runs the migrations under a lock held on one connection, after `PlatformDatabase` checks the database: UTF-8 and the built-in `C.UTF-8` collation (PostgreSQL 17+), or the service does not start. `Database.LockForTransactionAsync(key)` takes a transaction-level lock for "find or create".
+
+### Settings
+
+Every section a registration reads has a settings class checked at start: a missing or invalid value stops the start with the key's name, and nothing falls back to `localhost`.
+
+| Section | Class | Read by |
+|---|---|---|
+| `RateLimiting` | `RateLimitingOptions` | `AddPlatformRateLimiting`: writes and reads, each a limit of its own |
+| `ForwardedHeaders` | `TrustedProxiesOptions` | `UsePlatformWeb`: forwarded headers only from these proxies, none by default |
+| `ObjectStorage` | `ObjectStorageOptions` | `AddPlatformObjectStorage` |
+| `Auth` | `PlatformAuthOptions` | `AddPlatformSecurity(configuration)` |
+| `RabbitMQ` | `BrokerOptions` | The bus entry points |
+| `Messaging:Retry` | `ConsumerRetryOptions` | The bus entry points |
+| `Messaging:Outbox` | `OutboxReadinessOptions` | The outbox's readiness check |
+| `Scheduler` | `SchedulerOptions` | `AddPlatformScheduler` |
+| `SlowRequests` | `SlowRequestOptions` | `LoggingBehavior` and the request log |
+
+### Readiness and version
+
+`/health` checks nothing; `/ready` runs the checks the registrations add, each bounded by `HealthCheckExtensions.CheckTimeout` (3 seconds), and answers 200 `ready`, 200 `degraded` while a soft dependency fails, or 503 listing the checks. Hard: the database (on a connection of its own), `AddPlatformRedis`. Soft: the broker, `AddPlatformRedisCache`, the outbox. A `DbContext` registered another way uses `AddPlatformDatabaseCheck(connectionString)`. A process that reports itself elsewhere too uses `HealthReport.ToReadinessReport()` (`ReadinessReport`) and `PlatformVersionInfo.FromAssembly`.
+
+### Messaging
+
+`AddPlatformMassTransit<TContext>(configuration, …)` (RabbitMQ, EF outbox, consumer inbox and outbox) and `AddPlatformMassTransitConsumers(configuration, …)` (a consumer-only service without a database). A consumer retries on `Messaging:Retry`: `Intervals`, at most a minute each, with **an empty or missing list meaning the default ladder** (1 s, 5 s, 15 s) and `Enabled = false` turning retries off. A `DomainException` is not retried; a message that exhausts its attempts publishes a `Fault` and goes to the endpoint's `_error` queue.
+
+### Cache and sessions
+
+`AddPlatformRedis` when Redis is required (a BFF's sessions); `AddPlatformRedisCache` when it is only a cache, best effort: a read is a miss, a write is skipped, each call is bounded by a timeout and a circuit breaker (Polly.Core). `IPlatformCache`, `CacheKey`, `ICacheEvictionCollector` (eviction after the commit).
+
+### Security
+
+`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`.
+
+### Logging
+
+`UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning.
+
+### Scheduled jobs
+
+`AddPlatformScheduler(configuration, connectionString).AddJob<TJob>(name)` on Quartz.NET: cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`qrtz_*`), clustered.
+
+### Testing
+
+`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes).
 
 ## Build
 
