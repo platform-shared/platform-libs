@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-11-09
+
 ### Added
 
 - **`FakeIdentityServer` signs in** (`Platform.Shared.Testing`): the authorization endpoint hands back a code at once, and the token endpoint exchanges it for tokens and an identity token signed by the published key set, for the account in `Subject`; `AccessTokenLifetime` sets `expires_in`. A BFF's test can now go through the whole sign-in flow against its real OpenIddict client.
@@ -368,7 +370,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.20.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/platform-shared/platform-libs/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/platform-shared/platform-libs/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/platform-shared/platform-libs/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/platform-shared/platform-libs/compare/v1.18.0...v1.18.1
