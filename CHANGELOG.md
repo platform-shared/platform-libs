@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-11-09
+
 ### Added
 
 - **What a service's integration tests start from** (`Platform.Shared.Testing`): `ServiceTestContainers.StartAsync(database, withRedis)` (the run's PostgreSQL, created as the platform's, and a Redis), `UsePlatformTestHost(connectionString, redisConnectionString)` (the Testing environment, the run's stores, no broker, quiet logs; a fixture's own settings go after it), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header: the real authorization, no identity provider) and `SchemaChecks.ShadowProperties` (a column no code sets). The package references `Testcontainers.Redis`.
@@ -380,7 +382,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/platform-shared/platform-libs/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/platform-shared/platform-libs/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/platform-shared/platform-libs/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/platform-shared/platform-libs/compare/v1.19.0...v1.20.0
