@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- Bumped the .NET packages to the security servicing release **10.0.15** (from 10.0.13).
+
 ## [1.23.0] - 2026-11-09
 
 ### Added
