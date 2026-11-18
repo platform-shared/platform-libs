@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-11-18
+
+### Changed
+
+- **In Production the logs go to Seq** (`UsePlatformSerilog`) — **breaking** for a service in Production without it: the address of the Seq sink, `Serilog:WriteTo:Seq:Args:serverUrl` (`LoggingExtensions.SeqServerUrlKey`), is required, an absolute http or https address, and without it the service does not start, naming the key. Without the sink such a service wrote only to its container's console, and the loss showed only when the logs were needed. Elsewhere the sink is written only when the configuration names it.
+
+### Upgrade notes
+
+- A service's `appsettings.json` names only the console sink, in the named form (`"WriteTo": { "Console": { "Name": "Console" } }`); the Seq sink — its name and address — comes from the deployment's environment (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`), so the two sit side by side.
+
 ## [1.24.0] - 2026-11-18
 
 ### Added
@@ -411,7 +421,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.25.0...HEAD
+[1.25.0]: https://github.com/platform-shared/platform-libs/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/platform-shared/platform-libs/compare/v1.23.1...v1.24.0
 [1.23.1]: https://github.com/platform-shared/platform-libs/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/platform-shared/platform-libs/compare/v1.22.0...v1.23.0
