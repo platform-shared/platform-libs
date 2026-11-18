@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MassTransit.EntityFrameworkCoreIntegration;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure;
@@ -28,7 +29,9 @@ public sealed class NamingConventionTests
         services.AddLogging();
         services.AddPlatformInfrastructure();
         services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
-        services.AddPlatformDbContext<TestDbContext>(IntegrationTestFixture.ConnectionString);
+        services.AddPlatformDbContext<TestDbContext>(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString })
+            .Build());
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
         var runTime = scope.ServiceProvider.GetRequiredService<TestDbContext>();

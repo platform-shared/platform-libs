@@ -104,7 +104,7 @@ public sealed class SchedulerTests
     [TestCase("0 0 3 * *")]
     public void AMissingOrInvalidSchedule_ShouldStopTheStart(string? cron)
     {
-        var settings = new Dictionary<string, string?>();
+        var settings = new Dictionary<string, string?> { ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString };
         if (cron is not null)
         {
             settings["Scheduler:Jobs:slow-a:Cron"] = cron;
@@ -113,7 +113,7 @@ public sealed class SchedulerTests
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
 
         var register = () => new ServiceCollection()
-            .AddPlatformScheduler(configuration, IntegrationTestFixture.ConnectionString)
+            .AddPlatformScheduler(configuration)
             .AddJob<SlowJob>("slow-a");
 
         register.Should().Throw<InvalidOperationException>().WithMessage("Scheduler:Jobs:slow-a:Cron*");
@@ -128,7 +128,11 @@ public sealed class SchedulerTests
     private static async Task<RunningService> StartAsync(
         JobProbe probe, string schedulerName, params (string Name, Type Type)[] jobs)
     {
-        var settings = new Dictionary<string, string?> { ["Scheduler:Name"] = schedulerName };
+        var settings = new Dictionary<string, string?>
+        {
+            ["Scheduler:Name"] = schedulerName,
+            ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString
+        };
         foreach (var (job, _) in jobs)
         {
             settings[$"Scheduler:Jobs:{job}:Cron"] = EverySecond;
@@ -138,7 +142,7 @@ public sealed class SchedulerTests
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.AddFakeLogging().SetMinimumLevel(LogLevel.Debug);
         builder.Services.AddSingleton(probe).AddScoped<ScopeMark>();
-        var scheduler = builder.Services.AddPlatformScheduler(builder.Configuration, IntegrationTestFixture.ConnectionString);
+        var scheduler = builder.Services.AddPlatformScheduler(builder.Configuration);
         foreach (var (job, type) in jobs)
         {
             if (type == typeof(FailingJob))

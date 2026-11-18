@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Platform.Shared.Infrastructure.Persistence;
 using Quartz;
 
 namespace Platform.Shared.Infrastructure.Scheduling;
@@ -20,13 +21,14 @@ namespace Platform.Shared.Infrastructure.Scheduling;
 public static class SchedulingExtensions
 {
     /// <summary>
-    /// Registers the service's scheduler on the database at <paramref name="connectionString"/> (the service's own); the
+    /// Registers the service's scheduler on the service's own database, the one <c>ConnectionStrings:Default</c> names; the
     /// <c>Scheduler</c> section names it and holds the jobs' schedules (<see cref="SchedulerOptions"/>). Add the jobs with
     /// <see cref="SchedulerBuilder.AddJob{TJob}"/>. The database account needs to create tables the first time.
     /// </summary>
-    public static SchedulerBuilder AddPlatformScheduler(
-        this IServiceCollection services, IConfiguration configuration, string connectionString)
+    /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:Default</c> is missing or empty.</exception>
+    public static SchedulerBuilder AddPlatformScheduler(this IServiceCollection services, IConfiguration configuration)
     {
+        var connectionString = PlatformConnectionString.Read(configuration);
         var options = configuration.GetSection(SchedulerOptions.SectionName).Get<SchedulerOptions>() ?? new SchedulerOptions();
 
         IQuartzBuilder? quartz = null;

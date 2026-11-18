@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Infrastructure.Persistence;
@@ -72,13 +73,15 @@ public static class ServiceCollectionExtensions
     /// the migrations history table), wires Audit, SoftDelete and StateHistory
     /// interceptors, plus the domain-event dispatcher when MassTransit is configured, and the
     /// database's readiness check (<c>/ready</c>). The service's design-time factory applies the same
-    /// configuration, so its migrations match.
+    /// configuration, so its migrations match. The database is the one <c>ConnectionStrings:Default</c> names.
     /// </summary>
+    /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:Default</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformDbContext<TContext>(
         this IServiceCollection services,
-        string connectionString)
+        IConfiguration configuration)
         where TContext : DbContext
     {
+        var connectionString = PlatformConnectionString.Read(configuration);
         services.AddDbContext<TContext>((sp, options) =>
         {
             options.UsePlatformNpgsql(connectionString);

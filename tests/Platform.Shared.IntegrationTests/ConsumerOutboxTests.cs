@@ -35,7 +35,8 @@ public sealed class ConsumerOutboxTests
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Messaging:Retry:Intervals:0"] = "00:00:00.050"
+            ["Messaging:Retry:Intervals:0"] = "00:00:00.050",
+            ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString
         });
 
         // The failed commits here are provoked (a duplicate key), so the bus's and EF Core's error logs are noise.
@@ -50,7 +51,7 @@ public sealed class ConsumerOutboxTests
             bus.AddConsumer<ThingHappenedListener>();
             bus.AddConsumer<CreateThingFaultRecorder>();
         });
-        builder.Services.AddPlatformDbContext<TestDbContext>(IntegrationTestFixture.ConnectionString);
+        builder.Services.AddPlatformDbContext<TestDbContext>(builder.Configuration);
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
 
         _host = builder.Build();

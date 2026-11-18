@@ -70,6 +70,7 @@ public sealed class ReadinessTests
         builder.Host.UseDefaultServiceProvider(options => options.ValidateOnBuild = options.ValidateScopes = true);
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["ConnectionStrings:Default"] = _postgres.GetConnectionString(),
             ["ConnectionStrings:redis"] = _redis.GetConnectionString(),
             [$"{OutboxReadinessOptions.SectionName}:MaxAge"] = OutboxMaxAge.ToString()
         });
@@ -83,7 +84,7 @@ public sealed class ReadinessTests
         builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformInfrastructure();
         builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
-        builder.Services.AddPlatformDbContext<TestDbContext>(_postgres.GetConnectionString());
+        builder.Services.AddPlatformDbContext<TestDbContext>(builder.Configuration);
         builder.Services.AddPlatformRedis(builder.Configuration);
         builder.Configuration["RabbitMQ:Host"] = _rabbitMq.GetConnectionString();
         builder.Services.AddPlatformMassTransit<TestDbContext>(builder.Configuration, bus => bus.AddConsumer<IdleConsumer>());
