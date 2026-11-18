@@ -43,11 +43,13 @@ An enum in a query is declared `EnumName<T>`: only a member's exact name binds, 
 
 ### The database
 
-`AddPlatformDbContext` and `UsePlatformNpgsql(connectionString)` (every name in snake_case; a design-time factory calls it too). `MigrateWithAdvisoryLock` runs the migrations under a lock held on one connection, after `PlatformDatabase` checks the database: UTF-8 and the built-in `C.UTF-8` collation (PostgreSQL 17+), or the service does not start. `Database.LockForTransactionAsync(key)` takes a transaction-level lock for "find or create".
+`AddPlatformDbContext(configuration)` — the database `ConnectionStrings:Default` names; a missing or empty one stops the start, naming the key — and `UsePlatformNpgsql(connectionString)` (every name in snake_case; a design-time factory calls it too). `MigrateWithAdvisoryLock` runs the migrations under a lock held on one connection, after `PlatformDatabase` checks the database: UTF-8 and the built-in `C.UTF-8` collation (PostgreSQL 17+), or the service does not start. `Database.LockForTransactionAsync(key)` takes a transaction-level lock for "find or create".
 
 ### Settings
 
 Every section a registration reads has a settings class checked at start: a missing or invalid value stops the start with the key's name, and nothing falls back to `localhost`.
+
+`appsettings.json` holds the product's behaviour, the same everywhere; a deployment's environment — addresses, connection strings, secrets, keys — comes from its environment file, one JSON file shaped like `appsettings.json` that the deployment mounts into the container. `UsePlatformEnvironmentFile()`, called first after the builder is created, reads it from `/run/secrets/environment.json` as the last configuration layer; in Production the file is required, elsewhere it is read when it exists.
 
 | Section | Class | Read by |
 |---|---|---|
@@ -71,11 +73,11 @@ Every section a registration reads has a settings class checked at start: a miss
 
 ### Cache and sessions
 
-`AddPlatformRedis` when Redis is required (a BFF's sessions); `AddPlatformRedisCache` when it is only a cache, best effort: a read is a miss, a write is skipped, each call is bounded by a timeout and a circuit breaker (Polly.Core). `IPlatformCache`, `CacheKey`, `ICacheEvictionCollector` (eviction after the commit).
+Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `AddPlatformRedis` when Redis is required (a BFF's sessions); `AddPlatformRedisCache` when it is only a cache, best effort: a read is a miss, a write is skipped, each call is bounded by a timeout and a circuit breaker (Polly.Core). `IPlatformCache`, `CacheKey`, `ICacheEvictionCollector` (eviction after the commit).
 
 ### Security
 
-`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`.
+`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
 
 ### Logging
 
@@ -83,11 +85,11 @@ Every section a registration reads has a settings class checked at start: a miss
 
 ### Scheduled jobs
 
-`AddPlatformScheduler(configuration, connectionString).AddJob<TJob>(name)` on Quartz.NET: cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`qrtz_*`), clustered.
+`AddPlatformScheduler(configuration).AddJob<TJob>(name)` on Quartz.NET: cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`ConnectionStrings:Default`, `qrtz_*`), clustered.
 
 ### Testing
 
-`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets).
+`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, an identity provider address nothing calls, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets), `SettingsChecks.EnvironmentKeysIn` (the keys of `appsettings.json` beyond the product's behaviour).
 
 ## Build
 
