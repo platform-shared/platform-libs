@@ -16,16 +16,19 @@ namespace Platform.Shared.Caching;
 /// </summary>
 public static class RedisCachingExtensions
 {
+    /// <summary>The name of Redis's connection string, under <c>ConnectionStrings</c>.</summary>
+    public const string ConnectionStringName = "redis";
+
     /// <summary>
     /// Registers a single pooled <see cref="IConnectionMultiplexer"/>, an
     /// <see cref="Microsoft.Extensions.Caching.Distributed.IDistributedCache"/> backed
     /// by that same connection, the typed <see cref="IPlatformCache"/> helper, Redis's
     /// readiness check (<c>/ready</c>) and the recognition of a Redis connection failure as temporary (a request
     /// failing on it is answered 503). For a process that cannot serve without Redis (a BFF keeps its sessions
-    /// there): a failing Redis makes it unready. The
-    /// connection string is read from <c>ConnectionStrings:redis</c>, falling back to
-    /// <c>Redis:ConnectionString</c>.
+    /// there): a failing Redis makes it unready. The connection string is <c>ConnectionStrings:redis</c> — the name the
+    /// local orchestration (Aspire) gives it too; a missing or empty one stops the start, naming the key.
     /// </summary>
+    /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:redis</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformRedis(this IServiceCollection services, IConfiguration configuration)
         => services.AddRedis(configuration, HealthStatus.Unhealthy);
 
@@ -34,15 +37,17 @@ public static class RedisCachingExtensions
     /// <see cref="IPlatformCache"/>, which bypasses an unavailable Redis: a failing Redis is reported
     /// <c>Degraded</c> in <c>/ready</c> and the process stays ready — its reads go to the database meanwhile.
     /// </summary>
+    /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:redis</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformRedisCache(this IServiceCollection services, IConfiguration configuration)
         => services.AddRedis(configuration, HealthStatus.Degraded);
 
     private static IServiceCollection AddRedis(this IServiceCollection services, IConfiguration configuration, HealthStatus failureStatus)
     {
-        var connectionString = configuration.GetConnectionString("redis")
-            ?? configuration["Redis:ConnectionString"]
-            ?? throw new InvalidOperationException(
-                "Redis connection string is required (ConnectionStrings:redis or Redis:ConnectionString).");
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} is required: the Redis connection string.");
+        }
 
         // AbortOnConnectFail=false: a brief Redis outage must not crash startup; the
         // multiplexer reconnects transparently once Redis is reachable again.
