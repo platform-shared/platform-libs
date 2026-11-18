@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Platform.Shared.Kernel.Hosting;
 
 namespace Platform.Shared.Security;
 
@@ -27,8 +28,8 @@ public static class JwtConfigurationExtensions
                 o => Uri.TryCreate(o.Authority, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps),
                 $"{section}:{nameof(PlatformAuthOptions.Authority)} must be an absolute http(s) address.")
             .Validate(
-                o => !o.RequireHttpsMetadata || !Uri.TryCreate(o.Authority, UriKind.Absolute, out var url) || url.Scheme == Uri.UriSchemeHttps,
-                $"{section}:{nameof(PlatformAuthOptions.Authority)} must use https while {section}:{nameof(PlatformAuthOptions.RequireHttpsMetadata)} is true.")
+                o => !Uri.TryCreate(o.Authority, UriKind.Absolute, out var url) || PublicAddress.IsAllowed(url),
+                $"{section}:{nameof(PlatformAuthOptions.Authority)} must be {PublicAddress.Requirement}.")
             .Validate(
                 o => !string.IsNullOrWhiteSpace(o.Audience),
                 $"{section}:{nameof(PlatformAuthOptions.Audience)} is required.")
@@ -41,7 +42,8 @@ public static class JwtConfigurationExtensions
                 var auth = settings.Value;
                 options.Authority = auth.Authority;
                 options.Audience = auth.Audience;
-                options.RequireHttpsMetadata = auth.RequireHttpsMetadata;
+                // A local identity provider runs without TLS; any other is reached over https only.
+                options.RequireHttpsMetadata = new Uri(auth.Authority).Scheme == Uri.UriSchemeHttps;
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,

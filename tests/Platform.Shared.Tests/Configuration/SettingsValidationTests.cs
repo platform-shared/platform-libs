@@ -1,5 +1,6 @@
 using FluentAssertions;
 using MassTransit;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -33,8 +34,7 @@ public sealed class SettingsValidationTests
     private static readonly Dictionary<string, string?> Auth = new()
     {
         ["Auth:Authority"] = "http://localhost:5100",
-        ["Auth:Audience"] = "platform",
-        ["Auth:RequireHttpsMetadata"] = "false"
+        ["Auth:Audience"] = "platform"
     };
 
     [TestCase("RateLimiting:PermitLimit", "0")]
@@ -61,11 +61,24 @@ public sealed class SettingsValidationTests
 
     [TestCase("Auth:Authority", null, "Auth:Authority")]
     [TestCase("Auth:Authority", "/relative", "Auth:Authority")]
-    [TestCase("Auth:RequireHttpsMetadata", "true", "Auth:Authority must use https")]
+    [TestCase("Auth:Authority", "http://identity.example.com", "Auth:Authority must be an https address")]
     [TestCase("Auth:Audience", null, "Auth:Audience")]
     public async Task ATokenValidationSettingMissingOrInvalid_ShouldStopTheStart(string key, string? value, string named)
         => (await StartFailure(With(Auth, key, value), (services, configuration) => services.AddPlatformSecurity(configuration)))
             .Should().Contain(named);
+
+    [TestCase("https://auth.example.com", true)]
+    [TestCase("http://localhost:5100", false)]
+    [TestCase("http://auth.localhost", false)]
+    public async Task TheAuthoritysScheme_ShouldDecideWhetherItsMetadataNeedsHttps(string authority, bool requireHttps)
+    {
+        using var host = Build(With(Auth, "Auth:Authority", authority), (services, configuration) => services.AddPlatformSecurity(configuration));
+        await host.StartAsync();
+
+        host.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme)
+            .RequireHttpsMetadata.Should().Be(requireHttps);
+        await host.StopAsync();
+    }
 
     [Test]
     public async Task ABrokerWithoutAHost_ShouldStopTheStart()
