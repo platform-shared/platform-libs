@@ -22,6 +22,7 @@ public sealed class TestHostTests
         configuration["ConnectionStrings:Default"].Should().Be("Host=db");
         configuration["ConnectionStrings:redis"].Should().Be("redis:1");
         configuration["RabbitMQ:Host"].Should().Be(TestBroker.UnreachableHost);
+        configuration["Auth:Authority"].Should().Be(TestHostExtensions.IdentityProviderAddress);
         host.Services.GetRequiredService<IHostEnvironment>().EnvironmentName.Should().Be("Testing");
     }
 
