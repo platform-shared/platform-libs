@@ -9,6 +9,29 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-11-18
+
+### Added
+
+- **The environment file** (`UsePlatformEnvironmentFile`, `Platform.Shared.Web`): a deployment's addresses, connection strings, secrets and keys in one JSON file, shaped like `appsettings.json`, which the deployment mounts into the container (`/run/secrets/environment.json` by default) and the service reads as its last configuration layer — over `appsettings.json`, which keeps only the product's behaviour, and over environment variables. In Production the file is required: without it the service does not start, and the error names its path; elsewhere it is read when it exists. It is read once, and a file that is not JSON stops the start.
+- **`PublicAddress`** (`Platform.Shared.Kernel.Hosting`): the rule for a service's public address — https, or plain http only when it is local — for the services and the BFFs to check their own addresses with (`IsAllowed`, `IsLocal`, `Requirement` for the message).
+- **The environment keys of a settings file** (`SettingsChecks.EnvironmentKeysIn`, `Platform.Shared.Testing`): a service's test lists the keys of its product's behaviour, and every other key its `appsettings.json` holds — an address, a connection string, a secret, an empty default too — is reported.
+- **The test host names an identity provider** (`UsePlatformTestHost`): `Auth:Authority` is `http://identity.localhost` (`TestHostExtensions.IdentityProviderAddress`), a local address nothing calls — a test signs in by request header — so a service whose `appsettings.json` no longer holds the address still starts under test.
+
+### Changed
+
+- **The registrations read the service's connection string themselves** — **breaking**: `AddPlatformDbContext<TContext>(configuration)` and `AddPlatformScheduler(configuration)` take the database from `ConnectionStrings:Default` (they took the connection string). A missing or empty one stops the start with an error naming the key; an empty committed default (`"Default": ""`) used to pass the service's own check and fail in the driver at the first migration, naming nothing.
+- **Redis is read from one key** — **breaking**: `AddPlatformRedis` and `AddPlatformRedisCache` take the connection string from `ConnectionStrings:redis` only (the name the local orchestration gives it too); the fallback `Redis:ConnectionString` is gone. A missing or empty one stops the start, naming the key.
+- **The identity provider's address decides whether its metadata needs https** — **breaking**: `Auth:RequireHttpsMetadata` is gone. An `Auth:Authority` on https is reached over https only; one on plain http is accepted only when it is local — `localhost`, a name under `.localhost`, a loopback address — and anything else stops the start, naming the key. One setting says it once: a separate flag could contradict the address.
+
+### Upgrade notes
+
+- A service calls `builder.UsePlatformEnvironmentFile()` first, right after the builder is created; its deployment mounts the environment file at `/run/secrets/environment.json` (required in Production).
+- A service registers its database with `AddPlatformDbContext<TContext>(configuration)` and its scheduler with `AddPlatformScheduler(configuration)`, drops its own reading of `ConnectionStrings:Default`, and drops the empty `ConnectionStrings:Default` from its `appsettings.json`.
+- A service drops `Redis:ConnectionString` from its settings: Redis is `ConnectionStrings:redis` only.
+- A service drops `Auth:RequireHttpsMetadata` from its settings: a local `Auth:Authority` on http is still accepted, any other must be https.
+- A service's test checks its `appsettings.json` with `SettingsChecks.EnvironmentKeysIn`; a test host started by `UsePlatformTestHost` has an `Auth:Authority` of its own.
+
 ## [1.23.1] - 2026-11-12
 
 ### Changed
@@ -388,7 +411,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.23.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/platform-shared/platform-libs/compare/v1.23.1...v1.24.0
 [1.23.1]: https://github.com/platform-shared/platform-libs/compare/v1.23.0...v1.23.1
 [1.23.0]: https://github.com/platform-shared/platform-libs/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/platform-shared/platform-libs/compare/v1.21.0...v1.22.0
