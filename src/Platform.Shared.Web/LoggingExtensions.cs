@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Compliance.Redaction;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
@@ -19,6 +20,12 @@ namespace Platform.Shared.Web;
 /// </summary>
 public static class LoggingExtensions
 {
+    /// <summary>
+    /// The address of the Seq server a deployment ships its logs to: the sink named <c>Seq</c> under
+    /// <c>Serilog:WriteTo</c>, which the deployment's environment adds beside the sinks of <c>appsettings.json</c>.
+    /// </summary>
+    public const string SeqServerUrlKey = "Serilog:WriteTo:Seq:Args:serverUrl";
+
     /// <summary>
     /// Creates the bootstrap logger (used before the host is built). Call this once
     /// at the top of Program.cs, before <c>WebApplication.CreateBuilder</c>.
@@ -52,10 +59,21 @@ public static class LoggingExtensions
     /// handed and decides where and how lines are written (sinks, template, enrichers). Unless the section names them, the
     /// framework's chatty categories — <c>Microsoft.AspNetCore</c>, <c>Microsoft.EntityFrameworkCore</c> (every SQL
     /// command at Information) — start at Warning.</item>
+    /// <item>In Production the logs go to Seq: the sink's address (<see cref="SeqServerUrlKey"/>) is required. Elsewhere
+    /// the sink is written only when the configuration names it.</item>
     /// </list>
     /// </summary>
+    /// <exception cref="InvalidOperationException">In Production, when the Seq sink has no absolute http or https address.</exception>
     public static WebApplicationBuilder UsePlatformSerilog(this WebApplicationBuilder builder)
     {
+        // Without it a service in Production would write only to its container's console, and the loss of the logs
+        // would show only when they are needed.
+        if (builder.Environment.IsProduction() && !IsHttpAddress(builder.Configuration[SeqServerUrlKey]))
+        {
+            throw new InvalidOperationException(
+                $"{SeqServerUrlKey} is required in Production: the absolute http or https address of the Seq server that collects the logs.");
+        }
+
         // Builds the logger from configuration and services, freezes the bootstrap logger, and registers the
         // diagnostic context request logging writes to. Verbose comes AFTER ReadFrom.Configuration, so a leftover
         // Serilog:MinimumLevel cannot filter a second time what Logging:LogLevel already let through.
@@ -87,6 +105,10 @@ public static class LoggingExtensions
 
     /// <summary>The framework categories that start at Warning unless <c>Logging:LogLevel</c> names them.</summary>
     private static readonly string[] ChattyCategories = ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"];
+
+    private static bool IsHttpAddress(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var address)
+        && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>
     /// Adds Serilog request logging (method, path, status, elapsed, client IP) with

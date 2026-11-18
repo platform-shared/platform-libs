@@ -93,7 +93,8 @@ public sealed class LogLevelTests
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
     {
-        var builder = WebApplication.CreateBuilder();
+        // Not Production, which ships the logs to a Seq server.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection(settings);
         if (web)
         {

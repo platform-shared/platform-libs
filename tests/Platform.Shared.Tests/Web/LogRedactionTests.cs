@@ -68,7 +68,8 @@ public sealed partial class LogRedactionTests
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?>? settings = null)
     {
-        var builder = WebApplication.CreateBuilder();
+        // Not Production, which ships the logs to a Seq server.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection(settings ?? []);
         builder.Services.AddHttpContextAccessor();
         // ReadFrom.Services gives Serilog every registered sink.
