@@ -81,7 +81,7 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 
 ### Logging
 
-`UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning.
+`UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); in Production `Serilog:WriteTo:Seq:Args:serverUrl` is required — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning.
 
 ### Scheduled jobs
 
