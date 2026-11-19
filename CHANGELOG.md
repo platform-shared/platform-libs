@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Security
+
+- **The libraries restore from nuget.org alone** (`nuget.config` clears every other source): their dependencies are
+  all public, and the machine's own configuration added a private feed to every local restore, which CI never had.
+  Nothing in the packages changes.
+
 ## [1.26.0] - 2026-11-19
 
 ### Added
