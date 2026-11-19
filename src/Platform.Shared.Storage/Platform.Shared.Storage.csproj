@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Storage</RootNamespace>
     <AssemblyName>Platform.Shared.Storage</AssemblyName>
-    <Description>S3-compatible object storage abstraction (MinIO via AWS S3 SDK)</Description>
+    <Description>S3-compatible object storage through the AWS S3 SDK: the service's buckets created at start, objects written, read with their type and ETag, removed by prefix</Description>
     <PackageId>Platform.Shared.Storage</PackageId>
   </PropertyGroup>
 
@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <!-- The buckets are created by a hosted service, before the service takes requests. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

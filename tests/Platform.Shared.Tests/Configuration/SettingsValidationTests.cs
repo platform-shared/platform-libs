@@ -26,9 +26,10 @@ public sealed class SettingsValidationTests
 
     private static readonly Dictionary<string, string?> Storage = new()
     {
-        ["ObjectStorage:ServiceUrl"] = "http://localhost:9000",
-        ["ObjectStorage:AccessKey"] = "minioadmin",
-        ["ObjectStorage:SecretKey"] = "minioadmin"
+        ["ObjectStorage:ServiceUrl"] = "http://localhost:3900",
+        ["ObjectStorage:Region"] = "garage",
+        ["ObjectStorage:AccessKey"] = "test-access-key",
+        ["ObjectStorage:SecretKey"] = "test-secret-key"
     };
 
     private static readonly Dictionary<string, string?> Auth = new()
@@ -53,6 +54,7 @@ public sealed class SettingsValidationTests
 
     [TestCase("ObjectStorage:ServiceUrl", null)]
     [TestCase("ObjectStorage:ServiceUrl", "/relative")]
+    [TestCase("ObjectStorage:Region", null)]
     [TestCase("ObjectStorage:AccessKey", null)]
     [TestCase("ObjectStorage:SecretKey", "")]
     public async Task AnObjectStorageSettingMissingOrInvalid_ShouldStopTheStart(string key, string? value)

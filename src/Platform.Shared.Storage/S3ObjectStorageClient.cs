@@ -1,52 +1,93 @@
+using System.Net;
 using Amazon.S3;
+using Amazon.S3.Model;
 
 namespace Platform.Shared.Storage;
 
 /// <summary>
-/// S3-compatible object storage client implementation.
-/// Works with MinIO by setting the ServiceURL in config.
+/// <see cref="IObjectStorageClient"/> over the AWS S3 SDK, for any S3-compatible storage (the client is configured by
+/// <see cref="StorageServiceCollectionExtensions.AddPlatformObjectStorage"/>).
 /// </summary>
-public sealed class S3ObjectStorageClient : IObjectStorageClient
+public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
 {
-    private readonly IAmazonS3 _s3;
-
-    public S3ObjectStorageClient(IAmazonS3 s3)
+    public async Task EnsureBucketAsync(string bucket, CancellationToken ct = default)
     {
-        _s3 = s3;
+        try
+        {
+            await s3.GetBucketLocationAsync(bucket, ct);
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            try
+            {
+                await s3.PutBucketAsync(bucket, ct);
+            }
+            catch (AmazonS3Exception created) when (created.ErrorCode == "BucketAlreadyOwnedByYou")
+            {
+                // Another instance of the service created it in between.
+            }
+        }
     }
 
     public async Task PutObjectAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default)
     {
-        var request = new Amazon.S3.Model.PutObjectRequest
+        var request = new PutObjectRequest
         {
             BucketName = bucket,
             Key = key,
             InputStream = content,
-            ContentType = contentType
+            ContentType = contentType,
         };
-
-        await _s3.PutObjectAsync(request, ct);
+        await s3.PutObjectAsync(request, ct);
     }
 
-    public async Task<Stream> GetObjectAsync(string bucket, string key, CancellationToken ct = default)
+    public async Task<StoredObject?> GetObjectAsync(string bucket, string key, CancellationToken ct = default)
     {
-        var response = await _s3.GetObjectAsync(bucket, key, ct);
-        return response.ResponseStream;
+        try
+        {
+            var response = await s3.GetObjectAsync(bucket, key, ct);
+            return new StoredObject(
+                response.ResponseStream, response.Headers.ContentType, response.ETag, response.ContentLength, response);
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
-    public async Task DeleteObjectAsync(string bucket, string key, CancellationToken ct = default)
+    public async Task DeleteObjectAsync(string bucket, string key, CancellationToken ct = default) =>
+        await s3.DeleteObjectAsync(bucket, key, ct);
+
+    public async Task<int> DeletePrefixAsync(string bucket, string prefix, CancellationToken ct = default)
     {
-        await _s3.DeleteObjectAsync(bucket, key, ct);
+        var removed = 0;
+        var request = new ListObjectsV2Request { BucketName = bucket, Prefix = prefix };
+        ListObjectsV2Response page;
+        do
+        {
+            page = await s3.ListObjectsV2Async(request, ct);
+            var keys = (page.S3Objects ?? []).Select(o => new KeyVersion { Key = o.Key }).ToList();
+            if (keys.Count > 0)
+            {
+                var deleted = await s3.DeleteObjectsAsync(new DeleteObjectsRequest { BucketName = bucket, Objects = keys }, ct);
+                removed += deleted.DeletedObjects.Count;
+            }
+
+            request.ContinuationToken = page.NextContinuationToken;
+        }
+        while (page.IsTruncated == true);
+
+        return removed;
     }
 
     public async Task<bool> ObjectExistsAsync(string bucket, string key, CancellationToken ct = default)
     {
         try
         {
-            await _s3.GetObjectMetadataAsync(bucket, key, ct);
+            await s3.GetObjectMetadataAsync(bucket, key, ct);
             return true;
         }
-        catch (Amazon.S3.AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
             return false;
         }

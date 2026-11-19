@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\Platform.Shared.Infrastructure\Platform.Shared.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Caching\Platform.Shared.Caching.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Messaging\Platform.Shared.Messaging.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Storage\Platform.Shared.Storage.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Testing\Platform.Shared.Testing.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Web\Platform.Shared.Web.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

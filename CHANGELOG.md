@@ -9,6 +9,26 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **A service's buckets are created at start** (`AddPlatformObjectStorage(configuration, buckets)`): before the service
+  takes requests, each bucket it names is created unless it exists — a service owns its buckets as it owns its schema,
+  and a storage that cannot be reached stops the start. Nothing created them: a bucket was assumed to exist.
+- **An object is read with its type and ETag** (`IObjectStorageClient.GetObjectAsync` returns a `StoredObject`, or null
+  when there is none), and **removed by prefix** (`DeletePrefixAsync`).
+- **The tests' object storage** (`TestObjectStorage`, `Platform.Shared.Testing`): Garage (`TestImages.Garage`), one node
+  set up at start with one key, and the `ObjectStorage` settings of a test host pointed at it.
+
+### Changed
+
+- **`ObjectStorage:Region` is required** — **breaking**: requests are signed for the region the storage is configured
+  with. A missing one stops the start, naming the key.
+- **`GetObjectAsync` returns a `StoredObject`** (content, type, ETag, length; disposing it closes the connection) or null
+  for a missing object — **breaking** for a caller of the stream it returned.
+- **The S3 client sends a checksum only where an operation requires one**
+  (`RequestChecksumCalculation`, `ResponseChecksumValidation` = `WHEN_REQUIRED`): the SDK's default puts one in a trailer
+  of a chunked body on every request, which S3-compatible storages need not understand — Garage refuses the write.
+
 ## [1.25.0] - 2026-11-18
 
 ### Changed

@@ -13,7 +13,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, `/version` | Kernel, ASP.NET Core |
 | `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, MassTransit |
-| `Platform.Shared.Storage` | S3-compatible object storage abstraction (MinIO ready) | Kernel, AWSSDK.S3 |
+| `Platform.Shared.Storage` | S3-compatible object storage: the service's buckets made at start, objects read with their type and ETag, removed by prefix | Kernel, AWSSDK.S3 |
 | `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
 | `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list and schema checks, the pinned test images, the start of a service's test host | Kernel, NUnit, EF Core Relational, Testcontainers |
 
@@ -55,7 +55,7 @@ Every section a registration reads has a settings class checked at start: a miss
 |---|---|---|
 | `RateLimiting` | `RateLimitingOptions` | `AddPlatformRateLimiting`: writes and reads, each a limit of its own |
 | `ForwardedHeaders` | `TrustedProxiesOptions` | `UsePlatformWeb`: forwarded headers only from these proxies, none by default |
-| `ObjectStorage` | `ObjectStorageOptions` | `AddPlatformObjectStorage` |
+| `ObjectStorage` | `ObjectStorageOptions` | `AddPlatformObjectStorage(configuration, buckets)`: the address, the region requests are signed for, the keys; the service's buckets are created at start |
 | `Auth` | `PlatformAuthOptions` | `AddPlatformSecurity(configuration)` |
 | `RabbitMQ` | `BrokerOptions` | The bus entry points |
 | `Messaging:Retry` | `ConsumerRetryOptions` | The bus entry points |

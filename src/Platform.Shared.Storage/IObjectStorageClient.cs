@@ -1,40 +1,28 @@
 namespace Platform.Shared.Storage;
 
 /// <summary>
-/// Abstraction over S3-compatible object storage (MinIO/AWS S3).
-/// All service code uses this interface — never reference S3 SDK directly.
+/// S3-compatible object storage. Service code uses this interface, never the S3 SDK directly.
 /// </summary>
 public interface IObjectStorageClient
 {
-    /// <summary>
-    /// Upload an object to the specified bucket.
-    /// </summary>
-    /// <summary>
-    /// Upload an object to the specified bucket.
-    /// </summary>
+    /// <summary>Creates the bucket unless it exists (owned by these credentials already counts as existing).</summary>
+    Task EnsureBucketAsync(string bucket, CancellationToken ct = default);
+
+    /// <summary>Writes an object, replacing one under the same key.</summary>
     Task PutObjectAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default);
 
     /// <summary>
-    /// Download an object from the specified bucket.
+    /// Opens an object for reading, with its content type and ETag; null when there is no such object. The caller
+    /// disposes the result, which closes the connection to the storage.
     /// </summary>
-    /// <summary>
-    /// Download an object from the specified bucket.
-    /// </summary>
-    Task<Stream> GetObjectAsync(string bucket, string key, CancellationToken ct = default);
+    Task<StoredObject?> GetObjectAsync(string bucket, string key, CancellationToken ct = default);
 
-    /// <summary>
-    /// Delete an object from the specified bucket.
-    /// </summary>
-    /// <summary>
-    /// Delete an object from the specified bucket.
-    /// </summary>
+    /// <summary>Removes an object; removing a missing one is not an error.</summary>
     Task DeleteObjectAsync(string bucket, string key, CancellationToken ct = default);
 
-    /// <summary>
-    /// Check whether an object exists in the specified bucket.
-    /// </summary>
-    /// <summary>
-    /// Check whether an object exists in the specified bucket.
-    /// </summary>
+    /// <summary>Removes every object whose key starts with <paramref name="prefix"/>; returns how many were removed.</summary>
+    Task<int> DeletePrefixAsync(string bucket, string prefix, CancellationToken ct = default);
+
+    /// <summary>Whether an object exists.</summary>
     Task<bool> ObjectExistsAsync(string bucket, string key, CancellationToken ct = default);
 }
