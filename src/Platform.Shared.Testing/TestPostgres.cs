@@ -16,6 +16,9 @@ public static class TestImages
 
     /// <summary>RabbitMQ with its management API (the queue depths some tests read).</summary>
     public const string RabbitMq = "rabbitmq:4.3-management";
+
+    /// <summary>Garage, the S3-compatible object storage (one node).</summary>
+    public const string Garage = "dxflrs/garage:v2.5.0";
 }
 
 /// <summary>
