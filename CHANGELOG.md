@@ -15,6 +15,12 @@ All packages in this repository are versioned in lockstep (same version number).
   all public, and the machine's own configuration added a private feed to every local restore, which CI never had.
   Nothing in the packages changes.
 
+### Dependencies
+
+- `Platform.Shared.Infrastructure` no longer references `Microsoft.Extensions.Logging.Abstractions` itself: the ASP.NET
+  Core shared framework it references carries it (NU1510). Its package loses that dependency from the next version on;
+  a service gets the same assembly from the framework.
+
 ## [1.26.0] - 2026-11-19
 
 ### Added
