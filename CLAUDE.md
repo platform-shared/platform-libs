@@ -12,7 +12,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **Messaging:** MassTransit 8.3.4 + RabbitMQ (Transactional Outbox)
 - **CQRS:** MediatR 12.4.1 (commands/queries only, NOT notifications)
 - **Caching:** Redis via StackExchange.Redis
-- **Storage:** AWSSDK.S3 3.7.412 (S3-compatible API; MinIO in all environments)
+- **Storage:** AWSSDK.S3 3.7.412 (the S3 API, any S3-compatible storage; Garage in the tests — `TestObjectStorage`)
 - **Validation:** FluentValidation 12.2
 - **Logging:** Serilog as the provider of the Microsoft.Extensions.Logging factory, with the .NET redaction (`Microsoft.Extensions.Compliance.Redaction`) masking classified data
 - **Resilience:** Polly.Core (the Redis cache's timeout and circuit breaker)
@@ -42,7 +42,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **Custom IUnitOfWork** — `DbContext.SaveChangesAsync()` is the unit of work; no wrapper interfaces
 - **Custom RowVersion** — use PostgreSQL `xmin` (`builder.Property<uint>("xmin").IsRowVersion().IsConcurrencyToken()`); no `byte[] Version` or `int Version` properties
 - **Magic strings** — all functional identifiers (cache keys, error codes, bucket names, folder names) must be type-safe constants/factories
-- **MinIO-specific SDK** — only `AWSSDK.S3` (S3-compatible API); MinIO is indistinguishable from S3 at the API level
+- **A storage vendor's own SDK** — only `AWSSDK.S3` (the S3 API), and only inside `Platform.Shared.Storage`: services see `IObjectStorageClient`
 - **Direct `IPublishEndpoint` in command handlers** — events go through `SaveChangesInterceptor` → MassTransit EF Outbox; handler calls `Publish()` only via the interceptor
 - **`IQueryable<T>` from repositories** — repositories return `Task<T?>` or `Task<List<T>>`; never leak EF query capabilities to Application layer
 - **Business logic in shared libs** — shared libs provide capabilities (Entity base, interceptors, helpers), never domain features (Order, User, etc.)
