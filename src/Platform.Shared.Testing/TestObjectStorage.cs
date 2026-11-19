@@ -41,8 +41,7 @@ public sealed class TestObjectStorage(IContainer container) : IAsyncDisposable
     /// <summary>Starts it; it answers once its S3 API listens.</summary>
     public static async Task<TestObjectStorage> StartAsync()
     {
-        var container = new ContainerBuilder()
-            .WithImage(TestImages.Garage)
+        var container = new ContainerBuilder(TestImages.Garage)
             .WithResourceMapping(Encoding.UTF8.GetBytes(Configuration), "/etc/garage.toml")
             .WithEnvironment("GARAGE_DEFAULT_ACCESS_KEY", AccessKey)
             .WithEnvironment("GARAGE_DEFAULT_SECRET_KEY", SecretKey)
