@@ -9,6 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **A service probes its own readiness for a container's health check** (`ReadinessProbe`): a chiseled image has no
+  shell and no HTTP tool, so its `HEALTHCHECK` runs the service itself with `--healthcheck`; the service's first
+  statement (`if (await ReadinessProbe.RunIfAskedAsync(args) is { } exitCode) return exitCode;`) then asks the running
+  process's `/ready` on the loopback — at the port Kestrel listens on — and exits 0 while it serves (ready or degraded)
+  or 1 when it is unready, unreachable or slower than 4 seconds, without building a host. Docker learns that a process
+  is ready, not only that it started: `docker compose up --wait` and `depends_on: service_healthy` wait for it.
+
 ### Security
 
 - **The libraries restore from nuget.org alone** (`nuget.config` clears every other source): their dependencies are
