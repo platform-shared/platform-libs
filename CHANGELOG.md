@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-11-21
+
 ### Added
 
 - **A service probes its own readiness for a container's health check** (`ReadinessProbe`): a chiseled image has no
@@ -464,7 +466,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.26.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...HEAD
+[1.27.0]: https://github.com/platform-shared/platform-libs/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/platform-shared/platform-libs/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/platform-shared/platform-libs/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/platform-shared/platform-libs/compare/v1.23.1...v1.24.0
