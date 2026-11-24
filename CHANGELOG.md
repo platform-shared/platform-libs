@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **A release page on GitHub for every version:** the tag's pipeline publishes it after the packages — the version's section of this changelog, where the packages are and the changes since the version before. A tag without a section here publishes nothing.
+
 ## [1.27.0] - 2026-11-21
 
 ### Added

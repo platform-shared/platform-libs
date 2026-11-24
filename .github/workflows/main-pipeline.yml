@@ -10,10 +10,12 @@ jobs:
     # A fixed image, moved on deliberately (ubuntu-latest switches under us).
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write   # the release's page
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the tags: the version before, for the release's page
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -21,6 +23,14 @@ jobs:
 
       - name: Extract version from tag
         run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
+
+      # The release's page is made of its changelog section: a version without one publishes nothing.
+      - name: Changelog section
+        run: |
+          if ! grep -q "^## \[${VERSION//./\\.}\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
 
       - name: Restore
         run: dotnet restore
@@ -36,3 +46,22 @@ jobs:
 
       - name: Publish to GitHub Packages
         run: dotnet nuget push "./nupkgs/*.nupkg" --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+
+      # The version's page on GitHub, made of this repository's own files only: its changelog section, where its
+      # packages are, the changes since the version before.
+      - name: Release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          previous=$(git tag --list 'v*' --sort=-version:refname | { grep -vx "v$VERSION" || true; } | sed -n 1p)
+          {
+            awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {p = 1; next} /^## \[/ {p = 0} p' CHANGELOG.md
+            echo
+            echo "**Packages:** $GITHUB_SERVER_URL/orgs/$GITHUB_REPOSITORY_OWNER/packages?repo_name=${GITHUB_REPOSITORY#*/}"
+            if [ -n "$previous" ]; then
+              echo
+              echo "**Changes:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...v$VERSION"
+            fi
+          } > "$notes"
+          gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$notes"

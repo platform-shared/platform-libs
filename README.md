@@ -102,4 +102,6 @@ dotnet test
 
 ## Publish
 
-Git tag triggers CI to pack and publish all packages to GitHub Packages with the same version.
+Git tag triggers CI to pack and publish all packages to GitHub Packages with the same version, then the version's
+release page on GitHub — its section of `CHANGELOG.md`, where the packages are, the changes since the version before.
+A tag without a changelog section publishes nothing.
