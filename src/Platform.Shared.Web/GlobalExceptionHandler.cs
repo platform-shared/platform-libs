@@ -70,7 +70,7 @@ public sealed class GlobalExceptionHandler(
                 errorCode = PlatformProblem.CodeForStatus(statusCode);
                 errors = BindingErrors.From(bhex);
                 break;
-            // Optimistic concurrency (xmin) lost-update → 409 (blueprint §10.3).
+            // Optimistic concurrency (xmin) lost-update → 409.
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
                 break;

@@ -11,7 +11,7 @@ namespace Platform.Shared.Web;
 /// <c>TraceId</c> and <c>SpanId</c> from the current <see cref="Activity"/>, and
 /// <c>UserId</c> from the current authenticated principal (via
 /// <see cref="IHttpContextAccessor"/>). This makes a single user action traversing
-/// multiple services viewable as one coherent stream in Seq (blueprint §13.2).
+/// multiple services viewable as one coherent stream in Seq.
 /// </summary>
 public sealed class PlatformLogEnricher : ILogEventEnricher
 {

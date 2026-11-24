@@ -12,7 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
-    <!-- Exception handler maps FluentValidation + EF Core concurrency failures to ProblemDetails (blueprint §10.3). -->
+    <!-- Exception handler maps FluentValidation + EF Core concurrency failures to ProblemDetails. -->
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
