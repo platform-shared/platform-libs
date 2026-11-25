@@ -86,7 +86,7 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 
 ### Security
 
-`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
+`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`. Every route requires a signed-in caller unless it declares `.AllowAnonymous()`: `AddPlatformAuthorization` (which `AddPlatformSecurity` calls) sets the fallback policy, so a route that forgets its access is closed, not open; a host with a scheme of its own sets its own fallback after it. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
 
 ### Logging
 
@@ -98,7 +98,7 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 
 ### Testing
 
-`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, an identity provider address nothing calls, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets), `SettingsChecks.EnvironmentKeysIn` (the keys of `appsettings.json` beyond the product's behaviour).
+`TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, an identity provider address nothing calls, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets), `SettingsChecks.EnvironmentKeysIn` (the keys of `appsettings.json` beyond the product's behaviour), `RouteAccess.Of` (every route of a started host, by method, with the access it declares — the routes anyone may call and the policies each names).
 
 ### Shared checks
 

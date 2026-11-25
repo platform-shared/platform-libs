@@ -4,7 +4,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -12,14 +11,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
+using Platform.Shared.Security;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// The process's own endpoints stay anonymous where a service requires a user by default (a fallback
-/// authorization policy, as the BFFs have): the orchestrator probes <c>/health</c> and <c>/ready</c> without
+/// The process's own endpoints stay anonymous where a service requires a user by default (the platform's
+/// authorization, as every service registers it): the orchestrator probes <c>/health</c> and <c>/ready</c> without
 /// credentials, <c>/version</c> is read the same way, and the Development OpenAPI document feeds the UI.
 /// Readiness against real failing dependencies is proven in the integration tests.
 /// </summary>
@@ -40,8 +40,7 @@ public sealed class ProcessEndpointsTests
         builder.Services.AddPlatformOpenApi();
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
-        builder.Services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        builder.Services.AddPlatformAuthorization();
 
         _app = builder.Build();
         _app.UsePlatformWeb();

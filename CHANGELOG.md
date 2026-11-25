@@ -9,6 +9,21 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`RouteAccess`** (`Platform.Shared.Testing`): every route of a started test host, one per method, with the access
+  it declares — whether it allows anonymous callers and the policies it names — so a service's test holds the routes
+  anyone may call, and its admin routes' policy, to the lists it means.
+
+### Security
+
+- **Every route requires a signed-in caller unless it says otherwise:** `AddPlatformAuthorization` — and
+  `AddPlatformSecurity`, which calls it — sets the fallback policy, so a route that declares no access of its own is
+  closed instead of open to anyone (one forgotten `RequireAuthorization()` away). A route anyone may call declares
+  `.AllowAnonymous()`, as the process's own `/health`, `/ready`, `/version` and the OpenAPI document do; a host with an
+  authentication scheme of its own (a BFF's session) sets its own fallback after the call. **Breaking** for a route
+  that was anonymous by omission.
+
 ### Changed
 
 - **A deployment's own limit on a request's body stands:** Kestrel's own key, `Kestrel:Limits:MaxRequestBodySize`,

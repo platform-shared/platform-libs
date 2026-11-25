@@ -59,14 +59,17 @@ public static class JwtConfigurationExtensions
     }
 
     /// <summary>
-    /// Adds the platform's authorization policies, named by <see cref="PlatformPolicies"/>: the admin policy requires
-    /// the admin scope.
+    /// Adds the platform's authorization: every endpoint that declares no access of its own requires a signed-in caller
+    /// (the fallback policy), so a route opens to anyone only by saying so (<c>AllowAnonymous()</c>); and the policies
+    /// named by <see cref="PlatformPolicies"/> — the admin policy requires the admin scope. A host with a scheme of its
+    /// own (a BFF's session) sets its own fallback after this call.
     /// </summary>
     public static IServiceCollection AddPlatformAuthorization(
         this IServiceCollection services)
     {
         services.AddAuthorization(options =>
         {
+            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
             options.AddPolicy(PlatformPolicies.Admin, policy =>
                 policy.Requirements.Add(new PlatformAdminRequirement()));
         });

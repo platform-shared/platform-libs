@@ -11,7 +11,8 @@ public static class SecurityServiceCollectionExtensions
 {
     /// <summary>
     /// Registers IUserContext, ICurrentUserProvider, JWT auth with the settings of <see cref="PlatformAuthOptions"/>
-    /// (the <c>Auth</c> section; an invalid or missing one stops the start), and admin authorization.
+    /// (the <c>Auth</c> section; an invalid or missing one stops the start), and the platform's authorization: a
+    /// signed-in caller on every route that does not allow anonymous ones, the admin policy.
     /// </summary>
     public static IServiceCollection AddPlatformSecurity(
         this IServiceCollection services,
