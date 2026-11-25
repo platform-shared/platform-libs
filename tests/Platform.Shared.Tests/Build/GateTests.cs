@@ -15,6 +15,12 @@ namespace Platform.Shared.Tests.Build;
 public sealed partial class GateTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+
+    private static readonly string[] Fixtures =
+    [
+        "Clean", "BannedApi", "Analyzers", "References", "Leaky.Domain", "Sample.Domain", "Sample.Application",
+        "Sample.Infrastructure", "Sample.Tests",
+    ];
     private string _fixtures = null!;
     private string[] _errors = null!;
 
@@ -45,9 +51,17 @@ public sealed partial class GateTests
         CodesOf("Analyzers").Should().BeEquivalentTo("CA1848", "CA2016", "CS0168", "IDE0005", "IDE0060", "IDE0060", "IDE0130");
 
     [Test]
+    public void FixturesBuild_ShouldFailOnlyOnTheirRules() =>
+        // An error no fixture owns - a project missing from a clean clone, a solution that does not load - means the
+        // build never reached the rules, and every other test here would see nothing.
+        _errors.Where(l => !Fixtures.Any(project => LinesOf(project).Contains(l))).Should().BeEmpty(
+            "the fixtures' build stops only on the rules they break, but it wrote:{0}{1}",
+            Environment.NewLine, string.Join(Environment.NewLine, _errors));
+
+    [Test]
     public void ForbiddenAndUnpinnedPackages_ShouldBeErrors()
     {
-        var lines = LinesOf("Packages");
+        var lines = LinesOf("References");
 
         lines.Should().ContainSingle(l => Code(l) == "PSB0001" && l.Contains("Microsoft.EntityFrameworkCore.InMemory"));
         lines.Should().ContainSingle(l => Code(l) == "PSB0003" && l.Contains("MediatR"));

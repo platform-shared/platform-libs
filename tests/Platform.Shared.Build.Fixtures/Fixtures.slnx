@@ -2,7 +2,7 @@
   <Project Path="Clean/Clean.csproj" />
   <Project Path="BannedApi/BannedApi.csproj" />
   <Project Path="Analyzers/Analyzers.csproj" />
-  <Project Path="Packages/Packages.csproj" />
+  <Project Path="References/References.csproj" />
   <Project Path="Leaky.Domain/Leaky.Domain.csproj" />
   <Project Path="Sample.Domain/Sample.Domain.csproj" />
   <Project Path="Sample.Application/Sample.Application.csproj" />
