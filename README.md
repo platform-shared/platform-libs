@@ -34,6 +34,10 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | A temporarily unavailable database, Redis or a timeout | 503 `General.ServiceUnavailable` + `Retry-After`; a client's registration declares its own transient failures with `ITransientFailureClassifier` |
 | A request the client aborted | 499, no body, logged at Debug |
 
+A request's body is at most 64 KB (`RequestLimits.DefaultBodyBytes`, Kestrel's limit set by `AddPlatformWeb`); a larger
+one is a 413 `General.PayloadTooLarge` as it is read. A route that takes more declares it:
+`.WithMetadata(new RequestSizeLimitAttribute(bytes))`, or a proxied route's `MaxRequestBodySize`.
+
 An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
 
 ### Lists

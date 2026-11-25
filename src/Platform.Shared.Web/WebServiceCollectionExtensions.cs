@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
@@ -37,6 +38,10 @@ public static class WebServiceCollectionExtensions
         // The framework default does so only in Development and otherwise answers an empty 400, so a
         // malformed body would never reach GlobalExceptionHandler and its problem shape.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
+
+        // Kestrel's own default is about 28.6 MB a body - far beyond any command of the platform; a route that takes
+        // more declares it (RequestLimits).
+        services.Configure<KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = RequestLimits.DefaultBodyBytes);
 
         // The client's address and scheme behind the edge proxy (X-Forwarded-For / -Proto), taken only from the
         // proxies the configuration names (TrustedProxiesOptions). None named — the headers are ignored: a client

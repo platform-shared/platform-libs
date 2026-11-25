@@ -25,6 +25,11 @@ All packages in this repository are versioned in lockstep (same version number).
   step (`gitleaks/platform.toml`, extending a repository's own configuration): a design document's section, number or
   name, Russian text, a local absolute path, a bot's token. Proven on small projects that each break one rule
   (`GateTests`). The libraries take it themselves once their code keeps it.
+- **A request's body is at most 64 KB by default** (`RequestLimits.DefaultBodyBytes`; `AddPlatformWeb` sets Kestrel's
+  limit, which was about 28.6 MB): a larger body is refused with 413 `General.PayloadTooLarge` as it is read, before it
+  is buffered or bound. A route that takes more declares it — ASP.NET Core's `RequestSizeLimitAttribute` as the
+  endpoint's metadata, a proxied route its `MaxRequestBodySize`. **Breaking** for a route that accepted more without
+  declaring it.
 - **Every package carries the libraries' icon** (`src/Directory.Build.props`): an IDE's package manager shows it beside
   the package's name.
 - **A release page on GitHub for every version:** the tag's pipeline publishes it after the packages — the version's section of this changelog, where the packages are and the changes since the version before. A tag without a section here publishes nothing.
