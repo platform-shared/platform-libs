@@ -33,12 +33,16 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(
-                ex,
-                "Cache eviction failed after {RequestName}; affected entries will expire by TTL",
-                typeof(TRequest).Name);
+            EvictionLog.Failed(logger, ex, typeof(TRequest).Name);
         }
 
         return response;
     }
+}
+
+/// <summary>The line <see cref="CacheInvalidationBehavior{TRequest,TResponse}"/> writes.</summary>
+internal static partial class EvictionLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cache eviction failed after {RequestName}; affected entries will expire by TTL")]
+    public static partial void Failed(ILogger logger, Exception exception, string requestName);
 }

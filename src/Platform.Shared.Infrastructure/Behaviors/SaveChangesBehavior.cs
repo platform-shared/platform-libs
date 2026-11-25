@@ -60,9 +60,13 @@ public sealed class SaveChangesBehavior<TRequest, TResponse>(
 
         await dbContext.SaveChangesAsync(ct);
 
-        logger.LogDebug(
-            "Persisted {ChangedEntries} change(s) for {RequestName}",
-            changed,
-            typeof(TRequest).Name);
+        PersistenceLog.Persisted(logger, changed, typeof(TRequest).Name);
     }
+}
+
+/// <summary>The line <see cref="SaveChangesBehavior{TRequest,TResponse}"/> writes.</summary>
+internal static partial class PersistenceLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Persisted {ChangedEntries} change(s) for {RequestName}")]
+    public static partial void Persisted(ILogger logger, int changedEntries, string requestName);
 }

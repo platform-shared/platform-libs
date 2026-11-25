@@ -43,13 +43,12 @@ public sealed class RedisPlatformCache(
             BreakDuration = RedisPlatformCache.BreakDuration,
             OnOpened = args =>
             {
-                logger.LogWarning(args.Outcome.Exception, "Redis is unavailable; the cache is bypassed for {BreakDuration}",
-                    args.BreakDuration);
+                CacheLog.Bypassed(logger, args.Outcome.Exception, args.BreakDuration);
                 return default;
             },
             OnClosed = _ =>
             {
-                logger.LogInformation("Redis answers again; the cache is back in use");
+                CacheLog.Restored(logger);
                 return default;
             }
         })
@@ -63,11 +62,11 @@ public sealed class RedisPlatformCache(
         var value = await RunAsync("read", key, db => db.StringGetAsync(key), RedisValue.Null, ct);
         if (value.IsNullOrEmpty)
         {
-            logger.LogDebug("Cache miss for key {CacheKey}", key);
+            CacheLog.Miss(logger, key);
             return default;
         }
 
-        logger.LogDebug("Cache hit for key {CacheKey}", key);
+        CacheLog.Hit(logger, key);
         return JsonSerializer.Deserialize<T>((string)value!, serializerOptions);
     }
 
@@ -112,13 +111,35 @@ public sealed class RedisPlatformCache(
         catch (BrokenCircuitException)
         {
             // Bypassed without calling Redis; the opening of the breaker was logged once.
-            logger.LogDebug("Cache {Operation} of {CacheKey} skipped: Redis is bypassed", operation, key);
+            CacheLog.Skipped(logger, operation, key);
             return fallback;
         }
         catch (Exception ex) when (ex is RedisException or TimeoutException or TimeoutRejectedException)
         {
-            logger.LogWarning(ex, "Cache {Operation} of {CacheKey} failed; served without the cache", operation, key);
+            CacheLog.Failed(logger, ex, operation, key);
             return fallback;
         }
     }
+}
+
+/// <summary>The lines <see cref="RedisPlatformCache"/> writes.</summary>
+internal static partial class CacheLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Redis is unavailable; the cache is bypassed for {BreakDuration}")]
+    public static partial void Bypassed(ILogger logger, Exception? exception, TimeSpan breakDuration);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Redis answers again; the cache is back in use")]
+    public static partial void Restored(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cache miss for key {CacheKey}")]
+    public static partial void Miss(ILogger logger, string cacheKey);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cache hit for key {CacheKey}")]
+    public static partial void Hit(ILogger logger, string cacheKey);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cache {Operation} of {CacheKey} skipped: Redis is bypassed")]
+    public static partial void Skipped(ILogger logger, string operation, string cacheKey);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Cache {Operation} of {CacheKey} failed; served without the cache")]
+    public static partial void Failed(ILogger logger, Exception exception, string operation, string cacheKey);
 }

@@ -66,11 +66,16 @@ public sealed class LogLevelTests
     [TestCase("/fast", LogEventLevel.Information)]
     [TestCase("/slow", LogEventLevel.Warning)]
     [TestCase("/broken", LogEventLevel.Error)]
+    // A probe that answers is a container's health check twice a minute: below Information, so it does not flood the log.
+    [TestCase("/health", LogEventLevel.Debug)]
+    [TestCase("/ready", LogEventLevel.Debug)]
     public async Task TheRequestLog_ShouldWriteARequestAtItsLevel(string path, LogEventLevel level)
     {
         var capture = new CapturingSink();
-        await using var app = Build(capture, new() { ["SlowRequests:Threshold"] = "00:00:00.05" }, web: true);
+        await using var app = Build(
+            capture, new() { ["SlowRequests:Threshold"] = "00:00:00.05", ["Logging:LogLevel:Default"] = "Debug" }, web: true);
         app.UsePlatformRequestLogging();
+        app.MapPlatformHealthChecks();
         app.MapGet("/fast", () => Results.Ok());
         app.MapGet("/slow", async () =>
         {

@@ -39,7 +39,7 @@ public sealed class GlobalExceptionHandler(
         // The client went away: there is nobody to answer, and nothing failed on our side.
         if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
         {
-            logger.LogDebug("The client aborted {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+            ExceptionLog.ClientAborted(logger, httpContext.Request.Method, httpContext.Request.Path);
             httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             return true;
         }
@@ -108,13 +108,16 @@ public sealed class GlobalExceptionHandler(
         // ours; a rejection (4xx) is the code working as designed, and its code and reason tell the whole story.
         if (statusCode >= 500)
         {
-            logger.LogError(exception, "Unhandled exception while processing {Method} {Path}",
-                httpContext.Request.Method, httpContext.Request.Path);
+            ExceptionLog.Unhandled(logger, exception, httpContext.Request.Method, httpContext.Request.Path);
         }
         else
         {
-            logger.LogWarning("Handled {ErrorCode} while processing {Method} {Path}: {Reason}",
-                errorCode, httpContext.Request.Method, httpContext.Request.Path, exception.Message);
+            // A binding failure's message quotes the value the client sent (the framework's `from "…"`), so what was
+            // wrong is told by the fields it names instead; any other reason is the platform's own text.
+            var reason = exception is BadHttpRequestException
+                ? string.Join(", ", (errors ?? []).Select(error => error.Field ?? error.Code))
+                : exception.Message;
+            ExceptionLog.Rejected(logger, errorCode, httpContext.Request.Method, httpContext.Request.Path, reason);
         }
 
         var problem = PlatformProblem.Create(statusCode, title, errorCode, parameters, httpContext);
@@ -137,4 +140,17 @@ public sealed class GlobalExceptionHandler(
         await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, MediaTypeNames.Application.ProblemJson, ct);
         return true;
     }
+}
+
+/// <summary>The lines <see cref="GlobalExceptionHandler"/> writes.</summary>
+internal static partial class ExceptionLog
+{
+    [LoggerMessage(Level = LogLevel.Debug, Message = "The client aborted {Method} {Path}")]
+    public static partial void ClientAborted(ILogger logger, string method, PathString path);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception while processing {Method} {Path}")]
+    public static partial void Unhandled(ILogger logger, Exception exception, string method, PathString path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Handled {ErrorCode} while processing {Method} {Path}: {Reason}")]
+    public static partial void Rejected(ILogger logger, string errorCode, string method, PathString path, string reason);
 }

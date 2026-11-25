@@ -12,9 +12,10 @@ namespace Platform.Shared.Tests.Infrastructure;
 
 /// <summary>
 /// The levels <see cref="LoggingBehavior{TRequest, TResponse}"/> logs at: the entry at Debug; the exit of a command at
-/// Information and of a query at Debug; a request slower than the threshold as a Warning; an expected rejection (invalid
-/// input, a broken domain rule — the caller gets a 4xx) as a Warning and only a fault as an Error, so error alerts in Seq
-/// mean something went wrong on the server.
+/// Information and of a query at Debug; a request slower than the threshold as a Warning; a refusal through the
+/// <see cref="Result"/> a request returns as a Warning naming its codes; and a request that throws with a Debug line
+/// only — its host (the HTTP error handler, the bus, the scheduler) writes the failure once, a rejection as a Warning
+/// and a fault as an Error with its stack.
 /// </summary>
 [TestFixture]
 public class LoggingBehaviorTests
@@ -22,6 +23,8 @@ public class LoggingBehaviorTests
     public sealed record SampleQuery;
 
     public sealed record SampleCommand : ICommand<string>;
+
+    public sealed record SampleRefusableCommand : ICommand<Result>;
 
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(10);
 
@@ -37,7 +40,7 @@ public class LoggingBehaviorTests
         return logger.Levels;
     }
 
-    private static async Task<LogLevel> LastLevelWhenTheHandlerThrowsAsync(Exception exception)
+    private static async Task<IReadOnlyList<LogLevel>> LevelsWhenTheHandlerThrowsAsync(Exception exception)
     {
         var logger = new CapturingLogger<LoggingBehavior<SampleQuery, string>>();
         var behavior = new LoggingBehavior<SampleQuery, string>(
@@ -46,8 +49,15 @@ public class LoggingBehaviorTests
         var act = () => behavior.Handle(new SampleQuery(), () => Task.FromException<string>(exception), CancellationToken.None);
 
         await act.Should().ThrowAsync<Exception>();
-        return logger.Levels[^1];
+        return logger.Levels;
     }
+
+    private static IEnumerable<Exception> Failures() =>
+    [
+        new ValidationException([new ValidationFailure("Name", "Required")]),
+        new DomainException("Sample.Conflict", "Conflict"),
+        new InvalidOperationException("boom")
+    ];
 
     [Test]
     public async Task ACommand_ShouldBeLoggedAtDebugOnEntry_AndAtInformationOnExit()
@@ -68,24 +78,29 @@ public class LoggingBehaviorTests
             }, TimeSpan.FromMilliseconds(1)))
             .Should().Equal(LogLevel.Debug, LogLevel.Warning);
 
-    [Test]
-    public async Task ValidationRejection_ShouldBeAWarning()
-        => (await LastLevelWhenTheHandlerThrowsAsync(new ValidationException([new ValidationFailure("Name", "Required")])))
-            .Should().Be(LogLevel.Warning);
+    [TestCaseSource(nameof(Failures))]
+    public async Task AThrowingHandler_ShouldEndWithADebugLineOnly_AsItsHostWritesTheFailure(Exception failure)
+        => (await LevelsWhenTheHandlerThrowsAsync(failure)).Should().Equal(LogLevel.Debug, LogLevel.Debug);
 
     [Test]
-    public async Task DomainRejection_ShouldBeAWarning()
-        => (await LastLevelWhenTheHandlerThrowsAsync(new DomainException("Sample.Conflict", "Conflict")))
-            .Should().Be(LogLevel.Warning);
+    public async Task ACommandRefusedThroughItsResult_ShouldBeAWarning_NamingItsCode()
+    {
+        var logger = new CapturingLogger<LoggingBehavior<SampleRefusableCommand, Result>>();
+        var behavior = new LoggingBehavior<SampleRefusableCommand, Result>(
+            logger, Options.Create(new SlowRequestOptions { Threshold = Generous }));
+        var refusal = Result.Failure(new Error("Sample.NotYours", "Not yours", null, DomainErrorKind.Forbidden));
 
-    [Test]
-    public async Task AnyOtherFailure_ShouldBeAnError()
-        => (await LastLevelWhenTheHandlerThrowsAsync(new InvalidOperationException("boom")))
-            .Should().Be(LogLevel.Error);
+        await behavior.Handle(new SampleRefusableCommand(), () => Task.FromResult(refusal), CancellationToken.None);
+
+        logger.Levels.Should().Equal(LogLevel.Debug, LogLevel.Warning);
+        logger.Messages[^1].Should().Contain("Sample.NotYours");
+    }
 
     private sealed class CapturingLogger<T> : ILogger<T>
     {
         public List<LogLevel> Levels { get; } = [];
+
+        public List<string> Messages { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -93,6 +108,9 @@ public class LoggingBehaviorTests
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => Levels.Add(logLevel);
+        {
+            Levels.Add(logLevel);
+            Messages.Add(formatter(state, exception));
+        }
     }
 }

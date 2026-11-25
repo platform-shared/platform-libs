@@ -113,7 +113,8 @@ public static class LoggingExtensions
     /// <summary>
     /// Adds Serilog request logging (method, path, status, elapsed, client IP) with
     /// the trace correlation properties from <see cref="PlatformLogEnricher"/>: one line per request — Information, a
-    /// Warning when it took longer than <c>SlowRequests:Threshold</c>, an Error for a 5xx or an exception.
+    /// Warning when it took longer than <c>SlowRequests:Threshold</c>, an Error for a 5xx or an exception; a probe of the
+    /// platform's (<c>/health</c>, <c>/ready</c>) that answers is Debug.
     /// Call after <c>UsePlatformSerilog</c> and before endpoint mapping.
     /// </summary>
     public static WebApplication UsePlatformRequestLogging(this WebApplication app)
@@ -129,7 +130,9 @@ public static class LoggingExtensions
             options.GetLevel = (httpContext, elapsedMs, exception) =>
                 exception is not null || httpContext.Response.StatusCode >= StatusCodes.Status500InternalServerError
                     ? LogEventLevel.Error
-                    : elapsedMs > slow ? LogEventLevel.Warning : LogEventLevel.Information;
+                    : elapsedMs > slow ? LogEventLevel.Warning
+                    : httpContext.GetEndpoint()?.Metadata.GetMetadata<ProbeEndpoint>() is not null ? LogEventLevel.Debug
+                    : LogEventLevel.Information;
             options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
             {
                 diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString());

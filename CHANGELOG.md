@@ -9,6 +9,23 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **A deployment's own limit on a request's body stands:** Kestrel's own key, `Kestrel:Limits:MaxRequestBodySize`,
+  sets the limit of every route, and the platform's 64 KB is its default — before, `AddPlatformWeb` overwrote the key.
+  A route that declares its own limit keeps it either way.
+- **Every outcome is written once, at its level:** a request refused through the `Result` it returns is a Warning
+  naming its error codes (before, it read as handled); a request that throws ends in `LoggingBehavior` with a Debug line
+  only, as what hosts it writes the failure — the HTTP error handler a rejection as one Warning and a fault as one Error
+  with its stack (before, a fault's stack came twice, a rejection two Warnings, and a lost `xmin` update or a unique
+  race was an Error with a stack), the bus and the scheduler theirs.
+- **A rejected binding names the parameter, not the value the client sent:** the framework's message quotes the value,
+  so the error handler's line names the fields instead.
+- **A probe that answers is written at Debug:** `/health` and `/ready` carry the platform's mark, and the request log
+  writes them below Information — a container's health check asks twice a minute; a failed one is an Error as before.
+- Every explicit line of the libraries is a `[LoggerMessage]` method (the cache, the cache's eviction, the save of a
+  command, the error handler).
+
 ## [1.28.0] - 2026-11-25
 
 ### Added

@@ -1,21 +1,25 @@
 using System.Diagnostics;
-using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
+using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
 /// Cross-cutting logging pipeline behavior: the entry, the exit and the duration of every MediatR request (Command/Query).
-/// Handlers keep only business-event logs. Registered before ValidationBehavior so validation short-circuits are logged too.
+/// Handlers keep only business-event logs. Registered before ValidationBehavior so validation short-circuits are seen too.
 /// <list type="bullet">
 /// <item>The entry is Debug. The exit of a command is Information — it is what happened in the system; the exit of a query
 /// is Debug — the request log already has a line for it under the same trace id.</item>
 /// <item>A request slower than <see cref="SlowRequestOptions.Threshold"/> is a Warning, naming the handler (a consumer has
 /// no request log, so this is where its slowness shows).</item>
-/// <item>An expected rejection (validation, a domain rule) is a Warning; any other failure is an Error.</item>
+/// <item>A request refused through the <see cref="Result"/> it returns is a Warning naming its error codes: nothing else
+/// writes such a refusal.</item>
+/// <item>A request that throws ends here with a Debug line only. What hosts it writes the failure — the HTTP error handler
+/// (a rejection as one Warning, a fault as one Error with its stack), the bus (a fault with its stack), the scheduler —
+/// so a line here would be a second one of the same failure, with a second stack.</item>
 /// </list>
 /// </summary>
 public sealed class LoggingBehavior<TRequest, TResponse>(
@@ -36,42 +40,35 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         RequestLog.Handling(logger, requestName);
         var stopwatch = Stopwatch.StartNew();
 
+        TResponse response;
         try
         {
-            var response = await next();
-
-            stopwatch.Stop();
-            var threshold = slowRequests.Value.Threshold;
-            if (stopwatch.Elapsed > threshold)
-            {
-                RequestLog.Slow(logger, requestName, stopwatch.ElapsedMilliseconds, (long)threshold.TotalMilliseconds);
-            }
-            else
-            {
-                RequestLog.Handled(
-                    logger, IsCommand ? LogLevel.Information : LogLevel.Debug, requestName, stopwatch.ElapsedMilliseconds);
-            }
-
-            return response;
-        }
-        catch (Exception ex) when (ex is ValidationException or DomainException)
-        {
-            // An expected rejection (invalid input, a broken business rule) is not a fault: the caller gets
-            // a 4xx with the details, so the request timeline notes it as a warning, not an error alert.
-            stopwatch.Stop();
-            RequestLog.Rejected(
-                logger,
-                requestName,
-                stopwatch.ElapsedMilliseconds,
-                ex is DomainException domain ? domain.ErrorCode : "General.Validation");
-            throw;
+            response = await next();
         }
         catch (Exception ex)
         {
-            stopwatch.Stop();
-            RequestLog.Failed(logger, ex, requestName, stopwatch.ElapsedMilliseconds);
+            RequestLog.Threw(logger, requestName, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
             throw;
         }
+
+        stopwatch.Stop();
+        var threshold = slowRequests.Value.Threshold;
+        if (response is Result { IsFailure: true } refused)
+        {
+            RequestLog.Refused(
+                logger, requestName, stopwatch.ElapsedMilliseconds, string.Join(", ", refused.Errors.Select(e => e.Code)));
+        }
+        else if (stopwatch.Elapsed > threshold)
+        {
+            RequestLog.Slow(logger, requestName, stopwatch.ElapsedMilliseconds, (long)threshold.TotalMilliseconds);
+        }
+        else
+        {
+            RequestLog.Handled(
+                logger, IsCommand ? LogLevel.Information : LogLevel.Debug, requestName, stopwatch.ElapsedMilliseconds);
+        }
+
+        return response;
     }
 }
 
@@ -87,9 +84,9 @@ internal static partial class RequestLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "Slow {RequestName} took {ElapsedMs}ms, over the {ThresholdMs}ms threshold")]
     public static partial void Slow(ILogger logger, string requestName, long elapsedMs, long thresholdMs);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Rejected {RequestName} after {ElapsedMs}ms with {ErrorCode}")]
-    public static partial void Rejected(ILogger logger, string requestName, long elapsedMs, string errorCode);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refused {RequestName} after {ElapsedMs}ms with {ErrorCodes}")]
+    public static partial void Refused(ILogger logger, string requestName, long elapsedMs, string errorCodes);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed {RequestName} after {ElapsedMs}ms")]
-    public static partial void Failed(ILogger logger, Exception exception, string requestName, long elapsedMs);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{RequestName} threw {ExceptionType} after {ElapsedMs}ms")]
+    public static partial void Threw(ILogger logger, string requestName, long elapsedMs, string exceptionType);
 }

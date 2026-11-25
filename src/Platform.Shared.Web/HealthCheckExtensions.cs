@@ -51,6 +51,7 @@ public static class HealthCheckExtensions
     {
         app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
             .AllowAnonymous()
+            .WithMetadata(ProbeEndpoint.Marker)
             .WithTags("Health");
 
         app.MapGet("/ready", async ([FromServices] HealthCheckService health, HttpContext http) =>
@@ -67,6 +68,7 @@ public static class HealthCheckExtensions
                 return Results.Problem(problem);
             })
             .AllowAnonymous()
+            .WithMetadata(ProbeEndpoint.Marker)
             .WithTags("Health");
 
         return app;

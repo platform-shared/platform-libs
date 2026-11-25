@@ -36,7 +36,9 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 
 A request's body is at most 64 KB (`RequestLimits.DefaultBodyBytes`, Kestrel's limit set by `AddPlatformWeb`); a larger
 one is a 413 `General.PayloadTooLarge` as it is read. A route that takes more declares it:
-`.WithMetadata(new RequestSizeLimitAttribute(bytes))`, or a proxied route's `MaxRequestBodySize`.
+`.WithMetadata(new RequestSizeLimitAttribute(bytes))`, or a proxied route's `MaxRequestBodySize`. The 64 KB is a
+default: a deployment that needs another limit for every route sets Kestrel's own key,
+`Kestrel:Limits:MaxRequestBodySize`.
 
 An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
 
@@ -88,7 +90,7 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 
 ### Logging
 
-`UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); in Production `Serilog:WriteTo:Seq:Args:serverUrl` is required — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning.
+`UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); in Production `Serilog:WriteTo:Seq:Args:serverUrl` is required — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning, a refusal through the `Result` it returns a Warning naming its codes; a request that throws ends there with a Debug line, as what hosts it writes the failure once (the HTTP error handler: a rejection as a Warning naming its code, a fault as an Error with its stack). The request log writes a probe that answers (`/health`, `/ready`) at Debug.
 
 ### Scheduled jobs
 
