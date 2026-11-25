@@ -86,7 +86,7 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 
 ### Security
 
-`AddPlatformSecurity(configuration)`, `IUserContext`, `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`. Every route requires a signed-in caller unless it declares `.AllowAnonymous()`: `AddPlatformAuthorization` (which `AddPlatformSecurity` calls) sets the fallback policy, so a route that forgets its access is closed, not open; a host with a scheme of its own sets its own fallback after it. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
+`AddPlatformSecurity(configuration)`, `IUserContext` (`RequireUserId()` — the caller's account id from the token's subject, or a 401 when the token names none), `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin`. Every route requires a signed-in caller unless it declares `.AllowAnonymous()`: `AddPlatformAuthorization` (which `AddPlatformSecurity` calls) sets the fallback policy, so a route that forgets its access is closed, not open; a host with a scheme of its own sets its own fallback after it. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
 
 ### Logging
 

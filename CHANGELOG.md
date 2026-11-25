@@ -11,6 +11,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- **`IUserContext.RequireUserId()`** — the one reading of the caller's account id: the token's subject as a `Guid`,
+  or a refusal as unauthenticated (a `DomainException` of kind `Unauthorized`, a 401 `General.Unauthorized` with the
+  platform's body) when the subject is missing, is no id or is the empty one. A route takes it instead of parsing
+  `UserId` itself.
 - **`RouteAccess`** (`Platform.Shared.Testing`): every route of a started test host, one per method, with the access
   it declares — whether it allows anonymous callers and the policies it names — so a service's test holds the routes
   anyone may call, and its admin routes' policy, to the lists it means.

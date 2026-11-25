@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
+using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Security;
 
@@ -32,6 +33,15 @@ public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstracti
     //     breaks IUserContext for any such caller.
     public string? UserId =>
         User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub");
+
+    /// <summary>The error code of a caller refused by <see cref="RequireUserId"/> — the platform's code of a 401.</summary>
+    public const string UnauthenticatedErrorCode = "General.Unauthorized";
+
+    public Guid RequireUserId() =>
+        Guid.TryParse(UserId, out var id) && id != Guid.Empty
+            ? id
+            : throw new DomainException(
+                UnauthenticatedErrorCode, "The caller's token names no account.", kind: DomainErrorKind.Unauthorized);
 
     public string? UserName =>
         User?.FindFirstValue(ClaimTypes.Name) ?? User?.FindFirstValue("name");
