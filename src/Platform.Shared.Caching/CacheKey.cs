@@ -5,7 +5,7 @@ namespace Platform.Shared.Caching;
 /// namespaced and collision-free. The convention is <c>{service}:{entity}:…</c> — the
 /// first segment is normally the owning service. This helper is product-agnostic: a
 /// product that shares one Redis across several products simply passes its own leading
-/// segment. Services wrap this in their own type-safe key factories (e.g. a
+/// segment. Services wrap this in their own type-safe key factories (e.g. an
 /// <c>OrderCacheKeys</c> class) rather than composing raw strings at call sites.
 /// </summary>
 public static class CacheKey

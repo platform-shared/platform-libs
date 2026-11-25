@@ -26,6 +26,11 @@ All packages in this repository are versioned in lockstep (same version number).
 - Every explicit line of the libraries is a `[LoggerMessage]` method (the cache, the cache's eviction, the save of a
   command, the error handler).
 
+### Removed
+
+- `StorageBuckets` and `StorageFolders`: a service names its own buckets and folders, which it passes to
+  `AddPlatformObjectStorage`. **Breaking** for a service that used their constants.
+
 ## [1.28.0] - 2026-11-25
 
 ### Added
