@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
@@ -16,6 +17,9 @@ namespace Platform.Shared.Web;
 /// </summary>
 public static class WebServiceCollectionExtensions
 {
+    // Kestrel's own configuration of its limits, as its documentation names it.
+    private const string KestrelLimitsSection = "Kestrel:Limits";
+
     /// <summary>
     /// Registers standard platform web services: ProblemDetails, the ExceptionHandler and the health check
     /// service behind <c>/ready</c> (the platform registrations — database, Redis, bus — add their checks).
@@ -40,8 +44,13 @@ public static class WebServiceCollectionExtensions
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         // Kestrel's own default is about 28.6 MB a body - far beyond any command of the platform; a route that takes
-        // more declares it (RequestLimits).
-        services.Configure<KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = RequestLimits.DefaultBodyBytes);
+        // more declares it (RequestLimits). The platform's value is a default: Kestrel's own section, bound after it,
+        // keeps whatever limit a deployment sets there for every route.
+        services.AddOptions<KestrelServerOptions>().Configure<IConfiguration>((options, configuration) =>
+        {
+            options.Limits.MaxRequestBodySize = RequestLimits.DefaultBodyBytes;
+            configuration.GetSection(KestrelLimitsSection).Bind(options.Limits);
+        });
 
         // The client's address and scheme behind the edge proxy (X-Forwarded-For / -Proto), taken only from the
         // proxies the configuration names (TrustedProxiesOptions). None named — the headers are ignored: a client
