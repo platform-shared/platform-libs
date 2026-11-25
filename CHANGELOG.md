@@ -9,6 +9,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-11-25
+
 ### Added
 
 - **`Platform.Shared.Build` — the platform's shared checks**, one build package a repository references once for every
@@ -491,7 +493,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...HEAD
+[1.28.0]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/platform-shared/platform-libs/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/platform-shared/platform-libs/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/platform-shared/platform-libs/compare/v1.24.0...v1.25.0
