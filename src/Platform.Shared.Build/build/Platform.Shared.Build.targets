@@ -1,0 +1,88 @@
+<Project>
+  <!-- What applies by the kind of project. The bans hold the code; a test may take a random id or the current time for its
+       data. A service's layer is told by the end of its project's name (<Product>.<Service>.Domain, .Application,
+       .Infrastructure, .Api). -->
+
+  <PropertyGroup>
+    <_PlatformLayer Condition="$(MSBuildProjectName.EndsWith('.Domain'))">Domain</_PlatformLayer>
+    <_PlatformLayer Condition="$(MSBuildProjectName.EndsWith('.Application'))">Application</_PlatformLayer>
+    <_PlatformLayer Condition="$(MSBuildProjectName.EndsWith('.Infrastructure'))">Infrastructure</_PlatformLayer>
+
+    <!-- No project references these: a mapper by convention, an in-memory database for tests, a vendor's SDK that sends
+         telemetry outward, a storage vendor's own SDK (the object storage is the S3 API). -->
+    <_PlatformForbiddenPackages>^(AutoMapper.*|Microsoft\.EntityFrameworkCore\.(InMemory|Sqlite).*|Microsoft\.ApplicationInsights.*|Azure\.Monitor\..+|Sentry.*|Datadog\..+|NewRelic\..+|Elastic\.Apm.*|Minio.*|Azure\.Storage\..+|Google\.Cloud\.Storage.*)$</_PlatformForbiddenPackages>
+    <!-- An application layer reaches the database, the bus, the cache and the storage only through its abstractions. -->
+    <_PlatformInfrastructurePackages>^(Microsoft\.EntityFrameworkCore.*|Npgsql.*|MassTransit.*|StackExchange\.Redis.*|AWSSDK\..+)$</_PlatformInfrastructurePackages>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsTestProject)' != 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_PlatformLayer)' == 'Domain' or '$(_PlatformLayer)' == 'Application'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Layers.txt" Visible="false" />
+  </ItemGroup>
+  <!-- The global configs go to the compiler as editor configs (it reads a file with is_global as global): Roslyn turns
+       GlobalAnalyzerConfigFiles into EditorConfigFiles before a package's or a repository's targets are read. -->
+  <ItemGroup>
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)Platform.Shared.Build.globalconfig" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)Platform.Shared.Build.Tests.globalconfig" />
+  </ItemGroup>
+
+  <!-- The references of a project: a package the platform does not use, a layer reaching past the dependency rule
+       (Domain - the kernel alone; Application - its domain and abstractions; Infrastructure - never the API), a
+       license-pinned package at another version. Each is an error naming the reference and the rule. -->
+  <Target Name="PlatformCheckReferences" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_PlatformPackage Include="@(PackageReference)" Condition="'%(PackageReference.IsImplicitlyDefined)' != 'true'" />
+      <_PlatformProject Include="@(ProjectReference->'%(Filename)')" />
+
+      <!-- Metadata is qualified by the list it batches over: unqualified, it would batch over _PlatformBreach too. -->
+      <_PlatformBreach Include="@(_PlatformPackage)"
+                       Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_PlatformPackage.Identity)', '$(_PlatformForbiddenPackages)'))"
+                       Code="PSB0001" Rule="a package the platform does not use" />
+      <_PlatformBreach Include="@(_PlatformPackage)"
+                       Condition="'$(MSBuildProjectName)' != 'Platform.Shared.Storage' and $([System.String]::Copy('%(_PlatformPackage.Identity)').StartsWith('AWSSDK.'))"
+                       Code="PSB0001" Rule="the S3 SDK lives only in the platform's storage library" />
+
+      <_PlatformBreach Include="@(_PlatformPackage)"
+                       Condition="'$(_PlatformLayer)' == 'Domain' and '%(_PlatformPackage.Identity)' != 'Platform.Shared.Kernel' and '%(_PlatformPackage.Identity)' != 'Platform.Shared.Build' and '%(_PlatformPackage.Identity)' != 'Microsoft.CodeAnalysis.BannedApiAnalyzers'"
+                       Code="PSB0002" Rule="a domain depends on the platform's kernel alone" />
+      <_PlatformBreach Include="@(_PlatformProject)" Condition="'$(_PlatformLayer)' == 'Domain'"
+                       Code="PSB0002" Rule="a domain references no project" />
+      <_PlatformBreach Include="@(_PlatformProject)"
+                       Condition="'$(_PlatformLayer)' == 'Application' and !$([System.String]::Copy('%(_PlatformProject.Identity)').EndsWith('.Domain'))"
+                       Code="PSB0002" Rule="an application layer references its domain alone" />
+      <_PlatformBreach Include="@(_PlatformPackage)"
+                       Condition="'$(_PlatformLayer)' == 'Application' and $([System.Text.RegularExpressions.Regex]::IsMatch('%(_PlatformPackage.Identity)', '$(_PlatformInfrastructurePackages)'))"
+                       Code="PSB0002" Rule="the database, the bus, the cache and the storage are the infrastructure's" />
+      <_PlatformBreach Include="@(_PlatformProject)"
+                       Condition="'$(_PlatformLayer)' == 'Infrastructure' and $([System.String]::Copy('%(_PlatformProject.Identity)').EndsWith('.Api'))"
+                       Code="PSB0002" Rule="the infrastructure never references the API" />
+
+      <!-- The versions this project references, read from Directory.Packages.props. -->
+      <_PlatformUnreferencedVersion Include="@(PackageVersion)" Exclude="@(_PlatformPackage)" />
+      <_PlatformVersion Include="@(PackageVersion)" Exclude="@(_PlatformUnreferencedVersion)" />
+      <_PlatformBreach Include="@(_PlatformVersion)"
+                       Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_PlatformVersion.Identity)', '^MassTransit(\..+)?$')) and '%(_PlatformVersion.Version)' != '8.3.4'"
+                       Code="PSB0003" Rule="MassTransit stays at 8.3.4, its last open-source release" />
+      <_PlatformBreach Include="@(_PlatformVersion)"
+                       Condition="'%(_PlatformVersion.Identity)' == 'MediatR' and '%(_PlatformVersion.Version)' != '12.4.1'"
+                       Code="PSB0003" Rule="MediatR stays at 12.4.1, its last open-source release" />
+      <_PlatformBreach Include="@(_PlatformVersion)"
+                       Condition="'%(_PlatformVersion.Identity)' == 'FluentAssertions' and '%(_PlatformVersion.Version)' != '7.2.2'"
+                       Code="PSB0003" Rule="FluentAssertions stays at 7.2.2, its last open-source release" />
+      <_PlatformBreach Include="@(_PlatformVersion)"
+                       Condition="'%(_PlatformVersion.Identity)' == 'AWSSDK.S3' and '%(_PlatformVersion.Version)' != '3.7.412' and '%(_PlatformVersion.Version)' != '3.7.412.0'"
+                       Code="PSB0003" Rule="AWSSDK.S3 stays at 3.7.412" />
+      <_PlatformBreach Include="@(_PlatformVersion)"
+                       Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_PlatformVersion.Identity)', '^OpenIddict(\..+)?$')) and '%(_PlatformVersion.Version)' != '7.7.2'"
+                       Code="PSB0003" Rule="OpenIddict stays at 7.7.2" />
+    </ItemGroup>
+
+    <!-- Every breach is named, and the compiler's checks still run: one error does not hide the next. -->
+    <Error Condition="'@(_PlatformBreach)' != ''" Code="%(_PlatformBreach.Code)" ContinueOnError="ErrorAndContinue"
+           Text="$(MSBuildProjectName) references %(_PlatformBreach.Identity): %(_PlatformBreach.Rule)." />
+  </Target>
+</Project>

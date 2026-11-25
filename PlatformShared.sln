@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platform.Shared.Testing", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platform.Shared.Validation", "src\Platform.Shared.Validation\Platform.Shared.Validation.csproj", "{1E2AD8D8-C033-4F77-8A02-1D2B2513A63B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Platform.Shared.Build", "src\Platform.Shared.Build\Platform.Shared.Build.csproj", "{A1B2C3D4-000A-0000-0000-000000000000}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -185,6 +187,18 @@ Global
 		{1E2AD8D8-C033-4F77-8A02-1D2B2513A63B}.Release|x64.Build.0 = Release|Any CPU
 		{1E2AD8D8-C033-4F77-8A02-1D2B2513A63B}.Release|x86.ActiveCfg = Release|Any CPU
 		{1E2AD8D8-C033-4F77-8A02-1D2B2513A63B}.Release|x86.Build.0 = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|x64.Build.0 = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Debug|x86.Build.0 = Debug|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|x64.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|x64.Build.0 = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|x86.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-000A-0000-0000-000000000000}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -193,5 +207,6 @@ Global
 		{597B218F-07D8-4D4C-B2BC-06C378579148} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{19AA3432-B236-4F82-8F20-E209BD4A9CFA} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{1E2AD8D8-C033-4F77-8A02-1D2B2513A63B} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{A1B2C3D4-000A-0000-0000-000000000000} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,19 @@
+// The APIs the platform's code does not call. A setting read by its key through the indexer (configuration["..."])
+// cannot be listed here - the analyzer does not resolve an indexer's id - and stays a question of an item's review.
+M:System.Guid.NewGuid;Keys are UUIDv7: GuidV7.NewGuid()
+M:Microsoft.Extensions.Configuration.ConfigurationBinder.GetValue``1(Microsoft.Extensions.Configuration.IConfiguration,System.String);A setting is read through its validated settings class
+M:Microsoft.Extensions.Configuration.ConfigurationBinder.GetValue``1(Microsoft.Extensions.Configuration.IConfiguration,System.String,``0);A setting is read through its validated settings class
+T:Microsoft.AspNetCore.Mvc.ControllerBase;Minimal APIs only
+T:MediatR.INotification;MediatR dispatches commands and queries only: an event goes through the outbox
+T:MediatR.INotificationHandler`1;MediatR dispatches commands and queries only: an event goes through the outbox
+T:System.ComponentModel.DataAnnotations.KeyAttribute;The EF mapping lives in an IEntityTypeConfiguration
+T:System.ComponentModel.DataAnnotations.Schema.TableAttribute;The EF mapping lives in an IEntityTypeConfiguration
+T:System.ComponentModel.DataAnnotations.Schema.ColumnAttribute;The EF mapping lives in an IEntityTypeConfiguration
+T:System.ComponentModel.DataAnnotations.Schema.ForeignKeyAttribute;The EF mapping lives in an IEntityTypeConfiguration
+T:Microsoft.EntityFrameworkCore.IndexAttribute;The EF mapping lives in an IEntityTypeConfiguration
+T:Microsoft.EntityFrameworkCore.PrimaryKeyAttribute;The EF mapping lives in an IEntityTypeConfiguration
+P:System.DateTime.Now;The time comes from TimeProvider
+P:System.DateTime.UtcNow;The time comes from TimeProvider
+P:System.DateTime.Today;The time comes from TimeProvider
+P:System.DateTimeOffset.Now;The time comes from TimeProvider
+P:System.DateTimeOffset.UtcNow;The time comes from TimeProvider

@@ -1,0 +1,5 @@
+// What a domain and an application layer do not touch: a query stays in the infrastructure, a repository returns its
+// results. The analyzer sees a type where it is used, not in a signature - so the query's operators are listed too.
+T:System.Linq.IQueryable;A query stays in the infrastructure: a repository returns its results
+T:System.Linq.IQueryable`1;A query stays in the infrastructure: a repository returns its results
+T:System.Linq.Queryable;A query stays in the infrastructure: a repository returns its results

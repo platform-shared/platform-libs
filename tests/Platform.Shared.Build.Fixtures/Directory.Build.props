@@ -1,0 +1,13 @@
+<Project>
+  <!-- Small projects that each break one rule of the platform's shared checks, built by GateTests as a repository
+       built with the package would be. Not part of the libraries' solution: they fail on purpose. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../../src/Platform.Shared.Build/build/Platform.Shared.Build.props" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

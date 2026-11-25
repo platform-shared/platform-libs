@@ -1,0 +1,128 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using FluentAssertions;
+using NUnit.Framework;
+
+namespace Platform.Shared.Tests.Build;
+
+/// <summary>
+/// The platform's shared checks (<c>Platform.Shared.Build</c>) on small projects that each break one rule, built as a
+/// repository that references the package builds them (<c>tests/Platform.Shared.Build.Fixtures</c>): every breach is
+/// an error naming its rule, and code that keeps the rules builds. A real build, by <c>dotnet</c>, as a pipeline runs
+/// it.
+/// </summary>
+[TestFixture]
+public sealed partial class GateTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+    private string _fixtures = null!;
+    private string[] _errors = null!;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        _fixtures = Path.Combine(RepositoryRoot(), "tests", "Platform.Shared.Build.Fixtures");
+        _errors = ErrorLines(await DotnetAsync("build", Path.Combine(_fixtures, "Fixtures.slnx"), "--no-incremental"));
+    }
+
+    [TestCase("Clean")]
+    [TestCase("Sample.Infrastructure")]
+    [TestCase("Sample.Tests")]
+    public void ProjectKeepingTheRules_ShouldBuild(string project) => CodesOf(project).Should().BeEmpty();
+
+    [Test]
+    public void BannedApis_ShouldEachBeAnError()
+    {
+        var lines = LinesOf("BannedApi");
+
+        lines.Select(Code).Should().Equal("RS0030", "RS0030", "RS0030");
+        lines.Should().Contain(l => l.Contains("Guid.NewGuid")).And.Contain(l => l.Contains("DateTime.UtcNow"))
+            .And.Contain(l => l.Contains("GetValue"));
+    }
+
+    [Test]
+    public void AnalyzersRules_ShouldBeErrors() =>
+        CodesOf("Analyzers").Should().BeEquivalentTo("CA1848", "CA2016", "CS0168", "IDE0005", "IDE0060", "IDE0060", "IDE0130");
+
+    [Test]
+    public void ForbiddenAndUnpinnedPackages_ShouldBeErrors()
+    {
+        var lines = LinesOf("Packages");
+
+        lines.Should().ContainSingle(l => Code(l) == "PSB0001" && l.Contains("Microsoft.EntityFrameworkCore.InMemory"));
+        lines.Should().ContainSingle(l => Code(l) == "PSB0003" && l.Contains("MediatR"));
+    }
+
+    [Test]
+    public void DomainReferencingMoreThanTheKernel_ShouldBeAnError() =>
+        LinesOf("Leaky.Domain").Should().ContainSingle(l => Code(l) == "PSB0002" && l.Contains("Configuration.Abstractions"));
+
+    [Test]
+    public void DomainQuerying_ShouldBeAnError() =>
+        LinesOf("Sample.Domain").Should().NotBeEmpty().And.OnlyContain(l => Code(l) == "RS0030" && l.Contains("Queryable"));
+
+    [Test]
+    public void ApplicationReachingItsInfrastructure_ShouldBeAnError()
+    {
+        var lines = LinesOf("Sample.Application");
+
+        lines.Select(Code).Should().Equal("PSB0002", "PSB0002");
+        lines.Should().Contain(l => l.Contains("Sample.Infrastructure")).And.Contain(l => l.Contains("MassTransit"));
+    }
+
+    [Test]
+    public async Task VulnerablePackage_ShouldFailTheRestore()
+    {
+        // Restored alone: a failed restore stops every project of a build.
+        var output = await DotnetAsync("restore", Path.Combine(_fixtures, "Audit", "Audit.csproj"));
+
+        ErrorLines(output).Should().Contain(l => Code(l) == "NU1903" && l.Contains("Newtonsoft.Json"));
+    }
+
+    private string[] LinesOf(string project) =>
+        _errors.Where(l => l.Contains($"{Path.DirectorySeparatorChar}{project}{Path.DirectorySeparatorChar}")
+                           || l.Contains($": {project} references ")).ToArray();
+
+    private string[] CodesOf(string project) => LinesOf(project).Select(Code).ToArray();
+
+    private static string Code(string line) => ErrorCode().Match(line).Groups["code"].Value;
+
+    private static string[] ErrorLines(string output) =>
+        output.Split('\n').Select(l => l.Trim()).Where(l => ErrorCode().IsMatch(l)).Distinct().ToArray();
+
+    private static async Task<string> DotnetAsync(params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in arguments.Concat(["-v:q", "-nologo", "-clp:NoSummary"]))
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        // The test runner's own MSBuild variables would point the build at the runner's MSBuild.
+        foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            start.Environment.Remove(name);
+        }
+
+        using var process = Process.Start(start)!;
+        using var timeout = new CancellationTokenSource(Timeout);
+        var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = process.StandardError.ReadToEndAsync(timeout.Token);
+        await process.WaitForExitAsync(timeout.Token);
+        return await output + await error;
+    }
+
+    private static string RepositoryRoot()
+    {
+        var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "PlatformShared.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The libraries' solution was not found above the tests.");
+    }
+
+    [GeneratedRegex(@": error (?<code>[A-Z]+\d+): ")]
+    private static partial Regex ErrorCode();
+}

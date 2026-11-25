@@ -16,6 +16,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Storage` | S3-compatible object storage: the service's buckets made at start, objects read with their type and ETag, removed by prefix | Kernel, AWSSDK.S3 |
 | `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
 | `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list and schema checks, the pinned test images, the start of a service's test host | Kernel, NUnit, EF Core Relational, Testcontainers |
+| `Platform.Shared.Build` | The build only, never a service: the shared checks of every project of a repository — the analyzers as errors, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, the secret scanner's text rules | BannedApiAnalyzers |
 
 ## What a service gets
 
@@ -92,6 +93,21 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `A
 ### Testing
 
 `TestLog`, `AddPlatformTestLogging`, `Eventually`; `FakeIdentityServer` (an OIDC authority on a real port: the code flow, refresh, revocation; a test chooses the tokens it issues); `TestBroker.UnreachableHost`; `TestImages` (the pinned PostgreSQL, Redis and RabbitMQ images) and `TestPostgres.Builder()`; `ListChecks.AssertIndexedAsync` (the named index serves the query), `ListChecks.WalkAsync` (a feed under writes). A service's test host: `ServiceTestContainers.StartAsync` (its PostgreSQL and Redis), `UsePlatformTestHost` (the Testing environment, those stores, no broker, an identity provider address nothing calls, quiet logs), `AddPlatformTestAuthentication` with `HttpClient.SignedInAs` (sign-in by request header), `SchemaChecks.ShadowProperties` (a column no code sets), `SettingsChecks.EnvironmentKeysIn` (the keys of `appsettings.json` beyond the product's behaviour).
+
+### Shared checks
+
+A repository references `Platform.Shared.Build` once, in its `Directory.Packages.props`:
+`<GlobalPackageReference Include="Platform.Shared.Build" Version="…" />`. Every project then builds with the .NET
+analyzers at their recommended set and code style in the build, every warning an error; the banned APIs
+(`BannedSymbols.txt` — code, not tests; `BannedSymbols.Layers.txt` — a project named `*.Domain` or `*.Application`); a
+check of its references (`PSB0001` a package the platform does not use, `PSB0002` a layer reaching past the dependency
+rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
+included. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
+underscores. The secret scanner's rules are `gitleaks/platform.toml` of the package (its path — the property
+`PlatformGitleaksConfig`): gitleaks runs once from the repository's root with it, and it extends the repository's own
+`.gitleaks.toml` (gitleaks' defaults and the repository's exceptions); a line holding such text on purpose ends with
+`gitleaks:allow`. A setting read through the configuration's indexer cannot be banned by the analyzer and is left to
+review. `tests/Platform.Shared.Build.Fixtures` holds a project per rule, which `GateTests` builds.
 
 ## Build
 

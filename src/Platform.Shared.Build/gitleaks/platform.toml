@@ -1,0 +1,42 @@
+# The platform's text rules for gitleaks: what no repository of the platform holds. gitleaks runs once, from the
+# repository's root, with this file; it extends the repository's own .gitleaks.toml - gitleaks' default rules and the
+# repository's exceptions, which apply to these rules too. A line that holds such text on purpose (test data in Russian,
+# an example of a forged name) says so with a trailing "gitleaks:allow".
+title = "The platform's text rules"
+
+[extend]
+path = ".gitleaks.toml"
+
+[[rules]]
+id = "design-document-section"
+description = "A section of a design document: the code describes itself, a document points at the code"
+regex = '''(?:RFC \d+ )?§ ?\d+'''
+[[rules.allowlists]]
+description = "A section of an RFC is a public standard's"
+regexTarget = "match"
+regexes = ['''^RFC \d+ §''']
+
+[[rules]]
+id = "design-decision-number"
+description = "A decision's or a finding's number of the design documents"
+regex = '''(?:^|[\s(\[,;/])[DF]\d{1,3}(?:[\s)\],.;:]|$)'''
+
+[[rules]]
+id = "design-document-name"
+description = "A design document named: the code describes itself"
+regex = '''(?i:\b(?:blueprint|roadmap|design[- ]doc(?:ument)?s?|architecture[- ]docs?|handoff)\b)|(?:rules\.en|roadmap(?:-archive)?\.ru)\.md|technical-specification|platform-blueprint'''
+
+[[rules]]
+id = "russian-text"
+description = "Russian text: code, comments, documents and git are English"
+regex = '''\p{Cyrillic}+'''
+
+[[rules]]
+id = "local-absolute-path"
+description = "A path of one machine: a clone elsewhere has no such folder"
+regex = '''(?i:\b[a-z]:[\\/]{1,2}(?:users|_projects)\b)|/home/[a-z_][\w.-]*/|/Users/[A-Za-z][\w.-]*/'''
+
+[[rules]]
+id = "telegram-bot-token"
+description = "A Telegram bot's token, whatever key holds it (gitleaks' own rule wants the word telegram beside it)"
+regex = '''\b\d{8,10}:[A-Za-z0-9_-]{35}\b'''

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Platform.Shared.Build</RootNamespace>
+    <AssemblyName>Platform.Shared.Build</AssemblyName>
+    <Description>The platform's shared checks for every project of a repository: the analyzers' rules as errors, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, and the text rules of the secret scanner. Referenced once per repository, for every project; nothing of it reaches a running service.</Description>
+    <PackageId>Platform.Shared.Build</PackageId>
+    <!-- A build package: no assembly, only the files MSBuild imports into the projects that reference it. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <!-- NU5128: a package without an assembly declares no framework dependency group - by design here. -->
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="build/**" Pack="true" PackagePath="build/" />
+    <None Include="gitleaks/**" Pack="true" PackagePath="gitleaks/" />
+    <!-- The banned-API analyzer reaches every project that references this package: none of its assets stays here. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="none" />
+  </ItemGroup>
+
+</Project>

@@ -11,6 +11,20 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- **`Platform.Shared.Build` — the platform's shared checks**, one build package a repository references once for every
+  project (a `GlobalPackageReference` in its `Directory.Packages.props`); nothing of it reaches a running service. The
+  .NET analyzers at their recommended set with code style in the build, every warning an error; raised: a
+  `CancellationToken` passed on, dead code, a namespace that follows the folders, a log line as a `[LoggerMessage]`
+  method; turned off with the reason: what decides nothing at the platform's scale. Banned in code, not in tests: a
+  random key (`Guid.NewGuid`), the clock read directly (`DateTime.UtcNow` and its kin), a setting read by its key
+  (`GetValue`), a controller, a MediatR notification, the EF mapping attributes; in a domain and an application layer, a
+  query's operators. The references of a project: no package the platform does not use (a convention mapper, an
+  in-memory database, a vendor's telemetry or storage SDK), the S3 SDK only in the storage library, a service's layers
+  by the dependency rule, the license-pinned packages at their versions, no version override. NuGet's audit of
+  vulnerable packages, transitive ones included, fails the restore. And the secret scanner's text rules for a pipeline
+  step (`gitleaks/platform.toml`, extending a repository's own configuration): a design document's section, number or
+  name, Russian text, a local absolute path, a bot's token. Proven on small projects that each break one rule
+  (`GateTests`). The libraries take it themselves once their code keeps it.
 - **Every package carries the libraries' icon** (`src/Directory.Build.props`): an IDE's package manager shows it beside
   the package's name.
 - **A release page on GitHub for every version:** the tag's pipeline publishes it after the packages — the version's section of this changelog, where the packages are and the changes since the version before. A tag without a section here publishes nothing.
