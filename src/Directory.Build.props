@@ -1,0 +1,9 @@
+<Project>
+  <!-- Every package of the libraries carries the libraries' icon: an IDE's package manager shows it beside the name. -->
+  <PropertyGroup>
+    <PackageIcon>package-icon.png</PackageIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)package-icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+</Project>
