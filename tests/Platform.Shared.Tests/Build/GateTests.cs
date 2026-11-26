@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 
 namespace Platform.Shared.Tests.Build;
 
@@ -34,7 +35,7 @@ public sealed partial class GateTests
     [TestCase("Clean")]
     [TestCase("Sample.Infrastructure")]
     [TestCase("Sample.Tests")]
-    public void ProjectKeepingTheRules_ShouldBuild(string project) => CodesOf(project).Should().BeEmpty();
+    public void ProjectKeepingTheRules_ShouldBuild(string project) => LinesOf(project).ShouldBeNone();
 
     [Test]
     public void BannedApis_ShouldEachBeAnError()

@@ -37,7 +37,7 @@ public sealed class SettingsChecksTests
 
     [Test]
     public void ASettingsFileOfBehaviourOnly_ShouldReportNothing()
-        => SettingsChecks.EnvironmentKeysIn(_file, "Logging", "Messaging", "Auth", "ConnectionStrings").Should().BeEmpty();
+        => SettingsChecks.EnvironmentKeysIn(_file, "Logging", "Messaging", "Auth", "ConnectionStrings").ShouldBeNone();
 
     [Test]
     public void ASectionWithASimilarName_ShouldNotCoverAKey()

@@ -15,6 +15,9 @@ All packages in this repository are versioned in lockstep (same version number).
   or a refusal as unauthenticated (a `DomainException` of kind `Unauthorized`, a 401 `General.Unauthorized` with the
   platform's body) when the subject is missing, is no id or is the empty one. A route takes it instead of parsing
   `UserId` itself.
+- **Test helpers a service's tests had copied** (`Platform.Shared.Testing`): `ShouldBeNone()` — a check that collects
+  problems fails naming every one and how many (FluentAssertions' `BeEmpty` names only the first);
+  `AddPlatformTestRemoteAddress` — the address a test host's every request comes from (an edge proxy's).
 - **`RouteAccess`** (`Platform.Shared.Testing`): every route of a started test host, one per method, with the access
   it declares — whether it allows anonymous callers and the policies it names — so a service's test holds the routes
   anyone may call, and its admin routes' policy, to the lists it means.
@@ -72,6 +75,25 @@ All packages in this repository are versioned in lockstep (same version number).
   what it mapped (`xmin`) the platform's convention maps. **Breaking** for a configuration that derived from it.
 - `StorageBuckets` and `StorageFolders`: a service names its own buckets and folders, which it passes to
   `AddPlatformObjectStorage`. **Breaking** for a service that used their constants.
+
+### Upgrade notes
+
+What a service changes when it moves to this version — the first two its build demands, the rest it does not:
+
+- A service that took `StorageBuckets` or `StorageFolders` declares its own bucket and folder constants.
+- A test double of `IPlatformCache` takes the new `GetOrSetAsync` signature (`T : class?`); a cache-policy test runs
+  better on the test run's Redis than on a double.
+- A route reads its caller's id with `IUserContext.RequireUserId()` instead of parsing `UserId` and answering
+  `Results.Unauthorized()` itself.
+- A route anyone may call declares `.AllowAnonymous()`; one that declares nothing is now closed. A service's test holds
+  its open routes, and its admin routes' policy, to their lists with `RouteAccess.Of`.
+- A read-through written by hand around `GetAsync` and `SetAsync` becomes `GetOrSetAsync`, nullable where the source
+  may find nothing; a cache key drops the version segment raised by hand — an entry carries its type's shape.
+- A configuration drops what the platform now maps: an aggregate root's `builder.Property<uint>("xmin").IsRowVersion()`
+  and the `HasMaxLength(100)` of `CreatedBy` / `UpdatedBy` (the migration's model stays the same: EF reports no
+  pending change).
+- A test asserting a list of problems with `BeEmpty` uses `ShouldBeNone()`; a test host's requests from an edge proxy's
+  address come from `AddPlatformTestRemoteAddress`.
 
 ## [1.28.0] - 2026-11-25
 

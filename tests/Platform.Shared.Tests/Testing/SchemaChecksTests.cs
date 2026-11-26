@@ -22,7 +22,7 @@ public sealed class SchemaChecksTests
     {
         using var context = new SampleContext();
 
-        SchemaChecks.ShadowProperties(context.Model, typeof(string).Assembly).Should().BeEmpty();
+        SchemaChecks.ShadowProperties(context.Model, typeof(string).Assembly).ShouldBeNone();
     }
 
     public sealed class Sample
