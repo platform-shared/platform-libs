@@ -276,7 +276,7 @@ public sealed class ReadinessTests
     private async Task<string?> StatusOfAsync(string check)
     {
         var text = await (await _client.GetAsync("/ready")).Content.ReadAsStringAsync();
-        var body = JsonDocument.Parse(text).RootElement;
+        var body = JsonElement.Parse(text);
         if (!body.TryGetProperty("checks", out var checks))
         {
             Assert.Fail($"/ready answered without its checks: {text}");

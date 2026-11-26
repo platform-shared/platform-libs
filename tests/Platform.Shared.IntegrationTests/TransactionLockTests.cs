@@ -39,7 +39,12 @@ public sealed class TransactionLockTests
         var waiting = second.Database.LockForTransactionAsync(key);
 
         TestLog.Assert("it waits while the first is open and gets the lock once the first commits");
-        (await Task.WhenAny(waiting, Task.Delay(Blocked))).Should().NotBeSameAs(waiting, "the first transaction still holds the key");
+        // The wait is bounded and its timer cancelled once it is over (CA2027).
+        using (var blocked = new CancellationTokenSource())
+        {
+            (await Task.WhenAny(waiting, Task.Delay(Blocked, blocked.Token))).Should().NotBeSameAs(waiting, "the first transaction still holds the key");
+            await blocked.CancelAsync();
+        }
         await firstTransaction.CommitAsync();
         await waiting.WaitAsync(Released);
         await secondTransaction.CommitAsync();
@@ -56,7 +61,9 @@ public sealed class TransactionLockTests
 
         var other = second.Database.LockForTransactionAsync(NewKey());
 
-        (await Task.WhenAny(other, Task.Delay(Released))).Should().BeSameAs(other, "keys that differ never wait for each other");
+        using var released = new CancellationTokenSource();
+        (await Task.WhenAny(other, Task.Delay(Released, released.Token))).Should().BeSameAs(other, "keys that differ never wait for each other");
+        await released.CancelAsync();
     }
 
     [Test]
