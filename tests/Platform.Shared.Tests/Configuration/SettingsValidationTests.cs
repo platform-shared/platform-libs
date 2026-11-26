@@ -1,6 +1,7 @@
 using FluentAssertions;
 using MassTransit;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -84,7 +85,7 @@ public sealed class SettingsValidationTests
 
     [Test]
     public async Task ABrokerWithoutAHost_ShouldStopTheStart()
-        => (await StartFailure([], (services, configuration) => services.AddPlatformMassTransitConsumers(configuration, _ => { })))
+        => (await StartFailure([], (services, configuration) => services.AddPlatformMassTransitConsumers<BusContext>(configuration, _ => { })))
             .Should().Contain("RabbitMQ:Host");
 
     [Test]
@@ -92,11 +93,14 @@ public sealed class SettingsValidationTests
     {
         using var host = Build(
             new() { ["RabbitMQ:Host"] = TestBroker.UnreachableHost },
-            (services, configuration) => services.AddPlatformMassTransitConsumers(configuration, _ => { }));
+            (services, configuration) => services.AddPlatformMassTransitConsumers<BusContext>(configuration, _ => { }));
 
         // Resolving the bus builds it without starting it: its address names the broker it would connect to.
         host.Services.GetRequiredService<IBus>().Address.Host.Should().Be(TestBroker.UnreachableHost);
     }
+
+    /// <summary>The database a consumer's inbox would live in; these checks never reach it.</summary>
+    private sealed class BusContext(DbContextOptions<BusContext> options) : DbContext(options);
 
     [Test]
     public async Task ValidSettings_ShouldStart()

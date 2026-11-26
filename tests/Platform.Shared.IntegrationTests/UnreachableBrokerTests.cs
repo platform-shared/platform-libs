@@ -5,7 +5,9 @@ using FluentAssertions;
 using MassTransit;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Messaging;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -29,7 +31,8 @@ public sealed class UnreachableBrokerTests
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Configuration["RabbitMQ:Host"] = TestBroker.UnreachableHost;
-        builder.Services.AddPlatformMassTransitConsumers(builder.Configuration, bus => bus.AddConsumer<NoteConsumer>());
+        builder.Services.AddDbContext<TestDbContext>(o => o.UsePlatformNpgsql(IntegrationTestFixture.ConnectionString));
+        builder.Services.AddPlatformMassTransitConsumers<TestDbContext>(builder.Configuration, bus => bus.AddConsumer<NoteConsumer>());
         await using var app = builder.Build();
         app.UsePlatformWeb();
 

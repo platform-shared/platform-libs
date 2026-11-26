@@ -41,6 +41,11 @@ All packages in this repository are versioned in lockstep (same version number).
 - **`GetOrSetAsync` never caches what its source did not find:** a `null` from the factory is returned and nothing is
   written (before, the null was written and read back as a miss), so the read-through a service wrote by hand around
   it is one call. `T` is a reference type, nullable where the source may find nothing — **breaking** for a value type.
+- **A service that only consumes gets the inbox, and no outbox to poll:** `AddPlatformMassTransitConsumers<TContext>`
+  takes the service's database for the transactional inbox — a redelivered message is consumed once — and leaves the bus
+  outbox out, with its delivery service and readiness check. Before, it took no database, so a redelivered message was
+  consumed twice, and a consumer-only service with a database had to take `AddPlatformMassTransit`, whose bus outbox
+  polled an outbox nothing wrote to. **Breaking**: the entry takes the database's context.
 - **Every aggregate's optimistic concurrency is the platform's mapping:** `UsePlatformNpgsql` brings an EF Core
   convention (`PlatformMapping`) that gives each aggregate root PostgreSQL's `xmin` as its concurrency token and bounds
   an auditable entity's `CreatedBy` / `UpdatedBy` — an aggregate whose configuration forgot `xmin` lost the second of
@@ -71,6 +76,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Removed
 
+- `PlatformConsumerDefinition` (obsolete since 1.11.0: every endpoint gets the retry policy from the entry point) and
+  `MessageHeaders` (constants of headers nothing sets or reads). **Breaking** for a code that still named them.
 - `BaseEntityTypeConfiguration`: no service used it, and it named the columns by hand over the snake_case convention;
   what it mapped (`xmin`) the platform's convention maps. **Breaking** for a configuration that derived from it.
 - `StorageBuckets` and `StorageFolders`: a service names its own buckets and folders, which it passes to
@@ -83,6 +90,9 @@ What a service changes when it moves to this version — the first two its build
 - A service that took `StorageBuckets` or `StorageFolders` declares its own bucket and folder constants.
 - A test double of `IPlatformCache` takes the new `GetOrSetAsync` signature (`T : class?`); a cache-policy test runs
   better on the test run's Redis than on a double.
+- A service that only consumes and registered its bus with `AddPlatformMassTransit<TContext>` takes
+  `AddPlatformMassTransitConsumers<TContext>`: the same inbox, no bus outbox polling its database; it drops
+  `Messaging:Outbox` from its settings, if it had it.
 - A route reads its caller's id with `IUserContext.RequireUserId()` instead of parsing `UserId` and answering
   `Results.Unauthorized()` itself.
 - A route anyone may call declares `.AllowAnonymous()`; one that declares nothing is now closed. A service's test holds

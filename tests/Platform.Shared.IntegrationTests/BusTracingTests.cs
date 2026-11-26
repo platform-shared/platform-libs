@@ -5,6 +5,7 @@ using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
+using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Messaging;
 using Platform.Shared.Testing;
 
@@ -26,7 +27,8 @@ public sealed class BusTracingTests
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.AddPlatformTestLogging();
         builder.Configuration["RabbitMQ:Host"] = IntegrationTestFixture.RabbitMqConnectionString;
-        builder.Services.AddPlatformMassTransitConsumers(
+        builder.Services.AddDbContext<TestDbContext>(o => o.UsePlatformNpgsql(IntegrationTestFixture.ConnectionString));
+        builder.Services.AddPlatformMassTransitConsumers<TestDbContext>(
             builder.Configuration,
             bus => bus.AddConsumer<TracedConsumer>());
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);

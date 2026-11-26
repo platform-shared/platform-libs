@@ -78,7 +78,7 @@ A container's health check, where the image has no shell and no HTTP tool: the i
 
 ### Messaging
 
-`AddPlatformMassTransit<TContext>(configuration, …)` (RabbitMQ, EF outbox, consumer inbox and outbox) and `AddPlatformMassTransitConsumers(configuration, …)` (a consumer-only service without a database). A consumer retries on `Messaging:Retry`: `Intervals`, at most a minute each, with **an empty or missing list meaning the default ladder** (1 s, 5 s, 15 s) and `Enabled = false` turning retries off. A `DomainException` is not retried; a message that exhausts its attempts publishes a `Fault` and goes to the endpoint's `_error` queue.
+`AddPlatformMassTransit<TContext>(configuration, …)` (RabbitMQ, EF outbox, consumer inbox and outbox) and `AddPlatformMassTransitConsumers<TContext>(configuration, …)` (a service that only consumes: the same inbox in its database, a redelivered message consumed once, and no bus outbox polling it). A consumer retries on `Messaging:Retry`: `Intervals`, at most a minute each, with **an empty or missing list meaning the default ladder** (1 s, 5 s, 15 s) and `Enabled = false` turning retries off. A `DomainException` is not retried; a message that exhausts its attempts publishes a `Fault` and goes to the endpoint's `_error` queue.
 
 ### Cache and sessions
 

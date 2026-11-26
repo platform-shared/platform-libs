@@ -39,8 +39,6 @@ public static class MassTransitExtensions
         where TContext : DbContext
     {
         services.AddScoped<DomainEventDispatcherInterceptor>();
-        BusTracing.Register(services);
-        AddBrokerOptions(services, configuration);
 
         services.AddOptions<OutboxReadinessOptions>()
             .BindConfiguration(OutboxReadinessOptions.SectionName)
@@ -53,6 +51,33 @@ public static class MassTransitExtensions
             HealthStatus.Degraded,
             tags: null));
 
+        return AddBus<TContext>(services, configuration, configureConsumers, publishes: true);
+    }
+
+    /// <summary>
+    /// Adds MassTransit with RabbitMQ for a service that only consumes — it publishes nothing — with the same JSON
+    /// policy, endpoint naming, consumer retry policy and broker settings as <see cref="AddPlatformMassTransit{TContext}"/>,
+    /// and the same transactional inbox in its database (<typeparamref name="TContext"/>, with
+    /// <c>modelBuilder.AddTransactionalOutboxEntities()</c>): a redelivered message is consumed once. No bus outbox —
+    /// nothing polls an outbox the service never writes to — and so no outbox readiness check.
+    /// </summary>
+    public static IServiceCollection AddPlatformMassTransitConsumers<TContext>(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        Action<IBusRegistrationConfigurator> configureConsumers)
+        where TContext : DbContext
+        => AddBus<TContext>(services, configuration, configureConsumers, publishes: false);
+
+    private static IServiceCollection AddBus<TContext>(
+        IServiceCollection services,
+        IConfiguration configuration,
+        Action<IBusRegistrationConfigurator>? configureConsumers,
+        bool publishes)
+        where TContext : DbContext
+    {
+        BusTracing.Register(services);
+        AddBrokerOptions(services, configuration);
+
         services.AddMassTransit(x =>
         {
             configureConsumers?.Invoke(x);
@@ -60,42 +85,20 @@ public static class MassTransitExtensions
             x.AddEntityFrameworkOutbox<TContext>(o =>
             {
                 o.UsePostgres();
-                o.UseBusOutbox();
+                if (publishes)
+                {
+                    o.UseBusOutbox();
+                }
             });
 
             ConsumerRetry.Register(services, x);
             ReportBusFailureAsDegraded(x);
 
-            // A consumer commits through the transactional outbox as well: the events its aggregates raise
-            // leave only when its change commits (published from a consumer they would otherwise go straight
-            // to the broker, before the commit), and the inbox recognises a redelivered message by its
-            // MessageId and consumes it once. Added after the retry, so each attempt is its own transaction.
+            // A consumer commits through the transactional outbox: the inbox recognises a redelivered message by its
+            // MessageId and consumes it once, and the events a consumer's aggregates raise leave only when its change
+            // commits (published from a consumer they would otherwise go straight to the broker, before the commit).
+            // Added after the retry, so each attempt is its own transaction.
             x.AddConfigureEndpointsCallback((context, _, endpoint) => endpoint.UseEntityFrameworkOutbox<TContext>(context));
-            x.UsingRabbitMq(ConfigureRabbitMq);
-        });
-
-        return services;
-    }
-
-    /// <summary>
-    /// Adds MassTransit with RabbitMQ for a consumer-only service (it publishes nothing, so it needs no
-    /// outbox): the same JSON policy, endpoint naming, consumer retry policy and broker settings as
-    /// <see cref="AddPlatformMassTransit{TContext}"/>.
-    /// </summary>
-    public static IServiceCollection AddPlatformMassTransitConsumers(
-        this IServiceCollection services,
-        IConfiguration configuration,
-        Action<IBusRegistrationConfigurator> configureConsumers)
-    {
-        BusTracing.Register(services);
-        AddBrokerOptions(services, configuration);
-
-        services.AddMassTransit(x =>
-        {
-            configureConsumers(x);
-
-            ConsumerRetry.Register(services, x);
-            ReportBusFailureAsDegraded(x);
             x.UsingRabbitMq(ConfigureRabbitMq);
         });
 

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using NUnit.Framework;
+using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Messaging;
 using Platform.Shared.Testing;
@@ -57,7 +58,8 @@ public sealed class ConsumerRetryTests
         // The consumer failures here are provoked, so the bus's own fault logs would be noise.
         builder.Logging.AddPlatformTestLogging("MassTransit");
         builder.Configuration["RabbitMQ:Host"] = IntegrationTestFixture.RabbitMqConnectionString;
-        builder.Services.AddPlatformMassTransitConsumers(builder.Configuration, bus =>
+        builder.Services.AddDbContext<TestDbContext>(o => o.UsePlatformNpgsql(IntegrationTestFixture.ConnectionString));
+        builder.Services.AddPlatformMassTransitConsumers<TestDbContext>(builder.Configuration, bus =>
         {
             bus.AddConsumer<FlakyConsumer>();
             bus.AddConsumer<BrokenConsumer>();
