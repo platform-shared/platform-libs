@@ -4,6 +4,9 @@ using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Testcontainers.Redis;
 
+// The fixtures share one PostgreSQL, one Redis and one RabbitMQ: they run one at a time, whatever a fixture may declare.
+[assembly: LevelOfParallelism(1)]
+
 namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
