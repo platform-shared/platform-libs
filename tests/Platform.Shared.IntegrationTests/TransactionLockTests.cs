@@ -1,5 +1,6 @@
 using FluentAssertions;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NUnit.Framework;
@@ -18,7 +19,6 @@ namespace Platform.Shared.IntegrationTests;
 [TestFixture]
 public sealed class TransactionLockTests
 {
-    private static readonly TimeSpan Blocked = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan Released = TimeSpan.FromSeconds(10);
 
     private static string Conn => IntegrationTestFixture.ConnectionString;
@@ -36,15 +36,12 @@ public sealed class TransactionLockTests
 
         TestLog.Act("a second transaction asks for the same key");
         await using var secondTransaction = await second.Database.BeginTransactionAsync();
+        var secondProcess = ((NpgsqlConnection)second.Database.GetDbConnection()).ProcessID;
         var waiting = second.Database.LockForTransactionAsync(key);
 
-        TestLog.Assert("it waits while the first is open and gets the lock once the first commits");
-        // The wait is bounded and its timer cancelled once it is over (CA2027).
-        using (var blocked = new CancellationTokenSource())
-        {
-            (await Task.WhenAny(waiting, Task.Delay(Blocked, blocked.Token))).Should().NotBeSameAs(waiting, "the first transaction still holds the key");
-            await blocked.CancelAsync();
-        }
+        TestLog.Assert("the database has it waiting on the key while the first is open, and it gets the lock once the first commits");
+        (await Eventually.TrueAsync(() => WaitsOnAnAdvisoryLockAsync(secondProcess))).Should().BeTrue("the first transaction still holds the key");
+        waiting.IsCompleted.Should().BeFalse();
         await firstTransaction.CommitAsync();
         await waiting.WaitAsync(Released);
         await secondTransaction.CommitAsync();
@@ -100,6 +97,20 @@ public sealed class TransactionLockTests
     }
 
     private static string NewKey() => $"test:{Guid.CreateVersion7()}";
+
+    /// <summary>
+    /// Whether the server process is waiting for an advisory lock — what the database itself reports, so a call that is
+    /// only slow is never taken for one that is blocked.
+    /// </summary>
+    private static async Task<bool> WaitsOnAnAdvisoryLockAsync(int process)
+    {
+        await using var connection = new NpgsqlConnection(Conn);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT wait_event_type = 'Lock' AND wait_event = 'advisory' FROM pg_stat_activity WHERE pid = @pid", connection);
+        command.Parameters.AddWithValue("pid", process);
+        return await command.ExecuteScalarAsync() is true;
+    }
 
     /// <summary>Tries the key from another session, outside the pool, so the lock goes with the closed connection.</summary>
     private static async Task<bool> TryTakeElsewhereAsync(string key)

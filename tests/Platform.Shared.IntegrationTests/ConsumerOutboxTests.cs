@@ -24,9 +24,6 @@ namespace Platform.Shared.IntegrationTests;
 [TestFixture]
 public sealed class ConsumerOutboxTests
 {
-    // How long a stray event would take to arrive if it were going to; the broker round trip is milliseconds.
-    private static readonly TimeSpan StrayEventWindow = TimeSpan.FromSeconds(2);
-
     private readonly FinishedDeliveries _deliveries = new();
     private IHost _host = null!;
 
@@ -49,7 +46,13 @@ public sealed class ConsumerOutboxTests
         builder.Services.AddPlatformMassTransit<TestDbContext>(builder.Configuration, bus =>
         {
             bus.AddConsumer<CreateThingConsumer>();
-            bus.AddConsumer<ThingHappenedListener>();
+            // One message at a time, the next only after the last is acknowledged: the listener takes its queue in the
+            // order the broker holds it, so an event that arrives tells that everything queued before it has arrived.
+            bus.AddConsumer<ThingHappenedListener>().Endpoint(endpoint =>
+            {
+                endpoint.PrefetchCount = 1;
+                endpoint.ConcurrentMessageLimit = 1;
+            });
             bus.AddConsumer<CreateThingFaultRecorder>();
         });
         builder.Services.AddReceiveObserver(_ => _deliveries);
@@ -102,10 +105,14 @@ public sealed class ConsumerOutboxTests
         TestLog.Act("a consumer stores a thing with that id: it raises ThingHappened, then the insert fails");
         await Bus.Publish(new CreateThing(id));
 
-        TestLog.Assert("the consumer faults, and no ThingHappened ever reaches the broker");
+        TestLog.Assert("the consumer faults; a marker sent after it reaches the listener, and no ThingHappened came before it");
         (await Eventually.TrueAsync(() => CreateThingFaultRecorder.Faulted.ContainsKey(id))).Should().BeTrue();
-        (await Eventually.TrueAsync(() => ThingHappenedListener.Received.ContainsKey(id), StrayEventWindow))
-            .Should().BeFalse("an event must never announce a change that was not committed");
+        // An event published before the commit failed went to the broker before the fault: it is queued ahead of the
+        // marker, so once the marker has arrived, it would have arrived too.
+        var marker = GuidV7.NewGuid();
+        await Bus.Publish(new ThingHappenedIntegrationEvent { ThingId = marker });
+        (await Eventually.TrueAsync(() => ThingHappenedListener.Received.ContainsKey(marker))).Should().BeTrue();
+        ThingHappenedListener.Received.Should().NotContainKey(id, "an event must never announce a change that was not committed");
     }
 
     [Test]
