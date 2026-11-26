@@ -10,21 +10,29 @@ namespace Platform.Shared.Caching;
 /// </summary>
 public interface IPlatformCache
 {
-    /// <summary>Returns the cached value, or <c>default</c> when the key is absent.</summary>
+    /// <summary>
+    /// Returns the cached value, or <c>default</c> when the key is absent or holds an entry written in another shape of
+    /// the type (another version of it) or one that cannot be read.
+    /// </summary>
     Task<T?> GetAsync<T>(string key, CancellationToken ct = default);
 
-    /// <summary>Stores a value under the key, optionally expiring it after <paramref name="ttl"/>.</summary>
+    /// <summary>
+    /// Stores a value under the key, with the shape of <typeparamref name="T"/>, optionally expiring it after
+    /// <paramref name="ttl"/>.
+    /// </summary>
     Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns the cached value, or invokes <paramref name="factory"/>, caches its
-    /// result under the key (with <paramref name="ttl"/>), and returns it.
+    /// Returns the cached value, or invokes <paramref name="factory"/>, caches its result under the key (with
+    /// <paramref name="ttl"/>) and returns it. Where the source may find nothing, <typeparamref name="T"/> is nullable:
+    /// a <c>null</c> from the factory is returned and never cached, so what appears in the source later is seen at once.
     /// </summary>
     Task<T> GetOrSetAsync<T>(
         string key,
         Func<CancellationToken, Task<T>> factory,
         TimeSpan? ttl = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default)
+        where T : class?;
 
     /// <summary>Removes the key if present (no-op otherwise).</summary>
     Task RemoveAsync(string key, CancellationToken ct = default);

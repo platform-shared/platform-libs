@@ -30,6 +30,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
+- **A cached entry carries the shape of its type** — the JSON names and types of what it holds, nested types, a
+  collection's elements and an enum's members included, as a fingerprint read from the JSON policy's own contract:
+  a reader of another shape (another version of the service on the same Redis while a deployment rolls, or an entry
+  written before this version) takes it as a miss and goes to its source. A key no longer needs a version raised by
+  hand when a cached type changes.
+- **`GetOrSetAsync` never caches what its source did not find:** a `null` from the factory is returned and nothing is
+  written (before, the null was written and read back as a miss), so the read-through a service wrote by hand around
+  it is one call. `T` is a reference type, nullable where the source may find nothing — **breaking** for a value type.
 - **A deployment's own limit on a request's body stands:** Kestrel's own key, `Kestrel:Limits:MaxRequestBodySize`,
   sets the limit of every route, and the platform's 64 KB is its default — before, `AddPlatformWeb` overwrote the key.
   A route that declares its own limit keeps it either way.
@@ -44,6 +52,11 @@ All packages in this repository are versioned in lockstep (same version number).
   writes them below Information — a container's health check asks twice a minute; a failed one is an Error as before.
 - Every explicit line of the libraries is a `[LoggerMessage]` method (the cache, the cache's eviction, the save of a
   command, the error handler).
+
+### Fixed
+
+- **A cached entry that cannot be read is a miss,** logged as a Warning: before, the read threw and failed its caller,
+  whom the cache never may fail.
 
 ### Removed
 

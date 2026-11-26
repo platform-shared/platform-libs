@@ -80,6 +80,101 @@ public sealed class PlatformCacheTests
     }
 
     [Test]
+    public async Task GetOrSet_WhenTheSourceFindsNothing_ShouldCacheNothing()
+    {
+        TestLog.Arrange("an empty key and a source that finds nothing");
+        var cache = NewCache();
+        var key = $"goset-none:{Guid.NewGuid():N}";
+        var calls = 0;
+        Task<Payload?> FindsNothing(CancellationToken _)
+        {
+            calls++;
+            return Task.FromResult<Payload?>(null);
+        }
+
+        TestLog.Act("GetOrSet twice on the same key");
+        var first = await cache.GetOrSetAsync(key, FindsNothing);
+        var second = await cache.GetOrSetAsync(key, FindsNothing);
+
+        TestLog.Assert("nothing found, the source asked each time, nothing written under the key");
+        first.Should().BeNull();
+        second.Should().BeNull();
+        calls.Should().Be(2);
+        (await ConnectionMultiplexer.Connect(Conn).GetDatabase().KeyExistsAsync(key)).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task AnEntry_ShouldBeReadByAnotherInstance_OfTheSameShape()
+    {
+        var key = $"shape-same:{Guid.NewGuid():N}";
+        var value = new Payload(Guid.CreateVersion7(), "grace");
+        await NewCache().SetAsync(key, value);
+
+        (await NewCache().GetAsync<Payload>(key)).Should().Be(value);
+    }
+
+    [Test]
+    public async Task AnEntryWrittenWithAnotherField_ShouldBeAMissForItsNewShape()
+    {
+        var cache = NewCache();
+        var key = $"shape-field:{Guid.NewGuid():N}";
+        await cache.SetAsync(key, new Payload(Guid.CreateVersion7(), "heidi"));
+
+        (await cache.GetAsync<PayloadWithLevel>(key)).Should().BeNull();
+    }
+
+    [Test]
+    public async Task AnEntryWhoseNestedTypeChanged_ShouldBeAMiss()
+    {
+        var cache = NewCache();
+        var key = $"shape-nested:{Guid.NewGuid():N}";
+        await cache.SetAsync(key, new Order(Guid.CreateVersion7(), [new Line("ivan")]));
+
+        (await cache.GetAsync<OrderWithRankedLines>(key)).Should().BeNull();
+    }
+
+    [Test]
+    public async Task AnEntryWhoseEnumMembersChanged_ShouldBeAMiss()
+    {
+        var cache = NewCache();
+        var key = $"shape-enum:{Guid.NewGuid():N}";
+        await cache.SetAsync(key, new Painted(Colour.Red));
+
+        (await cache.GetAsync<RepaintedWith>(key)).Should().BeNull();
+    }
+
+    [TestCase("not json")]
+    [TestCase("[1, 2]")]
+    [TestCase("{\"id\": \"0197d6b4-1a2b-7c3d-8e4f-001122334455\", \"name\": \"written before shapes\"}")]
+    public async Task AnEntryThatCannotBeReadInItsShape_ShouldBeAMiss_NeverAFailure(string stored)
+    {
+        var key = $"shape-unreadable:{Guid.NewGuid():N}";
+        await ConnectionMultiplexer.Connect(Conn).GetDatabase().StringSetAsync(key, stored);
+
+        var read = async () => await NewCache().GetAsync<Payload>(key);
+
+        (await read.Should().NotThrowAsync()).Subject.Should().BeNull();
+    }
+
+    private sealed record PayloadWithLevel(Guid Id, string Name, int Level);
+
+    private sealed record Line(string Name);
+
+    private sealed record Order(Guid Id, List<Line> Lines);
+
+    private sealed record RankedLine(string Name, int Rank);
+
+    private sealed record OrderWithRankedLines(Guid Id, List<RankedLine> Lines);
+
+    private enum Colour { Red, Green }
+
+    private enum Recoloured { Red, Blue }
+
+    private sealed record Painted(Colour Colour);
+
+    private sealed record RepaintedWith(Recoloured Colour);
+
+    [Test]
     public async Task Remove_deletes_the_key()
     {
         var cache = NewCache();

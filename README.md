@@ -82,7 +82,7 @@ A container's health check, where the image has no shell and no HTTP tool: the i
 
 ### Cache and sessions
 
-Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `AddPlatformRedis` when Redis is required (a BFF's sessions); `AddPlatformRedisCache` when it is only a cache, best effort: a read is a miss, a write is skipped, each call is bounded by a timeout and a circuit breaker (Polly.Core). `IPlatformCache`, `CacheKey`, `ICacheEvictionCollector` (eviction after the commit).
+Both read `ConnectionStrings:redis` (a missing or empty one stops the start). `AddPlatformRedis` when Redis is required (a BFF's sessions); `AddPlatformRedisCache` when it is only a cache, best effort: a read is a miss, a write is skipped, each call is bounded by a timeout and a circuit breaker (Polly.Core). `IPlatformCache`, `CacheKey`, `ICacheEvictionCollector` (eviction after the commit). An entry carries the shape of the type it was written as (read from the JSON policy's contract): a reader of another shape — another version of the service on the same Redis — or of an entry it cannot read takes a miss, so a key needs no version raised by hand. `GetOrSetAsync` caches nothing its source did not find (a `null` from the factory, `T` nullable there).
 
 ### Security
 
