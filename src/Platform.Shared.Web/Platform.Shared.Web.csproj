@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Web</RootNamespace>
     <AssemblyName>Platform.Shared.Web</AssemblyName>
-    <Description>ASP.NET Core for a service: the error contract (ProblemDetails with errorCode, params and traceId), the request body's limit, health and readiness endpoints and a container's probe, rate limits, forwarded headers from trusted proxies only, request logging through Serilog with classified data masked, the JSON policy, the version endpoint, the deployment's environment file.</Description>
+    <Description>ASP.NET Core for a service: the error contract (ProblemDetails with errorCode, params and traceId), the request body's limit, health and readiness endpoints and a container's probe, rate limits, forwarded headers from trusted proxies only, request logging through Serilog with classified data masked, the JSON policy, an enum in a query bound by its name, the OpenAPI document, the version endpoint, the deployment's environment file.</Description>
     <PackageId>Platform.Shared.Web</PackageId>
   </PropertyGroup>
 
