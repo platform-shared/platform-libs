@@ -18,7 +18,7 @@ public interface IPlatformCache
 
     /// <summary>
     /// Stores a value under the key, with the shape of <typeparamref name="T"/>, optionally expiring it after
-    /// <paramref name="ttl"/>.
+    /// <paramref name="ttl"/> — a write: a read-through that began before it does not put its own value back.
     /// </summary>
     Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default);
 
@@ -26,6 +26,8 @@ public interface IPlatformCache
     /// Returns the cached value, or invokes <paramref name="factory"/>, caches its result under the key (with
     /// <paramref name="ttl"/>) and returns it. Where the source may find nothing, <typeparamref name="T"/> is nullable:
     /// a <c>null</c> from the factory is returned and never cached, so what appears in the source later is seen at once.
+    /// A write of the key (<see cref="SetAsync{T}"/>, <see cref="RemoveAsync"/>) while the factory ran leaves the result
+    /// returned but not cached: what the source answered before the write never outlives it.
     /// </summary>
     Task<T> GetOrSetAsync<T>(
         string key,
@@ -34,6 +36,8 @@ public interface IPlatformCache
         CancellationToken ct = default)
         where T : class?;
 
-    /// <summary>Removes the key if present (no-op otherwise).</summary>
+    /// <summary>
+    /// Removes the key if present — a write: a read-through that began before it does not put its value back.
+    /// </summary>
     Task RemoveAsync(string key, CancellationToken ct = default);
 }

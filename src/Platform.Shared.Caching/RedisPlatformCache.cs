@@ -20,6 +20,15 @@ namespace Platform.Shared.Caching;
 /// that cannot be read is a miss too.
 /// </para>
 /// <para>
+/// A read-through never puts back a value that a write — a removal or a set of the key — replaced while it read: every
+/// write moves the key's generation on, a read notes the generation with its miss, and caches what its source answered
+/// only if the generation is still the one it noted (one script, so nothing comes between the check and the write).
+/// Without it, a reader that asked its source before a write committed would cache the old value after the write's
+/// eviction, for the whole lifetime of the entry. The generation lives under the platform's own leading segment
+/// (<see cref="GenerationKey"/>) for <see cref="GenerationLifetime"/> after the last write; the scripts touch two keys,
+/// so the Redis is a single node, as the platform's is.
+/// </para>
+/// <para>
 /// A cache never fails its caller: when Redis is down or hangs, a read is a miss (the caller goes to its source)
 /// and a write or removal is skipped, each logged. Every Redis call is bounded by <see cref="OperationTimeout"/>,
 /// and after repeated failures Redis is not called at all for <see cref="BreakDuration"/> — so a hung Redis does
@@ -38,9 +47,50 @@ public sealed class RedisPlatformCache(
     /// <summary>How long Redis is bypassed once it has failed repeatedly.</summary>
     public static readonly TimeSpan BreakDuration = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// How long a key's generation outlives the last write of the key — far longer than a read-through takes between
+    /// asking its source and caching what it answered.
+    /// </summary>
+    public static readonly TimeSpan GenerationLifetime = TimeSpan.FromHours(1);
+
     // The names of a stored entry's two parts: the shape it was written in and the value.
     private const string EntryShape = "shape";
     private const string EntryValue = "value";
+
+    // A write: the entry stored (KEYS[1], ARGV[1], for ARGV[2] ms, 0 for no expiry), the generation moved on (KEYS[2],
+    // kept ARGV[3] ms).
+    private const string WriteScript = """
+        if tonumber(ARGV[2]) > 0 then
+          redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+        else
+          redis.call('SET', KEYS[1], ARGV[1])
+        end
+        redis.call('INCR', KEYS[2])
+        redis.call('PEXPIRE', KEYS[2], ARGV[3])
+        return 1
+        """;
+
+    // A removal: the entry deleted (KEYS[1]), the generation moved on (KEYS[2], kept ARGV[1] ms).
+    private const string RemoveScript = """
+        redis.call('DEL', KEYS[1])
+        redis.call('INCR', KEYS[2])
+        redis.call('PEXPIRE', KEYS[2], ARGV[1])
+        return 1
+        """;
+
+    // A read-through's fill: the entry stored (KEYS[1], ARGV[2], for ARGV[3] ms, 0 for no expiry) only while the
+    // generation (KEYS[2]) is still the one the read noted (ARGV[1], empty for none).
+    private const string FillScript = """
+        if (redis.call('GET', KEYS[2]) or '') ~= ARGV[1] then
+          return 0
+        end
+        if tonumber(ARGV[3]) > 0 then
+          redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+        else
+          redis.call('SET', KEYS[1], ARGV[2])
+        end
+        return 1
+        """;
 
     private readonly ResiliencePipeline _redis = new ResiliencePipelineBuilder()
         .AddCircuitBreaker(new CircuitBreakerStrategyOptions
@@ -74,6 +124,48 @@ public sealed class RedisPlatformCache(
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
         var stored = await RunAsync("read", key, db => db.StringGetAsync(key), RedisValue.Null, ct);
+        return FromStored<T>(key, stored);
+    }
+
+    public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
+    {
+        RedisValue[] arguments = [Serialize(value), Milliseconds(ttl), Milliseconds(GenerationLifetime)];
+        await RunAsync("write", key, db => RunScriptAsync(db, WriteScript, key, arguments), false, ct);
+    }
+
+    public async Task<T> GetOrSetAsync<T>(
+        string key,
+        Func<CancellationToken, Task<T>> factory,
+        TimeSpan? ttl = null,
+        CancellationToken ct = default)
+        where T : class?
+    {
+        // One round trip: the entry, and the generation of the key this read starts from.
+        var stored = await RunAsync<RedisValue[]?>(
+            "read", key, async db => await db.StringGetAsync(new RedisKey[] { key, GenerationKey(key) }), null, ct);
+        if (FromStored<T>(key, stored?[0] ?? RedisValue.Null) is { } cached)
+        {
+            return cached;
+        }
+
+        var value = await factory(ct);
+
+        // Cached only if no write came while the source was asked; with Redis unavailable, not tried at all.
+        if (value is not null && stored is not null)
+        {
+            var noted = stored[1].IsNull ? RedisValue.EmptyString : stored[1];
+            RedisValue[] arguments = [noted, Serialize(value), Milliseconds(ttl)];
+            await RunAsync("write", key, db => RunScriptAsync(db, FillScript, key, arguments), false, ct);
+        }
+
+        return value;
+    }
+
+    /// <summary>The key under which a key's generation is kept: the platform's own leading segment, never a service's.</summary>
+    public static string GenerationKey(string key) => CacheKey.Of("platform", "cache-generation", key);
+
+    private T? FromStored<T>(string key, RedisValue stored)
+    {
         if (stored.IsNullOrEmpty)
         {
             CacheLog.Miss(logger, key);
@@ -89,32 +181,14 @@ public sealed class RedisPlatformCache(
         return value;
     }
 
-    public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
+    private RedisValue Serialize<T>(T value) => JsonSerializer.Serialize(new Entry<T>(ShapeOf<T>(), value), serializerOptions);
+
+    private static long Milliseconds(TimeSpan? span) => span is { } value ? (long)value.TotalMilliseconds : 0;
+
+    private static async Task<bool> RunScriptAsync(IDatabase db, string script, string key, RedisValue[] arguments)
     {
-        var payload = JsonSerializer.Serialize(new Entry<T>(ShapeOf<T>(), value), serializerOptions);
-        await RunAsync("write", key, db => db.StringSetAsync(key, payload, ttl), false, ct);
-    }
-
-    public async Task<T> GetOrSetAsync<T>(
-        string key,
-        Func<CancellationToken, Task<T>> factory,
-        TimeSpan? ttl = null,
-        CancellationToken ct = default)
-        where T : class?
-    {
-        var cached = await GetAsync<T>(key, ct);
-        if (cached is not null)
-        {
-            return cached;
-        }
-
-        var value = await factory(ct);
-        if (value is not null)
-        {
-            await SetAsync(key, value, ttl, ct);
-        }
-
-        return value;
+        await db.ScriptEvaluateAsync(script, new RedisKey[] { key, GenerationKey(key) }, arguments);
+        return true;
     }
 
     private string ShapeOf<T>() => _shapes.GetOrAdd(typeof(T), type => CacheShape.Of(type, serializerOptions));
@@ -152,7 +226,10 @@ public sealed class RedisPlatformCache(
     }
 
     public async Task RemoveAsync(string key, CancellationToken ct = default)
-        => await RunAsync("removal", key, db => db.KeyDeleteAsync(key), false, ct);
+    {
+        RedisValue[] arguments = [Milliseconds(GenerationLifetime)];
+        await RunAsync("removal", key, db => RunScriptAsync(db, RemoveScript, key, arguments), false, ct);
+    }
 
     /// <summary>
     /// Runs one Redis command through the timeout and the circuit breaker; an unavailable Redis yields

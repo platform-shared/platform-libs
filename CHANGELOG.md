@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A read-through no longer puts back a value a write replaced while it read** (`Platform.Shared.Caching`): a reader
+  that asked its source before a write committed cached the old value after the write's eviction — for the whole
+  lifetime of the entry. Every write of a key (`SetAsync`, `RemoveAsync`) now moves the key's generation on, and
+  `GetOrSetAsync` caches what its source answered only if the generation is still the one its miss noted (one script:
+  nothing comes between the check and the write). The generation lives under the platform's own leading segment
+  (`RedisPlatformCache.GenerationKey`, `platform:cache-generation:{key}`) for `GenerationLifetime` (one hour) after the
+  last write; the scripts touch two keys, so the Redis is a single node. Nothing to change in a service.
+
 ## [1.29.0] - 2026-11-26
 
 The first release from the repository recreated with its history free of any product: every package is published

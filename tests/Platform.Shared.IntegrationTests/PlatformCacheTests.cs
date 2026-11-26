@@ -104,6 +104,62 @@ public sealed class PlatformCacheTests
     }
 
     [Test]
+    public async Task GetOrSet_AReadThatAWriteEvictedMidway_ShouldNotPutItsOldValueBack()
+    {
+        TestLog.Arrange("a reader that has read the old value from its source and not yet cached it");
+        var cache = NewCache();
+        var key = $"race-evict:{Guid.NewGuid():N}";
+        var (reading, read, release) = ReadBlockedMidway(cache, key, "old");
+        await read;
+
+        TestLog.Act("a write commits and evicts the key; then the reader goes on");
+        await cache.RemoveAsync(key);
+        release.SetResult();
+        var served = await reading;
+
+        TestLog.Assert("the reader is served what it read, but the cache keeps none of it: the next read goes to the source");
+        served.Name.Should().Be("old");
+        (await cache.GetAsync<Payload>(key)).Should().BeNull("an entry read before a write must not outlive the write");
+    }
+
+    [Test]
+    public async Task GetOrSet_AReadThatAWriteOverwroteMidway_ShouldLeaveTheWritersValue()
+    {
+        TestLog.Arrange("a reader that has read the old value from its source and not yet cached it");
+        var cache = NewCache();
+        var key = $"race-write:{Guid.NewGuid():N}";
+        var (reading, read, release) = ReadBlockedMidway(cache, key, "old");
+        await read;
+
+        TestLog.Act("a writer stores the new value; then the reader goes on");
+        await cache.SetAsync(key, new Payload(Guid.CreateVersion7(), "new"));
+        release.SetResult();
+        await reading;
+
+        TestLog.Assert("the writer's value stays");
+        (await cache.GetAsync<Payload>(key))!.Name.Should().Be("new");
+    }
+
+    /// <summary>
+    /// Starts a read-through whose source answers <paramref name="name"/> once released: <c>read</c> completes when the
+    /// source has been asked, the read goes on when <c>release</c> is set.
+    /// </summary>
+    private static (Task<Payload> Reading, Task Read, TaskCompletionSource Release) ReadBlockedMidway(
+        IPlatformCache cache, string key, string name)
+    {
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = cache.GetOrSetAsync(key, async _ =>
+        {
+            read.SetResult();
+            await release.Task;
+            return new Payload(Guid.CreateVersion7(), name);
+        });
+
+        return (reading, read.Task, release);
+    }
+
+    [Test]
     public async Task AnEntry_ShouldBeReadByAnotherInstance_OfTheSameShape()
     {
         var key = $"shape-same:{Guid.NewGuid():N}";
