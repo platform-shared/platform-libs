@@ -200,7 +200,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
     private string SignIdentityToken(AuthorizationGrant grant)
     {
-        var now = DateTimeOffset.UtcNow;
+        // The real clock: the client under test checks the identity token's times against it.
+        var now = TimeProvider.System.GetUtcNow();
         var header = Encode(new { alg = "RS256", typ = "JWT", kid = SigningKeyId });
         var payload = Encode(new
         {

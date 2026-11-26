@@ -20,16 +20,9 @@ namespace Platform.Shared.Infrastructure.Persistence;
 /// circular dependency: the Bus Outbox's scoped publish endpoint depends on the DbContext,
 /// which in turn is configured with this interceptor.
 /// </summary>
-public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
+public sealed class DomainEventDispatcherInterceptor(
+    IServiceProvider serviceProvider, IDomainEventMapper mapper, TimeProvider time) : SaveChangesInterceptor
 {
-    private readonly IServiceProvider _serviceProvider;
-    private readonly IDomainEventMapper _mapper;
-
-    public DomainEventDispatcherInterceptor(IServiceProvider serviceProvider, IDomainEventMapper mapper)
-    {
-        _serviceProvider = serviceProvider;
-        _mapper = mapper;
-    }
 
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
@@ -53,7 +46,7 @@ public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
             return intResult;
         }
 
-        var publishEndpoint = _serviceProvider.GetRequiredService<IPublishEndpoint>();
+        var publishEndpoint = serviceProvider.GetRequiredService<IPublishEndpoint>();
 
         foreach (var entry in aggregates)
         {
@@ -63,7 +56,7 @@ public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
 
             foreach (var domainEvent in events)
             {
-                var integrationEvent = _mapper.Map(domainEvent);
+                var integrationEvent = mapper.Map(domainEvent);
                 if (integrationEvent is null)
                 {
                     continue;
@@ -72,7 +65,7 @@ public sealed class DomainEventDispatcherInterceptor : SaveChangesInterceptor
                 integrationEvent = integrationEvent with
                 {
                     EventId = GuidV7.NewGuid(),
-                    OccurredAtUtc = DateTime.UtcNow,
+                    OccurredAtUtc = time.GetUtcNow().UtcDateTime,
                     TraceId = Activity.Current?.TraceId.ToString() ?? string.Empty,
                     CorrelationId = aggregateId
                 };

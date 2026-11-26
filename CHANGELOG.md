@@ -41,6 +41,10 @@ All packages in this repository are versioned in lockstep (same version number).
 - **`GetOrSetAsync` never caches what its source did not find:** a `null` from the factory is returned and nothing is
   written (before, the null was written and read back as a miss), so the read-through a service wrote by hand around
   it is one call. `T` is a reference type, nullable where the source may find nothing — **breaking** for a value type.
+- **The time comes from `TimeProvider`:** the audit and soft-delete stamps, an event's `OccurredAtUtc` and the
+  outbox's age read the registered clock (`TimeProvider.System` unless a service or a test registers another before
+  the platform's registrations), so a test can fix the time it checks. `Eventually` measures its wait with a monotonic
+  stopwatch. **Breaking** for a code that constructs a platform interceptor itself: it passes the clock.
 - **A service that only consumes gets the inbox, and no outbox to poll:** `AddPlatformMassTransitConsumers<TContext>`
   takes the service's database for the transactional inbox — a redelivered message is consumed once — and leaves the bus
   outbox out, with its delivery service and readiness check. Before, it took no database, so a redelivered message was
@@ -102,6 +106,9 @@ What a service changes when it moves to this version — the first two its build
 - A configuration drops what the platform now maps: an aggregate root's `builder.Property<uint>("xmin").IsRowVersion()`
   and the `HasMaxLength(100)` of `CreatedBy` / `UpdatedBy` (the migration's model stays the same: EF reports no
   pending change).
+- A test that constructs a platform interceptor (`AuditableInterceptor`, `SoftDeleteInterceptor`,
+  `DomainEventDispatcherInterceptor`) passes a `TimeProvider`; a service's own code that takes the current time takes
+  the registered `TimeProvider` too.
 - A test asserting a list of problems with `BeEmpty` uses `ShouldBeNone()`; a test host's requests from an edge proxy's
   address come from `AddPlatformTestRemoteAddress`.
 

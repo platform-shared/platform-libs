@@ -106,6 +106,16 @@ internal sealed class StubCurrentUser(string? userId) : ICurrentUserProvider
     public string? CurrentUserId => userId;
 }
 
+/// <summary>A clock that always tells one time — whole seconds, so the database keeps it exactly.</summary>
+internal sealed class FixedTime(DateTime utc) : TimeProvider
+{
+    public static readonly FixedTime Morning = new(new DateTime(2030, 1, 2, 9, 30, 0, DateTimeKind.Utc));
+
+    public DateTime UtcNow => utc;
+
+    public override DateTimeOffset GetUtcNow() => new(utc);
+}
+
 /// <summary>Records which stateful entities the StateHistoryInterceptor handed to the writer.</summary>
 internal sealed class RecordingStateHistoryWriter : IStateHistoryWriter
 {

@@ -50,6 +50,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **In-memory DB for tests** — use Testcontainers (real PostgreSQL container); no EF Core InMemory or SQLite
 
 ## Architectural Rules
+- **Time:** the current time comes from the registered `TimeProvider` (`TimeProvider.System` unless a service or a test registers its own first) — never `DateTime.UtcNow`, which the shared checks ban in code; an elapsed wait is a `Stopwatch`
 - **The database:** PostgreSQL 17+ (the stack runs 18.3), every database UTF-8 and collated by the built-in `C.UTF-8` provider — `MigrateWithAdvisoryLock` checks it (`PlatformDatabase`) and a service does not start on another; a language's order is a column's own ICU collation, in its migration. Tests: `TestPostgres.Builder()`, `TestImages` (the stack's versions)
 - **Settings:** every section a registration reads has a settings class bound with `IOptions`, validated with `Validate(…)` messages that name the key, and `ValidateOnStart` — a missing or invalid value stops the start; no silent fallback (`localhost`) in code. A service's `appsettings.json` holds only the product's behaviour; a deployment's environment (addresses, connection strings, secrets, keys) comes from its environment file (`UsePlatformEnvironmentFile`)
 - **Clean Architecture:** Domain → Application → Infrastructure → API. Domain depends on nothing except `Platform.Shared.Kernel`

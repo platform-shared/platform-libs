@@ -107,7 +107,7 @@ public sealed class SaveChangesBehaviorTests
             }
 
             TestLog.Act("a command that only raises an event on it — no field changes");
-            await using (var ctx = TestDb.Create(Conn, new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper())))
+            await using (var ctx = TestDb.Create(Conn, new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper(), TimeProvider.System)))
             {
                 var loaded = await ctx.EventfulAggregates.SingleAsync(a => a.Id == aggregate.Id);
                 await RunAsync(ctx, () =>
@@ -151,10 +151,10 @@ public sealed class SaveChangesBehaviorTests
             var options = new DbContextOptionsBuilder<TestDbContext>()
                 .UsePlatformNpgsql(Conn)
                 .AddInterceptors(
-                    new AuditableInterceptor(new StubCurrentUser("someone")),
-                    new SoftDeleteInterceptor(),
+                    new AuditableInterceptor(new StubCurrentUser("someone"), TimeProvider.System),
+                    new SoftDeleteInterceptor(TimeProvider.System),
                     new StateHistoryInterceptor(new RecordingStateHistoryWriter()),
-                    new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper()))
+                    new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper(), TimeProvider.System))
                 .LogTo(_ => detections++, [CoreEventId.DetectChangesStarting], LogLevel.Debug)
                 .Options;
             await using var counted = new TestDbContext(options);
@@ -188,7 +188,7 @@ public sealed class SaveChangesBehaviorTests
     {
         TestLog.Arrange("an auditable entity saved by one user");
         var thing = new AuditableThing(Guid.CreateVersion7(), "before");
-        await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("creator"))))
+        await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("creator"), FixedTime.Morning)))
         {
             ctx.Add(thing);
             await ctx.SaveChangesAsync();
@@ -201,7 +201,8 @@ public sealed class SaveChangesBehaviorTests
         }
 
         TestLog.Act("another user renames it by a command");
-        await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("editor"))))
+        await using (var ctx = TestDb.Create(
+            Conn, new AuditableInterceptor(new StubCurrentUser("editor"), new FixedTime(FixedTime.Morning.UtcNow.AddHours(1)))))
         {
             var loaded = await ctx.AuditableThings.SingleAsync(t => t.Id == thing.Id);
             await RunAsync(ctx, () =>
@@ -229,7 +230,7 @@ public sealed class SaveChangesBehaviorTests
             await ctx.SaveChangesAsync();
         }
 
-        await using (var ctx = TestDb.Create(Conn, new SoftDeleteInterceptor()))
+        await using (var ctx = TestDb.Create(Conn, new SoftDeleteInterceptor(TimeProvider.System)))
         {
             var loaded = await ctx.SoftDeletableThings.SingleAsync(t => t.Id == thing.Id);
             await RunAsync(ctx, () =>

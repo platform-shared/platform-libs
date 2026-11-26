@@ -2,6 +2,7 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Infrastructure.Persistence;
@@ -77,6 +78,8 @@ public static class MassTransitExtensions
     {
         BusTracing.Register(services);
         AddBrokerOptions(services, configuration);
+        // The clock the events are stamped by and the outbox's age is measured with.
+        services.TryAddSingleton(TimeProvider.System);
 
         services.AddMassTransit(x =>
         {

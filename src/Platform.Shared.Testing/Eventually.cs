@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Platform.Shared.Testing;
 
 /// <summary>
@@ -17,8 +19,10 @@ public static class Eventually
 
     public static async Task<bool> TrueAsync(Func<Task<bool>> condition, TimeSpan? timeout = null)
     {
-        var deadline = DateTime.UtcNow + (timeout ?? DefaultTimeout);
-        while (DateTime.UtcNow < deadline)
+        // Elapsed time, not the time of day: a monotonic stopwatch, which a clock's change cannot shift.
+        var limit = timeout ?? DefaultTimeout;
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < limit)
         {
             if (await condition())
             {

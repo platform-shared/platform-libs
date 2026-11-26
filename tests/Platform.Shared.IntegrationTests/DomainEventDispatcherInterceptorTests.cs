@@ -36,7 +36,7 @@ public sealed class DomainEventDispatcherInterceptorTests
         try
         {
             TestLog.Arrange("an aggregate that raised a domain event; a mapper to an integration event");
-            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper());
+            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper(), FixedTime.Morning);
             var aggregate = EventfulAggregate.CreateAndRaise("x");
 
             TestLog.Act("save it");
@@ -54,6 +54,7 @@ public sealed class DomainEventDispatcherInterceptorTests
             published.ThingId.Should().Be(aggregate.Id);
             published.CorrelationId.Should().Be(aggregate.Id, "the envelope correlation id is the aggregate id");
             published.EventId.Should().NotBe(Guid.Empty, "the interceptor fills the envelope");
+            published.OccurredAtUtc.Should().Be(FixedTime.Morning.UtcNow, "an event occurs at the clock's time");
 
             aggregate.DomainEvents.Should().BeEmpty("domain events are cleared after dispatch");
         }
@@ -74,7 +75,7 @@ public sealed class DomainEventDispatcherInterceptorTests
         {
             TestLog.Arrange("the activity ASP.NET starts for a request (continuing the caller's traceparent)");
             using var request = new Activity("incoming-request").SetIdFormat(ActivityIdFormat.W3C).Start();
-            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper());
+            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper(), TimeProvider.System);
 
             TestLog.Act("save an aggregate that raised a domain event");
             await using (var ctx = TestDb.Create(Conn, interceptor))
@@ -103,7 +104,7 @@ public sealed class DomainEventDispatcherInterceptorTests
         await harness.Start();
         try
         {
-            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper());
+            var interceptor = new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper(), TimeProvider.System);
 
             await using (var ctx = TestDb.Create(Conn, interceptor))
             {

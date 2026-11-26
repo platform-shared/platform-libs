@@ -18,7 +18,8 @@ namespace Platform.Shared.Messaging;
 /// are not lost. A delivered event leaves the table, so every row is undelivered. The query runs on a probe
 /// connection of its own, like the database check.
 /// </summary>
-internal sealed class OutboxReadinessCheck<TContext>(IServiceScopeFactory scopes, IOptions<OutboxReadinessOptions> options)
+internal sealed class OutboxReadinessCheck<TContext>(
+    IServiceScopeFactory scopes, IOptions<OutboxReadinessOptions> options, TimeProvider time)
     : IHealthCheck
     where TContext : DbContext
 {
@@ -32,7 +33,7 @@ internal sealed class OutboxReadinessCheck<TContext>(IServiceScopeFactory scopes
             return HealthCheckResult.Healthy();
         }
 
-        var age = DateTime.UtcNow - oldest;
+        var age = time.GetUtcNow().UtcDateTime - oldest;
         return age > options.Value.MaxAge
             ? HealthCheckResult.Degraded($"The oldest undelivered event has waited {age:g}.")
             : HealthCheckResult.Healthy();

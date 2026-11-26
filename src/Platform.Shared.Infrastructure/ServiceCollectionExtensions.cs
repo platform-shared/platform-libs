@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Diagnostics;
@@ -26,6 +27,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddPlatformInfrastructure(
         this IServiceCollection services)
     {
+        // The clock the interceptors stamp by; a test replaces it with its own.
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<AuditableInterceptor>();
         services.AddScoped<SoftDeleteInterceptor>();
         services.AddScoped<StateHistoryInterceptor>();
