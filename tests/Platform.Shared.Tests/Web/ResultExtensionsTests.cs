@@ -5,16 +5,14 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
-using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// Verifies <see cref="ResultExtensions.ToProblem(Result, HttpContext)"/> maps a typed Result/Error to
+/// Verifies <see cref="Platform.Shared.Web.ResultExtensions.ToProblem(Platform.Shared.Kernel.Primitives.Result, Microsoft.AspNetCore.Http.HttpContext)"/> maps a typed Result/Error to
 /// the SAME ProblemDetails envelope the exception handler produces: the HTTP status implied by the
 /// error's <see cref="DomainErrorKind"/>, plus errorCode + traceId + params. This is the primary error
 /// path for endpoints that return a Result (e.g. a state change of an aggregate), not a thrown exception.

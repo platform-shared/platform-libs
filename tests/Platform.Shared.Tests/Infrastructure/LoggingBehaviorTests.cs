@@ -6,14 +6,13 @@ using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Kernel.Diagnostics;
-using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Tests.Infrastructure;
 
 /// <summary>
 /// The levels <see cref="LoggingBehavior{TRequest, TResponse}"/> logs at: the entry at Debug; the exit of a command at
 /// Information and of a query at Debug; a request slower than the threshold as a Warning; a refusal through the
-/// <see cref="Result"/> a request returns as a Warning naming its codes; and a request that throws with a Debug line
+/// <see cref="Platform.Shared.Kernel.Primitives.Result"/> a request returns as a Warning naming its codes; and a request that throws with a Debug line
 /// only — its host (the HTTP error handler, the bus, the scheduler) writes the failure once, a rejection as a Warning
 /// and a fault as an Error with its stack.
 /// </summary>

@@ -78,6 +78,9 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 Conventional Commits, single line: `type(scope): description`; the scope is the package or area (`kernel`, `web`, `caching`, `messaging`, `infrastructure`, …), `deps` for package bumps, `release` for a version cut. No body, no co-author trailer.
 
 ## Build
+The libraries build under their own shared checks: the root `Directory.Build.props` / `.targets` import
+`src/Platform.Shared.Build/build/*` from the source (and reference its banned-API analyzer), `src/Directory.Build.props`
+imports the root's first; `tests/Platform.Shared.Build.Fixtures` stays outside — its projects break the rules on purpose.
 ```bash
 dotnet restore
 dotnet build

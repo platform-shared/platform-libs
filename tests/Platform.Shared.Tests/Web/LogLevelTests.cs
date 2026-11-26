@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -94,7 +95,7 @@ public sealed class LogLevelTests
             .Which.Level.Should().Be(level);
     }
 
-    private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage());
+    private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture));
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
     {

@@ -1,0 +1,10 @@
+<Project>
+  <!-- The platform's shared checks hold the libraries too: imported here from their source (Platform.Shared.Build),
+       which a repository of the platform gets as that package. -->
+  <Import Project="$(MSBuildThisFileDirectory)src/Platform.Shared.Build/build/Platform.Shared.Build.props" />
+
+  <!-- The package brings its banned-API analyzer along; imported from the source, it is referenced here. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Platform.Shared.Build'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

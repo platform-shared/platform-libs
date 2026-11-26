@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Platform.Shared.Kernel;
 
 namespace Platform.Shared.Infrastructure.Persistence;
 

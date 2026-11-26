@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Web;
 

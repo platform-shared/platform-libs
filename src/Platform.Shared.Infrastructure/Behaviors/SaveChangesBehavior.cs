@@ -1,8 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Platform.Shared.Kernel.Abstractions;
-using Platform.Shared.Kernel.Domain;
 
 namespace Platform.Shared.Infrastructure.Behaviors;
 

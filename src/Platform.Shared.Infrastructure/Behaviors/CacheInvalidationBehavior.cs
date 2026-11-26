@@ -1,7 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Platform.Shared.Caching;
-using Platform.Shared.Kernel.Abstractions;
 
 namespace Platform.Shared.Infrastructure.Behaviors;
 

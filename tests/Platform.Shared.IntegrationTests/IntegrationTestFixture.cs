@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Platform.Shared.Testing;
 using Testcontainers.PostgreSql;

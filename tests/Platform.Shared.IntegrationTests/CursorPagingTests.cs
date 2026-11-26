@@ -1,7 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
 using FluentValidation;
-using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Paging;

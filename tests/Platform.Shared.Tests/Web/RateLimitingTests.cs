@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -29,10 +29,10 @@ public class RateLimitingTests
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["RateLimiting:PermitLimit"] = permitLimit.ToString(),
-                ["RateLimiting:WindowSeconds"] = windowSeconds.ToString(),
-                ["RateLimiting:ReadPermitLimit"] = readPermitLimit.ToString(),
-                ["RateLimiting:ReadWindowSeconds"] = windowSeconds.ToString()
+                ["RateLimiting:PermitLimit"] = permitLimit.ToString(CultureInfo.InvariantCulture),
+                ["RateLimiting:WindowSeconds"] = windowSeconds.ToString(CultureInfo.InvariantCulture),
+                ["RateLimiting:ReadPermitLimit"] = readPermitLimit.ToString(CultureInfo.InvariantCulture),
+                ["RateLimiting:ReadWindowSeconds"] = windowSeconds.ToString(CultureInfo.InvariantCulture)
             })
             .Build();
 

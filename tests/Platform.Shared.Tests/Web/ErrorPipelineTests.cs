@@ -13,7 +13,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
-using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
 

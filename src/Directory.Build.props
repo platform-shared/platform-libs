@@ -1,4 +1,7 @@
 <Project>
+  <!-- The repository's own first: the platform's shared checks. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
   <!-- Every package of the libraries carries the libraries' icon: an IDE's package manager shows it beside the name. -->
   <PropertyGroup>
     <PackageIcon>package-icon.png</PackageIcon>

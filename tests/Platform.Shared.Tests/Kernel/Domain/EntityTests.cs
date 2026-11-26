@@ -1,6 +1,5 @@
 using FluentAssertions;
 using NUnit.Framework;
-using Platform.Shared.Kernel;
 
 namespace Platform.Shared.Tests.Kernel.Domain;
 

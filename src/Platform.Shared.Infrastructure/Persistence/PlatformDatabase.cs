@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -44,7 +45,7 @@ public static class PlatformDatabase
             using (var version = connection.CreateCommand())
             {
                 version.CommandText = "SELECT current_setting('server_version_num')::int";
-                var number = Convert.ToInt32(version.ExecuteScalar());
+                var number = Convert.ToInt32(version.ExecuteScalar(), CultureInfo.InvariantCulture);
                 if (number < MinimumServerVersion)
                 {
                     throw new InvalidOperationException(

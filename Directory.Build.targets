@@ -1,0 +1,3 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)src/Platform.Shared.Build/build/Platform.Shared.Build.targets" />
+</Project>

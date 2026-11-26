@@ -41,6 +41,12 @@ All packages in this repository are versioned in lockstep (same version number).
 - **`GetOrSetAsync` never caches what its source did not find:** a `null` from the factory is returned and nothing is
   written (before, the null was written and read back as a miss), so the read-through a service wrote by hand around
   it is one call. `T` is a reference type, nullable where the source may find nothing — **breaking** for a value type.
+- **The libraries build under their own shared checks:** every project of this repository — the packages and their
+  tests — imports `Platform.Shared.Build` from its source (`Directory.Build.props` / `.targets` at the root), as a
+  repository of the platform references the package: analyzers as errors, the banned APIs, the reference checks.
+  What it found is fixed: unused `using` directives, a culture-dependent conversion and console sink, a logging
+  argument computed when its level is off, the identity stand-in's authorization code taken from a random id (now
+  random bytes — a code is a secret, not a key), broken `cref`s in tests.
 - **The time comes from `TimeProvider`:** the audit and soft-delete stamps, an event's `OccurredAtUtc` and the
   outbox's age read the registered clock (`TimeProvider.System` unless a service or a test registers another before
   the platform's registrations), so a test can fix the time it checks. `Eventually` measures its wait with a monotonic

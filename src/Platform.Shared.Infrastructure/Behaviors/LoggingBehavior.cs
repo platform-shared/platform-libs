@@ -3,7 +3,6 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
-using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Infrastructure.Behaviors;
 
@@ -47,7 +46,13 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
         }
         catch (Exception ex)
         {
-            RequestLog.Threw(logger, requestName, stopwatch.ElapsedMilliseconds, ex.GetType().Name);
+            // The name of what was thrown is read only when the line is written (Debug is off in production).
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                var thrown = ex.GetType().Name;
+                RequestLog.Threw(logger, requestName, stopwatch.ElapsedMilliseconds, thrown);
+            }
+
             throw;
         }
 

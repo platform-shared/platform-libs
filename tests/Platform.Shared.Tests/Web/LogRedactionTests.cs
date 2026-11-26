@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -12,7 +13,7 @@ using Serilog.Events;
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// The platform logging (<see cref="LoggingExtensions.UsePlatformSerilog"/>) as Serilog receives it: personal data
+/// The platform logging (<see cref="Platform.Shared.Web.LoggingExtensions.UsePlatformSerilog(Microsoft.AspNetCore.Builder.WebApplicationBuilder)"/>) as Serilog receives it: personal data
 /// marked on a log method arrives masked, in the message and in the property; every other line still arrives, at the
 /// levels Serilog's own configuration sets, with the scope's properties.
 /// </summary>
@@ -37,10 +38,11 @@ public sealed partial class LogRedactionTests
         var capture = new CapturingSink();
         await using var app = Build(capture);
 
-        SentConfirmation(app.Services.GetRequiredService<ILogger<LogRedactionTests>>(), Email);
+        var logger = app.Services.GetRequiredService<ILogger<LogRedactionTests>>();
+        SentConfirmation(logger, Email);
 
         var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text == SentTemplate).Which;
-        line.RenderMessage().Should().Contain(MaskingRedactor.Mask).And.NotContain(Email);
+        line.RenderMessage(CultureInfo.InvariantCulture).Should().Contain(MaskingRedactor.Mask).And.NotContain(Email);
         line.Properties["Email"].Should().BeOfType<ScalarValue>().Which.Value.Should().Be(MaskingRedactor.Mask);
         capture.Events.Should().NotContain(e => e.Properties.Values.Any(v => v.ToString().Contains(Email)));
     }
@@ -54,10 +56,10 @@ public sealed partial class LogRedactionTests
 
         using (logger.BeginScope(new Dictionary<string, object> { ["Job"] = "token-pruning" }))
         {
-            logger.LogInformation("A plain line with {Value}", 42);
+            PlainLine(logger, 42);
         }
 
-        var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text == "A plain line with {Value}").Which;
+        var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text == PlainTemplate).Which;
         line.Properties.Should().ContainKeys("Application", "Job");
     }
 
@@ -65,6 +67,11 @@ public sealed partial class LogRedactionTests
 
     [LoggerMessage(Level = LogLevel.Information, Message = SentTemplate)]
     private static partial void SentConfirmation(ILogger logger, [PersonalData] string email);
+
+    private const string PlainTemplate = "A plain line with {Value}";
+
+    [LoggerMessage(Level = LogLevel.Information, Message = PlainTemplate)]
+    private static partial void PlainLine(ILogger logger, int value);
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?>? settings = null)
     {

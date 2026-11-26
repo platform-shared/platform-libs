@@ -12,7 +12,7 @@ using Platform.Shared.Web;
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// Verifies <see cref="VersionExtensions.MapPlatformVersion"/> exposes GET /version with
+/// Verifies <see cref="Platform.Shared.Web.VersionExtensions.MapPlatformVersion(Microsoft.AspNetCore.Builder.WebApplication, string)"/> exposes GET /version with
 /// the expected payload, and that informational-version parsing splits the git commit.
 /// </summary>
 [TestFixture]

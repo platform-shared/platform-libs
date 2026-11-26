@@ -1,10 +1,7 @@
 using System.Diagnostics;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Platform.Shared.Kernel.Domain;
-using Platform.Shared.Kernel.Primitives;
 
 namespace Platform.Shared.Infrastructure.Persistence;
 

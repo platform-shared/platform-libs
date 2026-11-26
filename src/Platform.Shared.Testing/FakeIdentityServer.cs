@@ -139,7 +139,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         // The account has already signed in: the code goes straight back to the client.
         _app.MapGet("/connect/authorize", (HttpRequest request) =>
         {
-            var code = Guid.NewGuid().ToString("N");
+            // A code is a secret, not a key: random bytes, as a real authority issues it.
+            var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             _grants[code] = new AuthorizationGrant(request.Query["client_id"].ToString(), request.Query["nonce"].ToString());
 
             var state = Uri.EscapeDataString(request.Query["state"].ToString());
