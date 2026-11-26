@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-11-26
+
+The first release from the repository recreated with its history free of any product: every package is published
+anew. **Breaking** changes are marked below; what a service changes to take this version is under *Upgrade notes*.
+
 ### Added
 
 - **`IUserContext.RequireUserId()`** — the one reading of the caller's account id: the token's subject as a `Guid`,
@@ -602,7 +607,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...HEAD
+[1.29.0]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/platform-shared/platform-libs/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/platform-shared/platform-libs/compare/v1.25.0...v1.26.0
