@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Storage</RootNamespace>
     <AssemblyName>Platform.Shared.Storage</AssemblyName>
-    <Description>S3-compatible object storage through the AWS S3 SDK: the service's buckets created at start, objects written, read with their type and ETag, removed by prefix</Description>
+    <Description>S3-compatible object storage through the AWS S3 SDK: the service's buckets created at start, objects written, read with their type and ETag, removed by prefix.</Description>
     <PackageId>Platform.Shared.Storage</PackageId>
   </PropertyGroup>
 
