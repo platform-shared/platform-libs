@@ -9,7 +9,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy; the list contract (`Paging`); `ITransientFailureClassifier`, `UpstreamException` | None |
 | `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
 | `Platform.Shared.Validation` | The list rules for an application layer's validators, without ASP.NET | Kernel, FluentValidation |
-| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory, SoftDelete), base configurations, MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, Quartz |
+| `Platform.Shared.Infrastructure` | EF Core interceptors (Audit, Outbox, StateHistory, SoftDelete), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, Quartz |
 | `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, `/version` | Kernel, ASP.NET Core |
 | `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, MassTransit |
@@ -50,7 +50,7 @@ An enum in a query is declared `EnumName<T>`: only a member's exact name binds, 
 
 ### The database
 
-`AddPlatformDbContext(configuration)` — the database `ConnectionStrings:Default` names; a missing or empty one stops the start, naming the key — and `UsePlatformNpgsql(connectionString)` (every name in snake_case; a design-time factory calls it too). `MigrateWithAdvisoryLock` runs the migrations under a lock held on one connection, after `PlatformDatabase` checks the database: UTF-8 and the built-in `C.UTF-8` collation (PostgreSQL 17+), or the service does not start. `Database.LockForTransactionAsync(key)` takes a transaction-level lock for "find or create".
+`AddPlatformDbContext(configuration)` — the database `ConnectionStrings:Default` names; a missing or empty one stops the start, naming the key — and `UsePlatformNpgsql(connectionString)` (every name in snake_case; a design-time factory calls it too). `MigrateWithAdvisoryLock` runs the migrations under a lock held on one connection, after `PlatformDatabase` checks the database: UTF-8 and the built-in `C.UTF-8` collation (PostgreSQL 17+), or the service does not start. `Database.LockForTransactionAsync(key)` takes a transaction-level lock for "find or create". `UsePlatformNpgsql` maps by itself, as an EF Core convention, what every model needs (`PlatformMapping`): each aggregate root's optimistic concurrency on PostgreSQL's `xmin` — a save of a row changed since it was read fails — and the bound of an auditable entity's `CreatedBy` / `UpdatedBy`; no entity's configuration repeats them. A command's save looks for its changes once (`SaveChangesBehavior`), and the interceptors set what they stamp through the entity's entry.
 
 ### Settings
 

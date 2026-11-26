@@ -3,7 +3,9 @@ using MassTransit;
 using MassTransit.Testing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure.Behaviors;
@@ -123,6 +125,124 @@ public sealed class SaveChangesBehaviorTests
         {
             await harness.Stop();
         }
+    }
+
+    [Test]
+    public async Task ACommand_ShouldLookForItsChangesOnce_ThroughEveryPlatformInterceptor()
+    {
+        await using var provider = new ServiceCollection()
+            .AddLogging(logging => logging.AddPlatformTestLogging())
+            .AddMassTransitTestHarness()
+            .BuildServiceProvider();
+        var harness = provider.GetRequiredService<ITestHarness>();
+        await harness.Start();
+        try
+        {
+            TestLog.Arrange("a saved auditable entity and aggregate; a context with every platform interceptor, counting EF's change detection");
+            var thing = new AuditableThing(Guid.CreateVersion7(), "before");
+            var aggregate = EventfulAggregate.CreateSilent("before");
+            await using (var ctx = TestDb.Create(Conn))
+            {
+                ctx.AddRange(thing, aggregate);
+                await ctx.SaveChangesAsync();
+            }
+
+            var detections = 0;
+            var options = new DbContextOptionsBuilder<TestDbContext>()
+                .UsePlatformNpgsql(Conn)
+                .AddInterceptors(
+                    new AuditableInterceptor(new StubCurrentUser("someone")),
+                    new SoftDeleteInterceptor(),
+                    new StateHistoryInterceptor(new RecordingStateHistoryWriter()),
+                    new DomainEventDispatcherInterceptor(provider, new TestDomainEventMapper()))
+                .LogTo(_ => detections++, [CoreEventId.DetectChangesStarting], LogLevel.Debug)
+                .Options;
+            await using var counted = new TestDbContext(options);
+            var loadedThing = await counted.AuditableThings.SingleAsync(t => t.Id == thing.Id);
+            var loadedAggregate = await counted.EventfulAggregates.SingleAsync(a => a.Id == aggregate.Id);
+            detections = 0;
+
+            TestLog.Act("a command that changes both and raises an event");
+            await RunAsync(counted, () =>
+            {
+                loadedThing.Rename("after");
+                loadedAggregate.Rename("after");
+                loadedAggregate.Raise();
+                return Task.CompletedTask;
+            });
+
+            TestLog.Assert("EF looked for the changes once, and they are saved");
+            detections.Should().Be(1);
+            await using var fresh = TestDb.Create(Conn);
+            (await fresh.AuditableThings.SingleAsync(t => t.Id == thing.Id)).Name.Should().Be("after");
+            (await fresh.EventfulAggregates.SingleAsync(a => a.Id == aggregate.Id)).Name.Should().Be("after");
+        }
+        finally
+        {
+            await harness.Stop();
+        }
+    }
+
+    [Test]
+    public async Task AChangeSavedByACommand_ShouldCarryItsAuditStamp()
+    {
+        TestLog.Arrange("an auditable entity saved by one user");
+        var thing = new AuditableThing(Guid.CreateVersion7(), "before");
+        await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("creator"))))
+        {
+            ctx.Add(thing);
+            await ctx.SaveChangesAsync();
+        }
+
+        DateTime created;
+        await using (var ctx = TestDb.Create(Conn))
+        {
+            created = (await ctx.AuditableThings.SingleAsync(t => t.Id == thing.Id)).UpdatedAtUtc;
+        }
+
+        TestLog.Act("another user renames it by a command");
+        await using (var ctx = TestDb.Create(Conn, new AuditableInterceptor(new StubCurrentUser("editor"))))
+        {
+            var loaded = await ctx.AuditableThings.SingleAsync(t => t.Id == thing.Id);
+            await RunAsync(ctx, () =>
+            {
+                loaded.Rename("after");
+                return Task.CompletedTask;
+            });
+        }
+
+        TestLog.Assert("the stamp of the change is saved with it");
+        await using var fresh = TestDb.Create(Conn);
+        var saved = await fresh.AuditableThings.SingleAsync(t => t.Id == thing.Id);
+        saved.UpdatedBy.Should().Be("editor");
+        saved.UpdatedAtUtc.Should().BeAfter(created);
+        saved.CreatedBy.Should().Be("creator");
+    }
+
+    [Test]
+    public async Task ADeletionByACommand_ShouldKeepTheRow_MarkedDeleted()
+    {
+        var thing = new SoftDeletableThing(Guid.CreateVersion7(), "to delete");
+        await using (var ctx = TestDb.Create(Conn))
+        {
+            ctx.Add(thing);
+            await ctx.SaveChangesAsync();
+        }
+
+        await using (var ctx = TestDb.Create(Conn, new SoftDeleteInterceptor()))
+        {
+            var loaded = await ctx.SoftDeletableThings.SingleAsync(t => t.Id == thing.Id);
+            await RunAsync(ctx, () =>
+            {
+                ctx.Remove(loaded);
+                return Task.CompletedTask;
+            });
+        }
+
+        await using var fresh = TestDb.Create(Conn);
+        var saved = await fresh.SoftDeletableThings.IgnoreQueryFilters().SingleAsync(t => t.Id == thing.Id);
+        saved.IsDeleted.Should().BeTrue();
+        saved.DeletedAtUtc.Should().NotBeNull();
     }
 
     private static Task<Unit> RunAsync(TestDbContext ctx, Func<Task> handler) =>

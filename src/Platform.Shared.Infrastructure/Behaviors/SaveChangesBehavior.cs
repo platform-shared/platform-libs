@@ -46,21 +46,38 @@ public sealed class SaveChangesBehavior<TRequest, TResponse>(
         return response;
     }
 
+    /// <summary>
+    /// Looks for the command's changes once, then saves with EF's own detection off: every read of the change tracker
+    /// below — here and in each interceptor — and the save itself would otherwise compare every tracked entity with its
+    /// snapshot again (seven times a command). What an interceptor changes during the save it sets through the
+    /// entity's entry, which EF sees without looking.
+    /// </summary>
     private async Task SaveAsync(CancellationToken ct)
     {
-        var changed = dbContext.ChangeTracker.Entries()
-            .Count(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
-        var raisedEvents = dbContext.ChangeTracker.Entries<AggregateRoot<Guid>>()
-            .Any(e => e.Entity.DomainEvents.Count > 0);
-
-        if (changed == 0 && !raisedEvents)
+        var tracker = dbContext.ChangeTracker;
+        tracker.DetectChanges();
+        var detecting = tracker.AutoDetectChangesEnabled;
+        tracker.AutoDetectChangesEnabled = false;
+        try
         {
-            return;
+            var changed = tracker.Entries()
+                .Count(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+            var raisedEvents = tracker.Entries<AggregateRoot<Guid>>()
+                .Any(e => e.Entity.DomainEvents.Count > 0);
+
+            if (changed == 0 && !raisedEvents)
+            {
+                return;
+            }
+
+            await dbContext.SaveChangesAsync(ct);
+
+            PersistenceLog.Persisted(logger, changed, typeof(TRequest).Name);
         }
-
-        await dbContext.SaveChangesAsync(ct);
-
-        PersistenceLog.Persisted(logger, changed, typeof(TRequest).Name);
+        finally
+        {
+            tracker.AutoDetectChangesEnabled = detecting;
+        }
     }
 }
 

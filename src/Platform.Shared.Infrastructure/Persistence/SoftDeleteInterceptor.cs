@@ -27,9 +27,10 @@ public sealed class SoftDeleteInterceptor : SaveChangesInterceptor
                 continue;
             }
 
+            // Through the entry, so the save writes it even when EF does not look for changes again.
             entry.State = EntityState.Modified;
-            entry.Entity.IsDeleted = true;
-            entry.Entity.DeletedAtUtc = DateTime.UtcNow;
+            entry.Property(nameof(ISoftDeletable.IsDeleted)).CurrentValue = true;
+            entry.Property(nameof(ISoftDeletable.DeletedAtUtc)).CurrentValue = DateTime.UtcNow;
         }
 
         return base.SavingChangesAsync(eventData, result, ct);

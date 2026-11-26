@@ -38,6 +38,14 @@ All packages in this repository are versioned in lockstep (same version number).
 - **`GetOrSetAsync` never caches what its source did not find:** a `null` from the factory is returned and nothing is
   written (before, the null was written and read back as a miss), so the read-through a service wrote by hand around
   it is one call. `T` is a reference type, nullable where the source may find nothing — **breaking** for a value type.
+- **Every aggregate's optimistic concurrency is the platform's mapping:** `UsePlatformNpgsql` brings an EF Core
+  convention (`PlatformMapping`) that gives each aggregate root PostgreSQL's `xmin` as its concurrency token and bounds
+  an auditable entity's `CreatedBy` / `UpdatedBy` — an aggregate whose configuration forgot `xmin` lost the second of
+  two concurrent changes without a word. A configuration that maps the same keeps it; it is no longer needed.
+- **A command's save looks for its changes once:** `SaveChangesBehavior` runs EF's change detection one time and
+  saves with it off — every read of the change tracker (its own and each interceptor's) and the save had compared every
+  tracked entity with its snapshot again, seven times a command. The audit and soft-delete interceptors set what they
+  stamp through the entity's entry, which the save writes without looking.
 - **A deployment's own limit on a request's body stands:** Kestrel's own key, `Kestrel:Limits:MaxRequestBodySize`,
   sets the limit of every route, and the platform's 64 KB is its default — before, `AddPlatformWeb` overwrote the key.
   A route that declares its own limit keeps it either way.
@@ -60,6 +68,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Removed
 
+- `BaseEntityTypeConfiguration`: no service used it, and it named the columns by hand over the snake_case convention;
+  what it mapped (`xmin`) the platform's convention maps. **Breaking** for a configuration that derived from it.
 - `StorageBuckets` and `StorageFolders`: a service names its own buckets and folders, which it passes to
   `AddPlatformObjectStorage`. **Breaking** for a service that used their constants.
 

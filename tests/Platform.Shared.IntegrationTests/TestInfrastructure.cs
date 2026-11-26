@@ -82,6 +82,8 @@ internal sealed class EventfulAggregate : AggregateRoot<Guid>
 
     /// <summary>Raises the event without changing any field.</summary>
     public void Raise() => AddDomainEvent(new ThingHappened(Id));
+
+    public void Rename(string name) => Name = name;
 }
 
 /// <summary>A row of a feed: a group it belongs to (a conversation, say) and a name it can be sorted by.</summary>

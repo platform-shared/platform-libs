@@ -6,7 +6,8 @@ namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
 /// Automatically sets audit fields (CreatedAtUtc, CreatedBy, UpdatedAtUtc, UpdatedBy)
-/// on entities implementing IAuditable during SaveChanges.
+/// on entities implementing IAuditable during SaveChanges. Each is set through the entity's entry, so the save
+/// writes it even when EF does not look for changes again (a command's save looks once, before it).
 /// </summary>
 public sealed class AuditableInterceptor : SaveChangesInterceptor
 {
@@ -35,14 +36,14 @@ public sealed class AuditableInterceptor : SaveChangesInterceptor
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entry.Entity.CreatedAtUtc = now;
-                    entry.Entity.CreatedBy = userId;
-                    entry.Entity.UpdatedAtUtc = now;
-                    entry.Entity.UpdatedBy = userId;
+                    entry.Property(nameof(IAuditable.CreatedAtUtc)).CurrentValue = now;
+                    entry.Property(nameof(IAuditable.CreatedBy)).CurrentValue = userId;
+                    entry.Property(nameof(IAuditable.UpdatedAtUtc)).CurrentValue = now;
+                    entry.Property(nameof(IAuditable.UpdatedBy)).CurrentValue = userId;
                     break;
                 case EntityState.Modified:
-                    entry.Entity.UpdatedAtUtc = now;
-                    entry.Entity.UpdatedBy = userId;
+                    entry.Property(nameof(IAuditable.UpdatedAtUtc)).CurrentValue = now;
+                    entry.Property(nameof(IAuditable.UpdatedBy)).CurrentValue = userId;
                     break;
             }
         }
