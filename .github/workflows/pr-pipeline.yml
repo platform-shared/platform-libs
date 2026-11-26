@@ -18,7 +18,21 @@ jobs:
     # A fixed image, moved on deliberately (ubuntu-latest switches under us).
     runs-on: ubuntu-24.04
     steps:
+      # The whole history: gitleaks below reads the commits this run checks.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # gitleaks over the commits this run checks, run once: the platform's text rules, from their source here, extend
+      # this repository's .gitleaks.toml, which extends gitleaks' own. The image is pinned by digest.
+      - name: Secrets and the platform's text rules (gitleaks)
+        env:
+          # A pull request's commits against its base; a push's own commits.
+          RANGE: ${{ github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || format('{0}..{1}', github.event.before, github.sha) }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --config src/Platform.Shared.Build/gitleaks/platform.toml --redact --no-banner --log-opts="$RANGE"
 
       # The SDK global.json names: the runner image carries newer ones, which would build with other analyzers.
       - uses: actions/setup-dotnet@v6

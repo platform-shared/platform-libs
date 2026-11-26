@@ -1,0 +1,8 @@
+# gitleaks: its own rules, with one exception - the platform's text rules are written here, and their own file names
+# what they forbid (src/Platform.Shared.Build/gitleaks/platform.toml). A real secret never enters this repository.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The platform's text rules, which name what they forbid"
+paths = ['''^src/Platform\.Shared\.Build/gitleaks/platform\.toml$''']
