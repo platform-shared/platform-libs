@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-11-26
+
+A fix of the cache's read-through; a service takes the version as it is.
+
 ### Fixed
 
 - **A read-through no longer puts back a value a write replaced while it read** (`Platform.Shared.Caching`): a reader
@@ -18,6 +22,11 @@ All packages in this repository are versioned in lockstep (same version number).
   nothing comes between the check and the write). The generation lives under the platform's own leading segment
   (`RedisPlatformCache.GenerationKey`, `platform:cache-generation:{key}`) for `GenerationLifetime` (one hour) after the
   last write; the scripts touch two keys, so the Redis is a single node. Nothing to change in a service.
+
+### Changed
+
+- **The packages are built with the one SDK `global.json` pins** (10.0.404), locally and in CI: the runner image also
+  carries a newer SDK, which built 1.29.0 — its analyzers differ from the ones a developer runs.
 
 ## [1.29.0] - 2026-11-26
 
@@ -617,7 +626,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...HEAD
+[1.30.0]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/platform-shared/platform-libs/compare/v1.26.0...v1.27.0
