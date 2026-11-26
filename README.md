@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/mark-dark.svg">
+    <img alt="" src=".github/assets/mark-light.svg" width="96" height="96">
+  </picture>
+</p>
+
 # Platform Shared Libraries
 
 Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blocks, interceptors, and helpers for .NET microservices. They provide capabilities, never domain features, and know no product. Published as NuGet packages to GitHub Packages with lockstep versioning.

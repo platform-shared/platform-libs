@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96">
+  <title>Platform.Shared mark (Layers), for light backgrounds</title>
+  <rect x="3" y="3" width="18" height="4.5" rx="2.25" fill="#D97706"/>
+  <g fill="none" stroke="#14151A" stroke-width="2">
+    <rect x="4" y="9.75" width="16" height="3.5" rx="1.75"/>
+    <rect x="4" y="16.5" width="16" height="3.5" rx="1.75"/>
+  </g>
+</svg>
