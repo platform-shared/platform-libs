@@ -13,7 +13,7 @@ namespace Platform.Shared.Web;
 /// Rate limiting of the API. A global limiter applies a fixed window to the /api paths, keyed by the
 /// authenticated user id (the client IP for anonymous calls): writes (POST/PUT/PATCH/DELETE) and reads (GET/HEAD) each
 /// have their own limit and are counted apart, so a burst of searches never eats the writes' budget. A rejection is a
-/// 429 problem with Retry-After. Limits come from configuration (never hardcoded — spec assumption #4).
+/// 429 problem with Retry-After. Limits come from configuration, never from code.
 /// </summary>
 public static class RateLimitingExtensions
 {
