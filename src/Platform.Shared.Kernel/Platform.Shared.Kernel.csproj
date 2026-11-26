@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Kernel</RootNamespace>
     <AssemblyName>Platform.Shared.Kernel</AssemblyName>
-    <Description>DDD building blocks: Entity, AggregateRoot, ValueObject, Result, DomainEvent</Description>
+    <Description>DDD building blocks for a service's domain: Entity, AggregateRoot, ValueObject, domain events, Result and typed domain errors, UUIDv7 ids; the platform's one JSON policy; the list contract (cursor and offset pages, sorts, limits); the rule of a public address. No dependencies.</Description>
     <PackageId>Platform.Shared.Kernel</PackageId>
   </PropertyGroup>
 

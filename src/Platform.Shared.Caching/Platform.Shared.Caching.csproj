@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Caching</RootNamespace>
     <AssemblyName>Platform.Shared.Caching</AssemblyName>
-    <Description>Shared Redis plumbing: one pooled connection, IDistributedCache wiring, and a typed read-through cache helper</Description>
+    <Description>Redis for a service: a required store (sessions) or a best-effort cache with a timeout and a circuit breaker; a typed read-through cache that caches neither a miss nor a value a write replaced while it was read, entries that carry their type's shape, eviction after the commit.</Description>
     <PackageId>Platform.Shared.Caching</PackageId>
   </PropertyGroup>
 

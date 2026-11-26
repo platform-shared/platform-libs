@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Testing</RootNamespace>
     <AssemblyName>Platform.Shared.Testing</AssemblyName>
-    <Description>Test-only helpers for the services' integration tests: the step log (TestLog), quiet test-host logging, waiting for an asynchronous outcome, an OpenID Connect authority stand-in (FakeIdentityServer), an unreachable broker (TestBroker), the one PostgreSQL image of every test (TestPostgres), the object storage (TestObjectStorage), the list checks (ListChecks), the containers, settings and header sign-in of a service's test host, the schema checks, who may call each route (RouteAccess), the assertion of a list of problems (ShouldBeNone), the address a test host's requests come from. Referenced by test projects only, never by a service.</Description>
+    <Description>Test-only helpers for the services' integration tests: the step log (TestLog), quiet test-host logging, waiting for an asynchronous outcome, an OpenID Connect authority stand-in (FakeIdentityServer), an unreachable broker (TestBroker), the pinned images of the infrastructure (TestImages), a PostgreSQL created as the platform's (TestPostgres), the object storage (TestObjectStorage), the list checks (ListChecks), the containers, settings and header sign-in of a service's test host, the schema checks, who may call each route (RouteAccess), the assertion of a list of problems (ShouldBeNone), the address a test host's requests come from. Referenced by test projects only, never by a service.</Description>
     <PackageId>Platform.Shared.Testing</PackageId>
   </PropertyGroup>
 

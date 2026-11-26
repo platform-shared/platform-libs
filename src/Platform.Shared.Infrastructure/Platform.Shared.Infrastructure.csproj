@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Infrastructure</RootNamespace>
     <AssemblyName>Platform.Shared.Infrastructure</AssemblyName>
-    <Description>EF Core interceptors, base configurations, migration helpers</Description>
+    <Description>EF Core and MediatR for a service: the database's registration and its check at start, migrations under a lock, the platform's mapping (snake_case names, xmin on every aggregate root, the audit columns), the interceptors (audit, soft delete, state history, domain events to the outbox), the pipeline behaviors (logging, validation, eviction after the commit, one save per command), lists read by cursor and by page, transaction locks, scheduled jobs on Quartz.NET.</Description>
     <PackageId>Platform.Shared.Infrastructure</PackageId>
   </PropertyGroup>
   <ItemGroup>

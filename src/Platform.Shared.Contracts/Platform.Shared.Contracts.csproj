@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Contracts</RootNamespace>
     <AssemblyName>Platform.Shared.Contracts</AssemblyName>
-    <Description>RabbitMQ integration event contracts</Description>
+    <Description>The generic envelope of an integration event (IntegrationEvent: its id, time, trace and correlation ids); a product's own events derive from it in a package of their own.</Description>
     <PackageId>Platform.Shared.Contracts</PackageId>
   </PropertyGroup>
 

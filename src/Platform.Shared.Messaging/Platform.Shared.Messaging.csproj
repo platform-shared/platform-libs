@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Messaging</RootNamespace>
     <AssemblyName>Platform.Shared.Messaging</AssemblyName>
-    <Description>MassTransit/RabbitMQ configuration helpers, ConsumerDefinition base, message headers</Description>
+    <Description>MassTransit on RabbitMQ for a service: the EF Core outbox and the consumer inbox, an entry for a service that only consumes, retries from the settings, the trace carried across the broker, the platform's JSON policy.</Description>
     <PackageId>Platform.Shared.Messaging</PackageId>
   </PropertyGroup>
 

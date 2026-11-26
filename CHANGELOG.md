@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every package's description says what it gives now** — the text a package manager shows: those of Infrastructure,
+  Messaging and Contracts named parts that are gone, and the others had fallen behind what they hold.
+
 ## [1.30.0] - 2026-11-26
 
 A fix of the cache's read-through; a service takes the version as it is.

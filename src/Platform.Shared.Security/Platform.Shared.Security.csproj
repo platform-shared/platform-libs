@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Security</RootNamespace>
     <AssemblyName>Platform.Shared.Security</AssemblyName>
-    <Description>Auth primitives: IUserContext, platform.admin authorization handler, JWT configuration helpers</Description>
+    <Description>Authentication and authorization for a service: local JWT validation against the configured authority, every route closed unless it allows anonymous callers, the caller's id (IUserContext.RequireUserId), the one reading of a token's scopes, the admin policy.</Description>
     <PackageId>Platform.Shared.Security</PackageId>
   </PropertyGroup>
 
