@@ -3,9 +3,14 @@ name: PR Pipeline
 on:
   pull_request:
     branches: [main]
+  # This repository works on main directly: a change reaches it by a push, so the checks run on each push as well.
+  push:
+    branches: [main]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A pull request's newer run replaces its older one. A push's run checks that push's own commits, which no later run
+  # reads again, so it never waits in a shared group, where GitHub cancels a pending run for the next one.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:

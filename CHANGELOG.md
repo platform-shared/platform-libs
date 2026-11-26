@@ -13,6 +13,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **Every package's description says what it gives now** — the text a package manager shows: those of Infrastructure,
   Messaging and Contracts named parts that are gone, and the others had fallen behind what they hold.
+- **The checks run on every push to `main`,** where the libraries' changes land: the build under the shared checks, the
+  format gate and the tests. The pipeline ran on pull requests alone, which this repository does not take, so a change
+  was first built and tested by its release.
 
 ## [1.30.0] - 2026-11-26
 

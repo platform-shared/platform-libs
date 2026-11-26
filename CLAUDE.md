@@ -18,7 +18,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - **Resilience:** Polly.Core (the Redis cache's timeout and circuit breaker)
 - **Scheduling:** Quartz.NET 4 (Apache 2.0) — a persistent, clustered store in the service's database
 - **Testing:** NUnit 4, FluentAssertions 7.2.2, Testcontainers (PostgreSQL, Redis, RabbitMQ), `Microsoft.Extensions.Diagnostics.Testing` (`FakeLogger`)
-- **CI/CD:** GitHub Actions → NuGet push to GitHub Packages (lockstep versioning), then the version's release page on GitHub from its `CHANGELOG.md` section (a tag without one publishes nothing)
+- **CI/CD:** GitHub Actions — the checks (the build under the shared checks, the format gate, the tests) on every push to `main`, where this repository works, and on a pull request (`pr-pipeline.yml`); a `v*` tag → NuGet push to GitHub Packages (lockstep versioning), then the version's release page on GitHub from its `CHANGELOG.md` section (a tag without one publishes nothing)
 - **License-pinned — do NOT upgrade:** MassTransit 8.3.4, MediatR 12.4.1, FluentAssertions 7.2.2, AWSSDK.S3 3.7.412
 
 ## Libraries & Dependencies
