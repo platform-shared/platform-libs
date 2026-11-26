@@ -27,6 +27,7 @@ public sealed class ConsumerOutboxTests
     // How long a stray event would take to arrive if it were going to; the broker round trip is milliseconds.
     private static readonly TimeSpan StrayEventWindow = TimeSpan.FromSeconds(2);
 
+    private readonly FinishedDeliveries _deliveries = new();
     private IHost _host = null!;
 
     [OneTimeSetUp]
@@ -51,6 +52,7 @@ public sealed class ConsumerOutboxTests
             bus.AddConsumer<ThingHappenedListener>();
             bus.AddConsumer<CreateThingFaultRecorder>();
         });
+        builder.Services.AddReceiveObserver(_ => _deliveries);
         builder.Services.AddPlatformDbContext<TestDbContext>(builder.Configuration);
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
 
@@ -117,10 +119,10 @@ public sealed class ConsumerOutboxTests
         await Bus.Publish(new CreateThing(id), context => context.MessageId = messageId);
         await Bus.Publish(new CreateThing(id), context => context.MessageId = messageId);
 
-        TestLog.Assert("the consumer runs once and ThingHappened is published once");
-        (await Eventually.TrueAsync(() => ThingHappenedListener.Received.ContainsKey(id))).Should().BeTrue();
-        await Task.Delay(StrayEventWindow);
+        TestLog.Assert("once both deliveries are done, the consumer has run once — so ThingHappened is published once");
+        (await Eventually.TrueAsync(() => _deliveries.Done(messageId) == 2)).Should().BeTrue();
         CreateThingConsumer.Runs[id].Should().Be(1, "the second delivery is recognised by its message id");
+        (await Eventually.TrueAsync(() => ThingHappenedListener.Received.ContainsKey(id))).Should().BeTrue();
         ThingHappenedListener.Received[id].Should().Be(1);
     }
 }

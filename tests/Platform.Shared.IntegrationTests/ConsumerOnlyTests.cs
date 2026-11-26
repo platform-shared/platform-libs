@@ -20,9 +20,7 @@ namespace Platform.Shared.IntegrationTests;
 [TestFixture]
 public sealed class ConsumerOnlyTests
 {
-    // How long a second run would take to come if it were going to; the broker round trip is milliseconds.
-    private static readonly TimeSpan SecondRunWindow = TimeSpan.FromSeconds(2);
-
+    private readonly FinishedDeliveries _deliveries = new();
     private IHost _host = null!;
 
     [OneTimeSetUp]
@@ -38,6 +36,7 @@ public sealed class ConsumerOnlyTests
         builder.Services.AddPlatformInfrastructure();
         builder.Services.AddScoped<ICurrentUserProvider>(_ => new StubCurrentUser(null));
         builder.Services.AddPlatformMassTransitConsumers<TestDbContext>(builder.Configuration, bus => bus.AddConsumer<RecordNoteConsumer>());
+        builder.Services.AddReceiveObserver(_ => _deliveries);
         builder.Services.AddPlatformDbContext<TestDbContext>(builder.Configuration);
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
 
@@ -67,9 +66,8 @@ public sealed class ConsumerOnlyTests
         await bus.Publish(new RecordNote(note), context => context.MessageId = messageId);
         await bus.Publish(new RecordNote(note), context => context.MessageId = messageId);
 
-        TestLog.Assert("the consumer ran once: the second delivery is recognised by its message id");
-        (await Eventually.TrueAsync(() => RecordNoteConsumer.Runs.ContainsKey(note))).Should().BeTrue();
-        await Task.Delay(SecondRunWindow);
+        TestLog.Assert("once both deliveries are done, the consumer has run once: the second is recognised by its message id");
+        (await Eventually.TrueAsync(() => _deliveries.Done(messageId) == 2)).Should().BeTrue();
         RecordNoteConsumer.Runs[note].Should().Be(1);
     }
 
