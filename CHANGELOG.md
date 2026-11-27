@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.33.0] - 2026-11-27
+
+Access taken away ends at once: a backend-for-frontend ends every session of an account, its sign-out ends the identity
+provider's sign-in too, and an expired token is refused within seconds. A process with no database consumes from the
+bus, and every consumed message leaves a line. **Breaking** for a backend-for-frontend (its sessions' store and a new
+setting); a service takes the version as it is.
+
 ### Added
 
 - **An account's sessions end at once** (`Platform.Shared.Bff`): `BffAccountSessions.EndAllAsync(accountId)` deletes
@@ -719,7 +726,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...HEAD
+[1.33.0]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...v1.30.0
