@@ -183,10 +183,12 @@ public sealed class BffTests
     [Test]
     public async Task ParallelCallsOfASessionWhoseTokenIsDue_ShouldRefreshItOnce()
     {
-        TestLog.Arrange("a session whose access token is due");
+        TestLog.Arrange("a session whose access token is due; the token a refresh brings lives on");
         _host.Identity.AccessTokenLifetime = TimeSpan.FromSeconds(1);
         using var browser = _host.Browser();
         await BffTestHost.SignInAsync(browser);
+        // A refreshed token due at once would rightly be refreshed again by a call arriving after the first refresh.
+        _host.Identity.AccessTokenLifetime = TimeSpan.FromHours(1);
 
         TestLog.Act("a page makes twenty API calls at once");
         var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => browser.GetApiAsync("api/echo")));
