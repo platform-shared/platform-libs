@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-11-27
+
+A new package for a backend-for-frontend, and every package's description brought up to date; a service takes the
+version as it is.
+
 ### Added
 
 - **`Platform.Shared.Bff` — a backend-for-frontend's mechanics in one package** (`AddPlatformBff`, `UsePlatformBff`,
@@ -21,11 +26,11 @@ All packages in this repository are versioned in lockstep (same version number).
   name and whether it requires an admin (`BffApplication`); its own routes and endpoints stay its own.
 - **An access token's expiry is never guessed:** a token response without `expires_in` takes the access token's own
   `exp`; with neither, the sign-in or the refresh fails as the identity provider's fault (502
-  `General.UpstreamFailure`) — the BFFs assumed five minutes.
+  `General.UpstreamFailure`), never a default lifetime assumed.
 - **One refresh per session in flight:** the parallel requests of a page whose access token is due await the one refresh
   the first started (a task per session, removed when it ends, whatever the outcome; run in a scope of its own, so the
   first request ending ends it for no one). Each refresh mints a new refresh token: one at a time, the session keeps the
-  only one a sign-out has to revoke. The BFFs locked a semaphore per session, whose removal could race.
+  only one a sign-out has to revoke.
 - `FakeIdentityServer.OmitExpiresIn` (`Platform.Shared.Testing`): the token endpoint names no `expires_in`, as the
   protocol allows.
 
@@ -656,7 +661,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/platform-shared/platform-libs/compare/v1.27.0...v1.28.0
