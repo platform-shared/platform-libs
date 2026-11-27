@@ -9,6 +9,52 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **An account's sessions end at once** (`Platform.Shared.Bff`): `BffAccountSessions.EndAllAsync(accountId)` deletes
+  every session of an account — each is kept under its account too — and writes how many ended; the next request of any
+  of them is a 401. A backend-for-frontend calls it when it learns from its events that the identity provider took the
+  account's access away. Ending sessions already gone changes nothing.
+- **Sign-out ends the identity provider's sign-in too** (`Platform.Shared.Bff`, OpenID Connect RP-Initiated Logout):
+  `/logout` deletes the session, revokes its refresh token and sends the browser to the provider's end session
+  endpoint, which sends it back to `/signout-callback-oidc` and on to the app. The provider's own sign-in outlived the
+  session before: "sign in" after "sign out" in the same browser went through without the password. The new setting
+  `Bff:PostLogoutRedirectUri` names the way back. With the provider out of reach the session ends all the same, and the
+  browser goes to the app's root with `?signOutError=Bff.SignOutIncomplete`, a Warning written: the app tells the user
+  the provider's sign-in is still open.
+- **A process with no database consumes from the bus** (`Platform.Shared.Messaging`,
+  `AddPlatformMassTransitConsumers(configuration, …)`): the platform's JSON policy, queue names, retries and trace, and
+  no inbox — its consumers must give the same result however many times they run.
+- **One line for every consumed message** (`Platform.Shared.Messaging`), as for every HTTP request: the message's type,
+  its id and how long it took, under the trace of whatever published it, at Information — a Warning past
+  `SlowRequests:Threshold`; category `Platform.Shared.Messaging.ConsumeLog`. A consumer that writes nothing of its own
+  shows in a trace now.
+- `FakeIdentityServer` (`Platform.Shared.Testing`): the end session endpoint (`EndSessionRequests`), an authorization
+  answered with an error (`AuthorizationError`), a refresh held until a test lets it through (`RefreshGate`).
+
+### Changed
+
+- **An expired access token is refused after 30 seconds, not five minutes** (`Platform.Shared.Security`,
+  `PlatformAuthOptions.ClockSkew`): the services took JwtBearer's default allowance for drifting clocks, which doubled
+  the time a revoked access (a ban, a taken role) still got through.
+- **A refused sign-in leads to the app, naming why** (`Platform.Shared.Bff`): `/signin-oidc` answers an error from the
+  provider — an account the app refuses, say — with the app's root and `?signInError=Bff.SignInDenied` (or
+  `Bff.SignInFailed`), and a Warning naming the provider's error; the browser was left on a bare error page.
+- **A refresh never brings a session back** (`Platform.Shared.Bff`): its new tokens replace the session only while it
+  exists, so one signed out or ended while the refresh ran stays ended.
+
+### Upgrade notes
+
+- **Breaking:** `ISessionStore` keeps the sessions under `{application}:sessions:` with an index per account; the old
+  entries are not read, so everyone signs in again once. `DeleteAsync` takes the session; `ReplaceAsync` and
+  `DeleteAccountSessionsAsync` are new.
+- **Breaking:** a BFF needs `Bff:PostLogoutRedirectUri` — its public address with the path `/signout-callback-oidc`,
+  registered at the identity provider as the client's post-logout address — and the provider's end session endpoint.
+  `Bff:RedirectUri` must end with `/signin-oidc` (it always had to; a start now says so). `/logout` answers a redirect:
+  the app signs out by a navigation (a form's POST), not a script's call.
+- A service of the bus logs one line per consumed message at Information; a service that wants them quieter sets the
+  level of `Platform.Shared.Messaging.ConsumeLog`.
+
 ## [1.32.0] - 2026-11-27
 
 A test helper for an error answer; a service takes the version as it is.
