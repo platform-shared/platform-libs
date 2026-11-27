@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
@@ -11,9 +10,10 @@ namespace Platform.Shared.Bff;
 /// The token lifecycle: the silent refresh (when the access token nears expiry) and the revocation at sign-out, through
 /// the OpenIddict client against the identity provider's token and revocation endpoints.
 /// </summary>
-public sealed class TokenService(
+internal sealed class TokenService(
     OpenIddictClientService clientService,
     ISessionStore sessionStore,
+    SessionRefreshes refreshes,
     IOptions<BffOptions> options,
     TimeProvider clock,
     ILogger<TokenService> logger) : ITokenService
@@ -21,51 +21,34 @@ public sealed class TokenService(
     /// <summary>The dependency an upstream failure names.</summary>
     public const string IdentityDependency = "identity";
 
-    // Per-session locks guard against the refresh-token rotation race: two parallel
-    // requests with an expiring access token must not both refresh (OpenIddict
-    // refresh tokens are single-use; a double refresh invalidates one of them).
-    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new();
+    public async Task<string?> GetFreshAccessTokenAsync(BffSession session, CancellationToken ct = default) =>
+        IsFresh(session) ? session.AccessToken : await refreshes.RefreshAsync(session, ct);
 
-    public async Task<string?> GetFreshAccessTokenAsync(BffSession session, CancellationToken ct = default)
+    /// <summary>
+    /// The refresh <see cref="SessionRefreshes"/> runs, once per session in flight: the stored session read again — a
+    /// refresh that ended a moment ago left it fresh —, refreshed and stored. No request's cancellation: it serves them all.
+    /// </summary>
+    internal async Task<string?> RefreshStoredAsync(BffSession session)
     {
-        if (IsFresh(session))
+        var current = await sessionStore.GetAsync(session.StoreKey, CancellationToken.None);
+        if (current is null)
         {
-            return session.AccessToken;
+            return null;
         }
 
-        var gate = Locks.GetOrAdd(session.SessionId, _ => new SemaphoreSlim(1, 1));
-        await gate.WaitAsync(ct);
-        try
+        if (IsFresh(current))
         {
-            // Re-read inside the lock: another request may have already refreshed.
-            var current = await sessionStore.GetAsync(session.StoreKey, ct);
-            if (current is null)
-            {
-                return null;
-            }
-
-            if (IsFresh(current))
-            {
-                return current.AccessToken;
-            }
-
-            var refreshed = await RefreshAsync(current, ct);
-            if (refreshed is null)
-            {
-                return null;
-            }
-
-            await sessionStore.SaveAsync(refreshed, ct);
-            return refreshed.AccessToken;
+            return current.AccessToken;
         }
-        finally
+
+        var refreshed = await RefreshAsync(current, CancellationToken.None);
+        if (refreshed is null)
         {
-            gate.Release();
-            if (gate.CurrentCount == 1)
-            {
-                Locks.TryRemove(session.SessionId, out _);
-            }
+            return null;
         }
+
+        await sessionStore.SaveAsync(refreshed, CancellationToken.None);
+        return refreshed.AccessToken;
     }
 
     public async Task RevokeAsync(BffSession session, CancellationToken ct = default)

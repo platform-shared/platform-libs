@@ -22,6 +22,10 @@ All packages in this repository are versioned in lockstep (same version number).
 - **An access token's expiry is never guessed:** a token response without `expires_in` takes the access token's own
   `exp`; with neither, the sign-in or the refresh fails as the identity provider's fault (502
   `General.UpstreamFailure`) — the BFFs assumed five minutes.
+- **One refresh per session in flight:** the parallel requests of a page whose access token is due await the one refresh
+  the first started (a task per session, removed when it ends, whatever the outcome; run in a scope of its own, so the
+  first request ending ends it for no one). Each refresh mints a new refresh token: one at a time, the session keeps the
+  only one a sign-out has to revoke. The BFFs locked a semaphore per session, whose removal could race.
 - `FakeIdentityServer.OmitExpiresIn` (`Platform.Shared.Testing`): the token endpoint names no `expires_in`, as the
   protocol allows.
 

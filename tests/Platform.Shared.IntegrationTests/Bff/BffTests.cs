@@ -180,6 +180,27 @@ public sealed class BffTests
         (await _host.SessionOfAsync(browser)).Should().NotBeNull();
     }
 
+    [Test]
+    public async Task ParallelCallsOfASessionWhoseTokenIsDue_ShouldRefreshItOnce()
+    {
+        TestLog.Arrange("a session whose access token is due");
+        _host.Identity.AccessTokenLifetime = TimeSpan.FromSeconds(1);
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+
+        TestLog.Act("a page makes twenty API calls at once");
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => browser.GetApiAsync("api/echo")));
+
+        TestLog.Assert("every call carried the refreshed token, one refresh reached the provider, none is left in flight");
+        foreach (var response in responses)
+        {
+            (await response.Content.ReadAsStringAsync()).Should().Be($"Bearer {FakeIdentityServer.RefreshedAccessToken}");
+        }
+
+        _host.Identity.RefreshRequests.Should().ContainSingle();
+        _host.Services.GetRequiredService<SessionRefreshes>().InFlight.Should().Be(0);
+    }
+
     private static DateTimeOffset WholeSeconds(DateTimeOffset instant) =>
         DateTimeOffset.FromUnixTimeSeconds(instant.ToUnixTimeSeconds());
 

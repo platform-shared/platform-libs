@@ -57,7 +57,9 @@ public static class BffServiceCollectionExtensions
         // The clock a session's token is judged by (a test registers its own first); the token service is scoped, as the
         // OpenIddict client service it uses.
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<ITokenService, TokenService>();
+        services.AddSingleton<SessionRefreshes>();
+        services.AddScoped<TokenService>();
+        services.AddScoped<ITokenService>(provider => provider.GetRequiredService<TokenService>());
 
         AddSessionAccess(services, application);
         AddIdentityProviderClient(services, application);
