@@ -64,17 +64,19 @@ public sealed class LogLevelTests
             => app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(category).LogInformation(message);
     }
 
-    [TestCase("/fast", LogEventLevel.Information)]
-    [TestCase("/slow", LogEventLevel.Warning)]
-    [TestCase("/broken", LogEventLevel.Error)]
+    // Only the slow case runs under a short threshold: on a cold runner any first request may take tens of milliseconds,
+    // which a threshold of 50 ms would read as slow.
+    [TestCase("/fast", LogEventLevel.Information, "00:01:00")]
+    [TestCase("/slow", LogEventLevel.Warning, "00:00:00.05")]
+    [TestCase("/broken", LogEventLevel.Error, "00:01:00")]
     // A probe that answers is a container's health check twice a minute: below Information, so it does not flood the log.
-    [TestCase("/health", LogEventLevel.Debug)]
-    [TestCase("/ready", LogEventLevel.Debug)]
-    public async Task TheRequestLog_ShouldWriteARequestAtItsLevel(string path, LogEventLevel level)
+    [TestCase("/health", LogEventLevel.Debug, "00:01:00")]
+    [TestCase("/ready", LogEventLevel.Debug, "00:01:00")]
+    public async Task TheRequestLog_ShouldWriteARequestAtItsLevel(string path, LogEventLevel level, string slowThreshold)
     {
         var capture = new CapturingSink();
         await using var app = Build(
-            capture, new() { ["SlowRequests:Threshold"] = "00:00:00.05", ["Logging:LogLevel:Default"] = "Debug" }, web: true);
+            capture, new() { ["SlowRequests:Threshold"] = slowThreshold, ["Logging:LogLevel:Default"] = "Debug" }, web: true);
         app.UsePlatformRequestLogging();
         app.MapPlatformHealthChecks();
         app.MapGet("/fast", () => Results.Ok());
