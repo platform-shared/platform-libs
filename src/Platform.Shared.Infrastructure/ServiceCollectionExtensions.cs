@@ -115,7 +115,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>Binds the <c>SlowRequests</c> section, refusing to start on a threshold that is not positive.</summary>
-    internal static IServiceCollection AddSlowRequestOptions(this IServiceCollection services)
+    public static IServiceCollection AddSlowRequestOptions(this IServiceCollection services)
     {
         services.AddOptions<SlowRequestOptions>()
             .BindConfiguration(SlowRequestOptions.SectionName)

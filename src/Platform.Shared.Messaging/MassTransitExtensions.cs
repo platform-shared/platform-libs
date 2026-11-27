@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using Platform.Shared.Infrastructure;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Serialization;
 
@@ -69,6 +70,29 @@ public static class MassTransitExtensions
         where TContext : DbContext
         => AddBus<TContext>(services, configuration, configureConsumers, publishes: false);
 
+    /// <summary>
+    /// Adds MassTransit with RabbitMQ for a process that only consumes and has no database of its own (a
+    /// backend-for-frontend): the same JSON policy, endpoint naming, consumer retry policy, broker settings and trace as
+    /// <see cref="AddPlatformMassTransitConsumers{TContext}"/>, but no inbox — nothing to keep it in. A redelivered
+    /// message is consumed again, so such a process registers only consumers whose effect is the same however many times
+    /// they run (ending a session that is already gone changes nothing).
+    /// </summary>
+    public static IServiceCollection AddPlatformMassTransitConsumers(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        Action<IBusRegistrationConfigurator> configureConsumers)
+    {
+        AddBusServices(services, configuration);
+        services.AddMassTransit(x =>
+        {
+            configureConsumers(x);
+            AddEndpointPipeline(services, x);
+            x.UsingRabbitMq(ConfigureRabbitMq);
+        });
+
+        return services;
+    }
+
     private static IServiceCollection AddBus<TContext>(
         IServiceCollection services,
         IConfiguration configuration,
@@ -76,11 +100,7 @@ public static class MassTransitExtensions
         bool publishes)
         where TContext : DbContext
     {
-        BusTracing.Register(services);
-        AddBrokerOptions(services, configuration);
-        // The clock the events are stamped by and the outbox's age is measured with.
-        services.TryAddSingleton(TimeProvider.System);
-
+        AddBusServices(services, configuration);
         services.AddMassTransit(x =>
         {
             configureConsumers?.Invoke(x);
@@ -94,8 +114,7 @@ public static class MassTransitExtensions
                 }
             });
 
-            ConsumerRetry.Register(services, x);
-            ReportBusFailureAsDegraded(x);
+            AddEndpointPipeline(services, x);
 
             // A consumer commits through the transactional outbox: the inbox recognises a redelivered message by its
             // MessageId and consumes it once, and the events a consumer's aggregates raise leave only when its change
@@ -106,6 +125,29 @@ public static class MassTransitExtensions
         });
 
         return services;
+    }
+
+    /// <summary>What every bus of the platform needs besides MassTransit: the trace across the broker, the broker's settings
+    /// and the clock the events are stamped by and the outbox's age is measured with.</summary>
+    private static void AddBusServices(IServiceCollection services, IConfiguration configuration)
+    {
+        BusTracing.Register(services);
+        AddBrokerOptions(services, configuration);
+        services.AddSlowRequestOptions();
+        services.TryAddScoped(typeof(ConsumeLogFilter<>));
+        services.TryAddSingleton(TimeProvider.System);
+    }
+
+    /// <summary>
+    /// What every receive endpoint gets, outermost first — the retry policy, then the consume log (one line for the attempt
+    /// that succeeded) — and how a failing bus shows in readiness. A caller adds what wraps the consumer itself (its
+    /// transaction) after this, so the line is written once the consumer's work is committed.
+    /// </summary>
+    private static void AddEndpointPipeline(IServiceCollection services, IBusRegistrationConfigurator bus)
+    {
+        ConsumerRetry.Register(services, bus);
+        bus.AddConfigureEndpointsCallback((context, _, endpoint) => endpoint.UseConsumeFilter(typeof(ConsumeLogFilter<>), context));
+        ReportBusFailureAsDegraded(bus);
     }
 
     private static void AddBrokerOptions(IServiceCollection services, IConfiguration configuration)
