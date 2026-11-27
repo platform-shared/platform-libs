@@ -51,6 +51,11 @@ internal sealed class BffTestHost : IAsyncDisposable
     /// <summary>A port nothing listens on: a dependency that cannot be reached.</summary>
     public const string ClosedAddress = "http://127.0.0.1:9/";
 
+    /// <summary>The client the BFF is at the identity provider.</summary>
+    public const string ClientId = "bff-tests";
+
+    private const string PostLogoutPath = "signout-callback-oidc";
+
     /// <summary>The header an edge proxy that takes TLS off sends with every request.</summary>
     public const string ForwardedProto = "X-Forwarded-Proto";
 
@@ -79,6 +84,9 @@ internal sealed class BffTestHost : IAsyncDisposable
     /// <summary>The BFF's public address of the sign-in's return.</summary>
     public Uri RedirectUri { get; }
 
+    /// <summary>The BFF's public address the identity provider sends the browser back to once a sign-in ended.</summary>
+    public Uri PostLogoutRedirectUri => new(RedirectUri, PostLogoutPath);
+
     public BffApplication App { get; }
 
     public IServiceProvider Services => _bff.Services;
@@ -96,9 +104,10 @@ internal sealed class BffTestHost : IAsyncDisposable
         {
             ["ConnectionStrings:redis"] = IntegrationTestFixture.RedisConnectionString,
             ["Bff:Authority"] = identity.BaseAddress.AbsoluteUri,
-            ["Bff:ClientId"] = "bff-tests",
+            ["Bff:ClientId"] = ClientId,
             ["Bff:ClientSecret"] = "bff-tests-secret",
             ["Bff:RedirectUri"] = redirectUri.AbsoluteUri,
+            ["Bff:PostLogoutRedirectUri"] = new Uri(redirectUri, PostLogoutPath).AbsoluteUri,
             ["Platform:Version"] = "test"
         };
         if (options.PublicScheme == Uri.UriSchemeHttps)
@@ -182,6 +191,20 @@ internal sealed class BffTestHost : IAsyncDisposable
         login.StatusCode.Should().Be(HttpStatusCode.Redirect, await login.Content.ReadAsStringAsync());
         var authorized = await identityPage.GetAsync(login.Headers.Location);
         return await browser.Client.GetAsync(authorized.Headers.Location);
+    }
+
+    /// <summary>
+    /// The whole sign-out as a browser goes through it: the BFF's <c>/logout</c>, the identity provider's end of the
+    /// sign-in, and back to the BFF. The BFF's last answer.
+    /// </summary>
+    public static async Task<HttpResponseMessage> SignOutAsync(BffBrowser browser)
+    {
+        using var identityPage = IdentityPage();
+
+        var logout = await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null);
+        logout.StatusCode.Should().Be(HttpStatusCode.Redirect, await logout.Content.ReadAsStringAsync());
+        var ended = await identityPage.GetAsync(logout.Headers.Location);
+        return await browser.Client.GetAsync(ended.Headers.Location);
     }
 
     /// <summary>

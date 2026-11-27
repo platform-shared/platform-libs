@@ -67,15 +67,19 @@ public sealed class BffDependencyFailureTests
         TestLog.Act("the browser signs out");
         var response = await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null);
 
-        TestLog.Assert("signed out here anyway: the session gone, the cookie cleared; the failed revocation a Warning");
-        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        TestLog.Assert("signed out here anyway: the session gone, the cookie cleared; the app told the provider's sign-in "
+            + "was not ended; the failed revocation and the unreached provider each a Warning");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect, await response.Content.ReadAsStringAsync());
+        response.Headers.Location!.OriginalString.Should().Be($"/?{BffEndpoints.SignOutErrorParameter}={BffEndpoints.SignOutIncomplete}");
         (await _identityDown.SessionOfAsync(secret)).Should().BeNull();
         response.Headers.GetValues("Set-Cookie").Should()
             .Contain(cookie => cookie.StartsWith($"{_identityDown.App.SessionCookieName}=;", StringComparison.Ordinal));
-        _identityDown.Services.GetFakeLogCollector().GetSnapshot().Should().Contain(record =>
+        var lines = _identityDown.Services.GetFakeLogCollector().GetSnapshot();
+        lines.Should().Contain(record =>
             record.Id.Name == nameof(BffLog.RevocationFailed)
             && record.Level == LogLevel.Warning
             && record.StructuredState!.Contains(new KeyValuePair<string, string?>("SessionId", session!.SessionId)));
+        lines.Should().Contain(record => record.Id.Name == nameof(BffLog.ProviderSignInNotEnded) && record.Level == LogLevel.Warning);
     }
 
     [Test]

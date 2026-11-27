@@ -52,6 +52,7 @@ public static class BffServiceCollectionExtensions
         // The sessions are what the BFF cannot do without: a Redis it cannot reach makes it unready.
         services.AddPlatformRedis(configuration);
         services.AddScoped<ISessionStore, RedisSessionStore>();
+        services.AddScoped<BffAccountSessions>();
         services.AddKeyRingInRedis(application);
 
         // The clock a session's token is judged by (a test registers its own first); the token service is scoped, as the
@@ -137,8 +138,12 @@ public static class BffServiceCollectionExtensions
                 options.AddEphemeralEncryptionKey()
                        .AddEphemeralSigningKey();
 
+                // The sign-in's and the sign-out's returns are the BFF's own endpoints; an error the provider answers
+                // with reaches them too, so a refused sign-in leads to the app instead of a bare error page.
                 options.UseAspNetCore()
-                       .EnableRedirectionEndpointPassthrough();
+                       .EnableRedirectionEndpointPassthrough()
+                       .EnablePostLogoutRedirectionEndpointPassthrough()
+                       .EnableErrorPassthrough();
 
                 options.UseSystemNetHttp();
                 options.UseDataProtection();
@@ -153,7 +158,8 @@ public static class BffServiceCollectionExtensions
                     Issuer = new Uri(settings.Value.Authority, UriKind.Absolute),
                     ClientId = settings.Value.ClientId,
                     ClientSecret = settings.Value.ClientSecret,
-                    RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute)
+                    RedirectUri = new Uri(settings.Value.RedirectUri, UriKind.Absolute),
+                    PostLogoutRedirectUri = new Uri(settings.Value.PostLogoutRedirectUri, UriKind.Absolute)
                 };
                 foreach (var scope in AuthorizationCodeScopes.Split(' '))
                 {

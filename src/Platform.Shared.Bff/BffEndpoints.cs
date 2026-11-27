@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -14,16 +15,53 @@ namespace Platform.Shared.Bff;
 
 /// <summary>
 /// The sign-in endpoints of a BFF: <c>/login</c> (the challenge), <c>/signin-oidc</c> (the identity provider's return:
-/// the tokens go to a new session in Redis, its secret to the HttpOnly session cookie) and <c>/logout</c> (the session
-/// deleted, the cookie cleared, the refresh token revoked).
+/// the tokens go to a new session in Redis, its secret to the HttpOnly session cookie; a refused sign-in leads to the
+/// app's root naming why), <c>/logout</c> (the session deleted, the cookie cleared, the refresh token revoked, the
+/// provider's own sign-in ended) and <c>/signout-callback-oidc</c> (the provider's return from that).
 /// </summary>
 public static class BffEndpoints
 {
+    /// <summary>
+    /// The query parameter of the app's root that names why a sign-in did not complete — one of
+    /// <see cref="SignInDenied"/> and <see cref="SignInFailed"/>, which the app shows in its own words.
+    /// </summary>
+    public const string SignInErrorParameter = "signInError";
+
+    /// <summary>The identity provider refused the sign-in: the account may not use this app (<c>access_denied</c>).</summary>
+    public const string SignInDenied = "Bff.SignInDenied";
+
+    /// <summary>The sign-in did not complete for any other reason.</summary>
+    public const string SignInFailed = "Bff.SignInFailed";
+
+    /// <summary>
+    /// The query parameter of the app's root that says a sign-out did not end everything: <see cref="SignOutIncomplete"/>.
+    /// </summary>
+    public const string SignOutErrorParameter = "signOutError";
+
+    /// <summary>
+    /// Signed out of the app, but the identity provider could not be reached to end its own sign-in: the app tells the
+    /// user to sign out again later or to close the browser.
+    /// </summary>
+    public const string SignOutIncomplete = "Bff.SignOutIncomplete";
+
+    /// <summary>Where the identity provider sends the browser back with a sign-in's answer (<see cref="BffOptions.RedirectUri"/>).</summary>
+    public const string SignInCallbackPath = "/signin-oidc";
+
+    /// <summary>
+    /// Where the identity provider sends the browser back once it has ended its own sign-in
+    /// (<see cref="BffOptions.PostLogoutRedirectUri"/>).
+    /// </summary>
+    public const string SignOutCallbackPath = "/signout-callback-oidc";
+
+    // The app's root: where a sign-in, a sign-out and a refused sign-in all lead.
+    private const string AppRoot = "/";
+
     public static IEndpointRouteBuilder MapPlatformBffSignIn(this IEndpointRouteBuilder app)
     {
         app.MapGet("/login", Login).AllowAnonymous();
-        app.MapGet("/signin-oidc", SignInOidc).AllowAnonymous();
+        app.MapGet(SignInCallbackPath, SignInOidc).AllowAnonymous();
         app.MapPost("/logout", Logout).AllowAnonymous();
+        app.MapGet(SignOutCallbackPath, SignedOut).AllowAnonymous();
 
         return app;
     }
@@ -34,12 +72,14 @@ public static class BffEndpoints
     /// </summary>
     private static IResult Login() =>
         Results.Challenge(
-            new AuthenticationProperties { RedirectUri = "/" },
+            new AuthenticationProperties { RedirectUri = AppRoot },
             [OpenIddictClientAspNetCoreDefaults.AuthenticationScheme]);
 
     /// <summary>
     /// The identity provider's return. OpenIddict has validated the response and exchanged the code; the tokens are kept
-    /// in a new session in Redis under the hash of a new random secret, and the secret becomes the session cookie.
+    /// in a new session in Redis under the hash of a new random secret, and the secret becomes the session cookie. A
+    /// sign-in the provider refused, or one that did not complete, leads to the app's root naming why — never back to
+    /// <c>/login</c>, which would go straight to the provider again.
     /// </summary>
     private static async Task<IResult> SignInOidc(
         HttpContext httpContext,
@@ -49,10 +89,16 @@ public static class BffEndpoints
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
+        var logger = loggerFactory.CreateLogger(typeof(BffEndpoints));
+        if (httpContext.GetOpenIddictClientResponse()?.Error is { } error)
+        {
+            return Refused(logger, error);
+        }
+
         var result = await httpContext.AuthenticateAsync(OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
         if (result?.Principal is not { Identity.IsAuthenticated: true })
         {
-            return Results.Redirect("/login");
+            return Refused(logger, result?.Failure?.Message ?? OpenIddictConstants.Errors.InvalidRequest);
         }
 
         var tokens = result.Properties?.GetTokens().ToList() ?? [];
@@ -60,7 +106,7 @@ public static class BffEndpoints
         var refreshToken = tokens.FirstOrDefault(t => t.Name == OpenIddictClientAspNetCoreConstants.Tokens.RefreshToken)?.Value;
         if (accessToken is null || refreshToken is null)
         {
-            return Results.Redirect("/login");
+            return Refused(logger, OpenIddictConstants.Errors.MissingToken);
         }
 
         var userId = result.Principal.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -92,9 +138,16 @@ public static class BffEndpoints
                 Path = "/"
             });
 
-        var logger = loggerFactory.CreateLogger(typeof(BffEndpoints));
         BffLog.SignedIn(logger, session.UserId, session.SessionId);
-        return Results.Redirect("/");
+        return Results.Redirect(AppRoot);
+    }
+
+    /// <summary>A sign-in that did not complete: a warning naming the provider's error code, and the app's root naming why.</summary>
+    private static IResult Refused(ILogger logger, string error)
+    {
+        BffLog.SignInRefused(logger, error);
+        var code = error == OpenIddictConstants.Errors.AccessDenied ? SignInDenied : SignInFailed;
+        return Results.Redirect($"{AppRoot}?{SignInErrorParameter}={code}");
     }
 
     /// <summary>
@@ -112,9 +165,11 @@ public static class BffEndpoints
     }
 
     /// <summary>
-    /// Sign-out: the session deleted and the cookie cleared, then the refresh token revoked at the identity provider.
-    /// The session goes first, so the user is signed out here even when the identity provider cannot be reached; the
-    /// revocation is best effort.
+    /// Sign-out, a navigation of the browser (a form's POST): the session deleted and the cookie cleared, the refresh
+    /// token revoked at the identity provider, then the browser sent to the provider to end its own sign-in too (OpenID
+    /// Connect RP-Initiated Logout) — its sign-in cookie would otherwise let "sign in" in the same browser through without
+    /// the password. The session goes first, so the user is signed out here even when the provider cannot be reached; the
+    /// revocation is best effort. Without a session the provider's sign-in is ended all the same.
     /// </summary>
     private static async Task<IResult> Logout(
         HttpContext httpContext,
@@ -126,21 +181,32 @@ public static class BffEndpoints
     {
         var secret = httpContext.Request.Cookies[application.SessionCookieName];
         httpContext.Response.Cookies.Delete(application.SessionCookieName);
-        if (secret is null)
-        {
-            return Results.Ok();
-        }
-
-        var storeKey = SessionSecret.StoreKeyOf(secret);
-        var session = await sessionStore.GetAsync(storeKey, ct);
-        await sessionStore.DeleteAsync(storeKey, ct);
+        var session = secret is null ? null : await sessionStore.GetAsync(SessionSecret.StoreKeyOf(secret), ct);
         if (session is not null)
         {
+            await sessionStore.DeleteAsync(session, ct);
             var logger = loggerFactory.CreateLogger(typeof(BffEndpoints));
             BffLog.SignedOut(logger, session.SessionId);
             await tokenService.RevokeAsync(session, ct);
         }
 
-        return Results.Ok();
+        if (!await tokenService.CanReachProviderAsync(ct))
+        {
+            return Results.Redirect($"{AppRoot}?{SignOutErrorParameter}={SignOutIncomplete}");
+        }
+
+        return Results.SignOut(
+            new AuthenticationProperties { RedirectUri = AppRoot },
+            [OpenIddictClientAspNetCoreDefaults.AuthenticationScheme]);
+    }
+
+    /// <summary>
+    /// The identity provider's return once it has ended its sign-in: OpenIddict checks the state the sign-out sent, and the
+    /// browser goes to the app. A request delegate, answering by itself (one returning a result would be dropped).
+    /// </summary>
+    private static async Task SignedOut(HttpContext httpContext)
+    {
+        var result = await httpContext.AuthenticateAsync(OpenIddictClientAspNetCoreDefaults.AuthenticationScheme);
+        httpContext.Response.Redirect(result.Properties?.RedirectUri ?? AppRoot);
     }
 }

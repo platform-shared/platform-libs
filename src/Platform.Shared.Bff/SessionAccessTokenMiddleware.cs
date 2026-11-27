@@ -22,7 +22,7 @@ public sealed class SessionAccessTokenMiddleware(RequestDelegate next, BffApplic
         var accessToken = await tokenService.GetFreshAccessTokenAsync(session, context.RequestAborted);
         if (accessToken is null)
         {
-            await sessionStore.DeleteAsync(session.StoreKey, context.RequestAborted);
+            await sessionStore.DeleteAsync(session, context.RequestAborted);
             context.Response.Cookies.Delete(application.SessionCookieName);
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return;

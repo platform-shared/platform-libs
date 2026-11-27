@@ -17,9 +17,9 @@ namespace Platform.Shared.Testing;
 /// <summary>
 /// A stand-in for an identity provider as the OpenID Connect authority of a BFF, on a real port, speaking just enough
 /// of the protocol for an OpenIddict client — discovery, the key set, the authorization code flow with a signed
-/// identity token, the refresh grant and revocation. A protocol client is tested against a protocol-level stand-in,
-/// not a fake of its own wrapper: the client's real configuration then meets a real exchange. Tests choose how the
-/// token endpoint answers and read what reached it. It plays the authority only; the identity provider as a proxied
+/// identity token, the refresh grant, revocation and the end of a sign-in (RP-Initiated Logout). A protocol client is
+/// tested against a protocol-level stand-in, not a fake of its own wrapper: the client's real configuration then meets a
+/// real exchange. Tests choose how the authorization and token endpoints answer and read what reached them. It plays the authority only; the identity provider as a proxied
 /// downstream is a stand-in of its own.
 /// </summary>
 public sealed class FakeIdentityServer : IAsyncDisposable
@@ -60,11 +60,26 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     /// <summary>When true the token endpoint's answers name no <c>expires_in</c> — the protocol recommends it, no more.</summary>
     public bool OmitExpiresIn { get; set; }
 
+    /// <summary>
+    /// The error the authorization endpoint answers with instead of a code (<c>access_denied</c>, say), or null to sign
+    /// the account in.
+    /// </summary>
+    public string? AuthorizationError { get; set; }
+
+    /// <summary>
+    /// When set, the token endpoint holds every refresh until it completes: a test does something meanwhile, then lets
+    /// the refresh through by completing it.
+    /// </summary>
+    public TaskCompletionSource? RefreshGate { get; set; }
+
     /// <summary>The refresh tokens the client presented to the token endpoint.</summary>
     public ConcurrentQueue<string> RefreshRequests { get; } = new();
 
     /// <summary>The tokens the client revoked.</summary>
     public ConcurrentQueue<string> RevokedTokens { get; } = new();
+
+    /// <summary>The requests that reached the end session endpoint, in their order.</summary>
+    public ConcurrentQueue<EndSessionRequest> EndSessionRequests { get; } = new();
 
     public static async Task<FakeIdentityServer> StartAsync()
     {
@@ -88,6 +103,9 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     {
         RejectRefreshTokens = false;
         OmitExpiresIn = false;
+        AuthorizationError = null;
+        RefreshGate = null;
+        EndSessionRequests.Clear();
         Subject = DefaultSubject;
         AccessTokenLifetime = DefaultAccessTokenLifetime;
         AccessTokenAtSignIn = SignedInAccessToken;
@@ -111,6 +129,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             ["authorization_endpoint"] = new Uri(BaseAddress, "connect/authorize").AbsoluteUri,
             ["token_endpoint"] = new Uri(BaseAddress, "connect/token").AbsoluteUri,
             ["revocation_endpoint"] = new Uri(BaseAddress, "connect/revoke").AbsoluteUri,
+            ["end_session_endpoint"] = new Uri(BaseAddress, "connect/endsession").AbsoluteUri,
             ["jwks_uri"] = new Uri(BaseAddress, ".well-known/jwks").AbsoluteUri,
             ["grant_types_supported"] = new[] { "authorization_code", "refresh_token" },
             ["response_types_supported"] = new[] { "code" },
@@ -140,23 +159,51 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         };
         _app.MapGet("/.well-known/jwks", () => Results.Json(jwks));
 
-        // The account has already signed in: the code goes straight back to the client.
+        // The account has already signed in: the code goes straight back to the client — or the error a test chose.
         _app.MapGet("/connect/authorize", (HttpRequest request) =>
         {
+            var state = Uri.EscapeDataString(request.Query["state"].ToString());
+            if (AuthorizationError is { } error)
+            {
+                return Results.Redirect($"{request.Query["redirect_uri"]}?error={Uri.EscapeDataString(error)}&state={state}");
+            }
+
             // A code is a secret, not a key: random bytes, as a real authority issues it.
             var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
             _grants[code] = new AuthorizationGrant(request.Query["client_id"].ToString(), request.Query["nonce"].ToString());
-
-            var state = Uri.EscapeDataString(request.Query["state"].ToString());
             return Results.Redirect($"{request.Query["redirect_uri"]}?code={code}&state={state}");
         });
 
         _app.MapPost("/connect/token", async (HttpRequest request) =>
         {
             var form = await request.ReadFormAsync();
-            return form["grant_type"] == "authorization_code"
-                ? ExchangeCode(form["code"].ToString())
-                : Refresh(form["refresh_token"].ToString());
+            if (form["grant_type"] == "authorization_code")
+            {
+                return ExchangeCode(form["code"].ToString());
+            }
+
+            var refreshToken = form["refresh_token"].ToString();
+            RefreshRequests.Enqueue(refreshToken);
+            if (RefreshGate is { } gate)
+            {
+                await gate.Task;
+            }
+
+            return Refresh();
+        });
+
+        // The sign-in ends here, and the browser goes back where the client asked, with its state.
+        _app.MapGet("/connect/endsession", (HttpRequest request) =>
+        {
+            var ended = new EndSessionRequest(
+                request.Query["client_id"].ToString(),
+                request.Query["post_logout_redirect_uri"].ToString(),
+                request.Query["state"].ToString());
+            EndSessionRequests.Enqueue(ended);
+
+            return string.IsNullOrEmpty(ended.PostLogoutRedirectUri)
+                ? Results.Ok()
+                : Results.Redirect($"{ended.PostLogoutRedirectUri}?state={Uri.EscapeDataString(ended.State)}");
         });
 
         _app.MapPost("/connect/revoke", async (HttpRequest request) =>
@@ -179,10 +226,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         return Results.Json(response);
     }
 
-    private IResult Refresh(string refreshToken)
+    private IResult Refresh()
     {
-        RefreshRequests.Enqueue(refreshToken);
-
         return RejectRefreshTokens
             ? InvalidGrant("The refresh token is no longer valid.")
             : Results.Json(TokenResponse(AccessTokenAtRefresh, RotatedRefreshToken));
@@ -233,3 +278,6 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
     private sealed record AuthorizationGrant(string ClientId, string Nonce);
 }
+
+/// <summary>A request to end a sign-in, as it reached the identity provider's end session endpoint.</summary>
+public sealed record EndSessionRequest(string ClientId, string PostLogoutRedirectUri, string State);

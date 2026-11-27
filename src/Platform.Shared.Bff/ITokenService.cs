@@ -19,4 +19,10 @@ public interface ITokenService
     /// because the session is already gone on the BFF side.
     /// </summary>
     Task RevokeAsync(BffSession session, CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether the identity provider's configuration can be read — what sending the browser to end its sign-in needs.
+    /// False, with a Warning, when it cannot be reached; never thrown, because the session is already gone on the BFF side.
+    /// </summary>
+    Task<bool> CanReachProviderAsync(CancellationToken ct = default);
 }

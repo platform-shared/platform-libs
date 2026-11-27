@@ -23,8 +23,9 @@ namespace Platform.Shared.IntegrationTests.Bff;
 /// <summary>
 /// The BFF package's mechanics through a host built of it alone, on a local plain-http address: the sign-in keeps the
 /// tokens behind the cookie's secret, with cookies a browser keeps; a proxied API call carries the session's token,
-/// refreshed when it is due; the CSRF header and a session are required; the sign-out ends the session and revokes its
-/// refresh token, a refresh the identity provider refuses ends the session; the sessions and the key ring live in Redis
+/// refreshed when it is due; the CSRF header and a session are required; the sign-out ends the session, revokes its
+/// refresh token and ends the identity provider's own sign-in; a sign-in the provider refuses leads to the app naming
+/// why, a refresh it refuses ends the session; the sessions and the key ring live in Redis
 /// under the application's name, so a sign-in started on one instance completes on another; the milestones are logged.
 /// </summary>
 [TestFixture]
@@ -93,7 +94,7 @@ public sealed class BffTests
     }
 
     [Test]
-    public async Task ASignOut_ShouldEndTheSessionAndRevokeItsRefreshToken()
+    public async Task ASignOut_ShouldEndTheSession_RevokeItsRefreshToken_AndEndTheSignInAtTheIdentityProvider()
     {
         using var browser = _host.Browser();
         await BffTestHost.SignInAsync(browser);
@@ -102,11 +103,61 @@ public sealed class BffTests
         TestLog.Act("the browser signs out");
         var response = await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null);
 
-        TestLog.Assert("the session is gone, the cookie cleared and the refresh token revoked");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        TestLog.Assert("the session is gone, the cookie cleared, the refresh token revoked; the browser goes to end the sign-in");
         (await _host.SessionOfAsync(secret!)).Should().BeNull();
         ShouldClearTheSessionCookie(response);
         _host.Identity.RevokedTokens.Should().Contain(FakeIdentityServer.SignedInRefreshToken);
+        ShouldGoToEndTheSignIn(response);
+    }
+
+    // The identity provider's own sign-in (its cookie) outlives the BFF's session: without ending it, "sign in" after
+    // "sign out" in the same browser would let the account in again without its password.
+    [Test]
+    public async Task ASignOut_ShouldComeBackToTheApp_OnceTheIdentityProviderEndedTheSignIn()
+    {
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+
+        TestLog.Act("the browser signs out and follows the identity provider back");
+        var back = await BffTestHost.SignOutAsync(browser);
+
+        TestLog.Assert("the provider ended the sign-in of this client, sending the browser to the BFF, which leads to the app");
+        var ended = _host.Identity.EndSessionRequests.Should().ContainSingle().Subject;
+        ended.ClientId.Should().Be(BffTestHost.ClientId);
+        ended.PostLogoutRedirectUri.Should().Be(_host.PostLogoutRedirectUri.AbsoluteUri);
+        back.StatusCode.Should().Be(HttpStatusCode.Redirect, await back.Content.ReadAsStringAsync());
+        back.Headers.Location!.OriginalString.Should().Be("/");
+    }
+
+    [Test]
+    public async Task ASignOutWithoutASession_ShouldStillEndTheSignInAtTheIdentityProvider()
+    {
+        using var browser = _host.Browser();
+
+        var response = await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null);
+
+        ShouldGoToEndTheSignIn(response);
+    }
+
+    // A sign-in the provider refused came back to /login, which went straight to the provider again: for an account the
+    // app refuses (an admin app, an account without the admin's rights) the browser went round until it gave up.
+    [TestCase("access_denied", BffEndpoints.SignInDenied)]
+    [TestCase("server_error", BffEndpoints.SignInFailed)]
+    public async Task ARefusedSignIn_ShouldLeadToTheAppNamingWhy_NotBackToTheSignIn(string error, string code)
+    {
+        TestLog.Arrange($"an identity provider answering the authorization with {error}");
+        _host.Identity.AuthorizationError = error;
+        using var browser = _host.Browser();
+
+        TestLog.Act("the browser goes through the sign-in");
+        var callback = await BffTestHost.SignInAsync(browser);
+
+        TestLog.Assert("the app's root with the code, no session; a warning naming the provider's error");
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect, await callback.Content.ReadAsStringAsync());
+        callback.Headers.Location!.OriginalString.Should().Be($"/?{BffEndpoints.SignInErrorParameter}={code}");
+        browser.SessionSecret.Should().BeNull();
+        _host.Services.GetFakeLogCollector().GetSnapshot().Should().Contain(record =>
+            record.Id.Name == nameof(BffLog.SignInRefused) && record.Level == LogLevel.Warning && record.Message.Contains(error));
     }
 
     [Test]
@@ -287,7 +338,7 @@ public sealed class BffTests
 
         var redis = _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
 
-        (await redis.KeyExistsAsync($"{_host.App.Name}:session:{session!.StoreKey}")).Should().BeTrue();
+        (await redis.KeyExistsAsync($"{_host.App.Name}:sessions:{session!.StoreKey}")).Should().BeTrue();
         var keys = await redis.ListRangeAsync($"{_host.App.Name}:data-protection:keys");
         keys.Should().NotBeEmpty().And.OnlyContain(key => key.ToString().StartsWith("<key ", StringComparison.Ordinal));
     }
@@ -324,7 +375,7 @@ public sealed class BffTests
         var session = await _host.SessionOfAsync(secret);
 
         TestLog.Act("the browser signs out");
-        (await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null)).StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         TestLog.Assert("one line each, the account on the sign-in; the cookie's secret in no line");
         var signedIn = Lines(nameof(BffLog.SignedIn), session!.SessionId).Should().ContainSingle().Subject;
@@ -341,7 +392,11 @@ public sealed class BffTests
         await using var second = await BffTestHost.StartAsync(new BffTestHostOptions
         {
             Identity = _host.Identity,
-            Settings = new Dictionary<string, string?> { ["Bff:RedirectUri"] = _host.RedirectUri.AbsoluteUri }
+            Settings = new Dictionary<string, string?>
+            {
+                ["Bff:RedirectUri"] = _host.RedirectUri.AbsoluteUri,
+                ["Bff:PostLogoutRedirectUri"] = new Uri(_host.RedirectUri, "signout-callback-oidc").AbsoluteUri
+            }
         });
         using var onFirst = _host.Browser();
         using var identityPage = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
@@ -373,6 +428,13 @@ public sealed class BffTests
         [.. _host.Services.GetFakeLogCollector().GetSnapshot().Where(record => record.Id.Name == name
             && record.StructuredState != null
             && record.StructuredState.Contains(new KeyValuePair<string, string?>("SessionId", sessionId)))];
+
+    private void ShouldGoToEndTheSignIn(HttpResponseMessage response)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.GetLeftPart(UriPartial.Path)
+            .Should().Be(new Uri(_host.Identity.BaseAddress, "connect/endsession").AbsoluteUri);
+    }
 
     private void ShouldClearTheSessionCookie(HttpResponseMessage response) =>
         response.Headers.GetValues("Set-Cookie").Should()

@@ -19,6 +19,12 @@ public sealed class BffOptions
     /// <summary>The BFF's own public address the identity provider sends the browser back to (<c>…/signin-oidc</c>).</summary>
     public required string RedirectUri { get; init; }
 
+    /// <summary>
+    /// The BFF's own public address the identity provider sends the browser back to once it has ended the sign-in
+    /// (<c>…/signout-callback-oidc</c>).
+    /// </summary>
+    public required string PostLogoutRedirectUri { get; init; }
+
     /// <summary>How long an idle session lives in Redis; each request renews it.</summary>
     public TimeSpan SessionSlidingExpiration { get; init; } = TimeSpan.FromHours(1);
 

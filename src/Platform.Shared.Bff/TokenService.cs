@@ -47,8 +47,8 @@ internal sealed class TokenService(
             return null;
         }
 
-        await sessionStore.SaveAsync(refreshed, CancellationToken.None);
-        return refreshed.AccessToken;
+        // Only over the session as it still is: one signed out or ended while the refresh ran stays ended.
+        return await sessionStore.ReplaceAsync(refreshed, CancellationToken.None) ? refreshed.AccessToken : null;
     }
 
     public async Task RevokeAsync(BffSession session, CancellationToken ct = default)
@@ -67,6 +67,22 @@ internal sealed class TokenService(
             // Best effort (RFC 7009): the session is already deleted here; an unrevoked refresh token only lives until
             // it expires.
             BffLog.RevocationFailed(logger, ex, session.SessionId);
+        }
+    }
+
+    public async Task<bool> CanReachProviderAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            // The client keeps the configuration it read, so the sign-out after this builds its redirect without a call.
+            await clientService.GetServerConfigurationByIssuerAsync(new Uri(options.Value.Authority, UriKind.Absolute), ct);
+            return true;
+        }
+        // The configuration manager reports a provider it could not read as an InvalidOperationException (IDX20803).
+        catch (Exception ex) when (ex is OpenIddictExceptions.ProtocolException or HttpRequestException or InvalidOperationException)
+        {
+            BffLog.ProviderSignInNotEnded(logger, ex);
+            return false;
         }
     }
 

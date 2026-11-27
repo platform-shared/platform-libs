@@ -21,13 +21,15 @@ public sealed class BffOptionsValidator : IValidateOptions<BffOptions>
     {
         // The addresses a browser follows — the identity provider's and the BFF's own — are public: plain http only for a
         // local one.
-        var publicAddresses = new (string Key, string? Value)[]
+        // The BFF's own returns name the paths its endpoints are mapped at.
+        var publicAddresses = new (string Key, string? Value, string? Path)[]
         {
-            (nameof(BffOptions.Authority), options.Authority),
-            (nameof(BffOptions.RedirectUri), options.RedirectUri)
+            (nameof(BffOptions.Authority), options.Authority, null),
+            (nameof(BffOptions.RedirectUri), options.RedirectUri, BffEndpoints.SignInCallbackPath),
+            (nameof(BffOptions.PostLogoutRedirectUri), options.PostLogoutRedirectUri, BffEndpoints.SignOutCallbackPath)
         };
 
-        foreach (var (key, value) in publicAddresses)
+        foreach (var (key, value, path) in publicAddresses)
         {
             if (!Uri.TryCreate(value, UriKind.Absolute, out var address)
                 || (address.Scheme != Uri.UriSchemeHttp && address.Scheme != Uri.UriSchemeHttps))
@@ -37,6 +39,10 @@ public sealed class BffOptionsValidator : IValidateOptions<BffOptions>
             else if (!PublicAddress.IsAllowed(address))
             {
                 yield return $"{Section}:{key} must be {PublicAddress.Requirement}.";
+            }
+            else if (path is not null && address.AbsolutePath != path)
+            {
+                yield return $"{Section}:{key} must end with the path {path}.";
             }
         }
 
