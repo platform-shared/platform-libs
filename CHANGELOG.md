@@ -9,6 +9,22 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`Platform.Shared.Bff` — a backend-for-frontend's mechanics in one package** (`AddPlatformBff`, `UsePlatformBff`,
+  `MapPlatformBffSignIn`, `MapPlatformBffProxy`): the sign-in by Authorization Code + PKCE with the refresh grant; a
+  server-side session in Redis under the SHA-256 of a random secret the HttpOnly cookie carries; the access token
+  refreshed in silence and attached to every proxied request — fetched as a step of the proxy pipeline, so a failure
+  answers with the platform's problem body; the `X-CSRF` header on `/api`; sign-out with the refresh token revoked; the
+  Data Protection key ring in Redis; a session required on every route, and the admin scope with it when the application
+  says so; the release version a BFF reports (`Platform:Version`). An application gives its name, its session cookie's
+  name and whether it requires an admin (`BffApplication`); its own routes and endpoints stay its own.
+- **An access token's expiry is never guessed:** a token response without `expires_in` takes the access token's own
+  `exp`; with neither, the sign-in or the refresh fails as the identity provider's fault (502
+  `General.UpstreamFailure`) — the BFFs assumed five minutes.
+- `FakeIdentityServer.OmitExpiresIn` (`Platform.Shared.Testing`): the token endpoint names no `expires_in`, as the
+  protocol allows.
+
 ### Changed
 
 - **Every package's description says what it gives now** — the text a package manager shows: those of Infrastructure,

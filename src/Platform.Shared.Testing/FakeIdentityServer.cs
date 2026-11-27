@@ -57,6 +57,9 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     /// <summary>When true the token endpoint rejects every refresh token with <c>invalid_grant</c>.</summary>
     public bool RejectRefreshTokens { get; set; }
 
+    /// <summary>When true the token endpoint's answers name no <c>expires_in</c> — the protocol recommends it, no more.</summary>
+    public bool OmitExpiresIn { get; set; }
+
     /// <summary>The refresh tokens the client presented to the token endpoint.</summary>
     public ConcurrentQueue<string> RefreshRequests { get; } = new();
 
@@ -84,6 +87,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     public void Reset()
     {
         RejectRefreshTokens = false;
+        OmitExpiresIn = false;
         Subject = DefaultSubject;
         AccessTokenLifetime = DefaultAccessTokenLifetime;
         AccessTokenAtSignIn = SignedInAccessToken;
@@ -170,14 +174,9 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             return InvalidGrant("The authorization code is not valid.");
         }
 
-        return Results.Json(new
-        {
-            access_token = AccessTokenAtSignIn,
-            token_type = "Bearer",
-            expires_in = (long)AccessTokenLifetime.TotalSeconds,
-            refresh_token = SignedInRefreshToken,
-            id_token = SignIdentityToken(grant)
-        });
+        var response = TokenResponse(AccessTokenAtSignIn, SignedInRefreshToken);
+        response["id_token"] = SignIdentityToken(grant);
+        return Results.Json(response);
     }
 
     private IResult Refresh(string refreshToken)
@@ -186,13 +185,24 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
         return RejectRefreshTokens
             ? InvalidGrant("The refresh token is no longer valid.")
-            : Results.Json(new
-            {
-                access_token = AccessTokenAtRefresh,
-                token_type = "Bearer",
-                expires_in = (long)AccessTokenLifetime.TotalSeconds,
-                refresh_token = RotatedRefreshToken
-            });
+            : Results.Json(TokenResponse(AccessTokenAtRefresh, RotatedRefreshToken));
+    }
+
+    private Dictionary<string, object> TokenResponse(string accessToken, string refreshToken)
+    {
+        var response = new Dictionary<string, object>
+        {
+            ["access_token"] = accessToken,
+            ["token_type"] = "Bearer",
+            ["refresh_token"] = refreshToken
+        };
+
+        if (!OmitExpiresIn)
+        {
+            response["expires_in"] = (long)AccessTokenLifetime.TotalSeconds;
+        }
+
+        return response;
     }
 
     private static IResult InvalidGrant(string description) => Results.Json(

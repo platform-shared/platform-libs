@@ -22,6 +22,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, Contracts, Infrastructure, MassTransit, OpenTelemetry |
 | `Platform.Shared.Storage` | S3-compatible object storage: the service's buckets made at start, objects read with their type and ETag, removed by prefix | Kernel, AWSSDK.S3 |
 | `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
+| `Platform.Shared.Bff` | A backend-for-frontend's mechanics: the sign-in (Authorization Code + PKCE), a session in Redis behind a random secret in an HttpOnly cookie, the access token refreshed in silence and attached to every proxied request, the CSRF header, sign-out with revocation, the key ring in Redis | Web, Security, Caching, OpenIddict client, YARP |
 | `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list and schema checks, the pinned test images, the start of a service's test host | Kernel, NUnit, EF Core Relational, Testcontainers |
 | `Platform.Shared.Build` | The build only, never a service: the shared checks of every project of a repository — the analyzers as errors, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, the secret scanner's text rules | BannedApiAnalyzers |
 

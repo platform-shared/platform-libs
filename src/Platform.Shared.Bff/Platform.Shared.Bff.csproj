@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Platform.Shared.Bff</RootNamespace>
+    <AssemblyName>Platform.Shared.Bff</AssemblyName>
+    <Description>A backend-for-frontend's mechanics: the sign-in by Authorization Code + PKCE, a server-side session in Redis behind a random secret in an HttpOnly cookie, the access token refreshed in silence and attached to every proxied request, the CSRF header on the API, sign-out with revocation, the key ring in Redis, a session required on every route.</Description>
+    <PackageId>Platform.Shared.Bff</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Shared.Web\Platform.Shared.Web.csproj" />
+    <ProjectReference Include="..\Platform.Shared.Security\Platform.Shared.Security.csproj" />
+    <ProjectReference Include="..\Platform.Shared.Caching\Platform.Shared.Caching.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenIddict.Client.AspNetCore" />
+    <PackageReference Include="OpenIddict.Client.SystemNetHttp" />
+    <PackageReference Include="OpenIddict.Client.DataProtection" />
+    <PackageReference Include="Yarp.ReverseProxy" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
+    <!-- The patched version of what OpenIddict pulls in (System.Security.Cryptography.Xml comes with the framework). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Platform.Shared.Tests" />
+  </ItemGroup>
+
+</Project>

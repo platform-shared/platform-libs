@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\src\Platform.Shared.Kernel\Platform.Shared.Kernel.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Contracts\Platform.Shared.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Infrastructure\Platform.Shared.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Platform.Shared.Bff\Platform.Shared.Bff.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Caching\Platform.Shared.Caching.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Messaging\Platform.Shared.Messaging.csproj" />
     <ProjectReference Include="..\..\src\Platform.Shared.Storage\Platform.Shared.Storage.csproj" />

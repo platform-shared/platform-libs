@@ -1,0 +1,34 @@
+namespace Platform.Shared.Bff;
+
+/// <summary>
+/// The settings of a backend-for-frontend's sign-in and session, the <c>Bff</c> section — checked at start by
+/// <see cref="BffOptionsValidator"/>. The application keeps its own settings in the same section (the addresses of
+/// what it proxies to); each reads its own keys.
+/// </summary>
+public sealed class BffOptions
+{
+    public const string SectionName = "Bff";
+
+    /// <summary>The identity provider's public address (its issuer).</summary>
+    public required string Authority { get; init; }
+
+    public required string ClientId { get; init; }
+
+    public required string ClientSecret { get; init; }
+
+    /// <summary>The BFF's own public address the identity provider sends the browser back to (<c>…/signin-oidc</c>).</summary>
+    public required string RedirectUri { get; init; }
+
+    /// <summary>How long an idle session lives in Redis; each request renews it.</summary>
+    public TimeSpan SessionSlidingExpiration { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>The access token is refreshed when it expires within this window.</summary>
+    public TimeSpan RefreshWindow { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Whether the BFF's public address, <see cref="RedirectUri"/>, is https: its cookies are then <c>Secure</c> and its
+    /// sign-in takes only https requests. A local address over plain http (a local stack) lifts both.
+    /// </summary>
+    public bool IsPublicAddressHttps =>
+        Uri.TryCreate(RedirectUri, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps;
+}
