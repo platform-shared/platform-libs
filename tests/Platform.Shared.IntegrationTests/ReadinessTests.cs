@@ -213,10 +213,8 @@ public sealed class ReadinessTests
     {
         var response = await _client.GetAsync(path);
 
-        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable, await response.Content.ReadAsStringAsync());
+        await response.ShouldBeProblemAsync(HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
         response.Headers.RetryAfter!.Delta.Should().Be(GlobalExceptionHandler.TransientFailureRetryAfter);
-        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetString()
-            .Should().Be("General.ServiceUnavailable");
     }
 
     private async Task ShouldBeUnreadyWhileDown(
@@ -236,9 +234,7 @@ public sealed class ReadinessTests
 
             TestLog.Assert("unready (503, the failed check named), alive (200)");
             unready.Should().BeTrue($"the {check} check fails while its dependency is down");
-            problem.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
-            (await problem.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errorCode").GetString()
-                .Should().Be("General.ServiceUnavailable");
+            await problem.ShouldBeProblemAsync(HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
             health.StatusCode.Should().Be(HttpStatusCode.OK, "liveness never depends on a dependency");
             if (hangs)
             {

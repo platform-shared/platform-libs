@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
-using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -9,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Security;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.Tests.Security;
@@ -100,8 +100,6 @@ public sealed class CallerIdTests
 
         var response = await client.GetAsync("/me");
 
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("errorCode").GetString().Should().Be(UserContext.UnauthenticatedErrorCode);
+        await response.ShouldBeProblemAsync(HttpStatusCode.Unauthorized, UserContext.UnauthenticatedErrorCode);
     }
 }

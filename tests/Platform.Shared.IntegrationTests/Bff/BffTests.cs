@@ -79,8 +79,7 @@ public sealed class BffTests
 
         var response = await browser.Client.GetAsync(new Uri("api/echo", UriKind.Relative));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        ErrorCodeOf(await response.Content.ReadAsStringAsync()).Should().Be(CsrfHeaderMiddleware.ErrorCode);
+        await response.ShouldBeProblemAsync(HttpStatusCode.Forbidden, CsrfHeaderMiddleware.ErrorCode);
     }
 
     [Test]
@@ -157,8 +156,7 @@ public sealed class BffTests
         var callback = await BffTestHost.SignInAsync(browser);
 
         TestLog.Assert("502 naming the identity provider, and no session");
-        callback.StatusCode.Should().Be(HttpStatusCode.BadGateway);
-        ErrorCodeOf(await callback.Content.ReadAsStringAsync()).Should().Be("General.UpstreamFailure");
+        await callback.ShouldBeProblemAsync(HttpStatusCode.BadGateway, "General.UpstreamFailure");
         browser.SessionSecret.Should().BeNull();
     }
 
@@ -194,8 +192,7 @@ public sealed class BffTests
         var response = await browser.GetApiAsync("api/echo");
 
         TestLog.Assert("502 naming the identity provider; the session itself stays");
-        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
-        ErrorCodeOf(await response.Content.ReadAsStringAsync()).Should().Be("General.UpstreamFailure");
+        await response.ShouldBeProblemAsync(HttpStatusCode.BadGateway, "General.UpstreamFailure");
         (await _host.SessionOfAsync(browser)).Should().NotBeNull();
     }
 
@@ -383,7 +380,4 @@ public sealed class BffTests
 
     private static DateTimeOffset WholeSeconds(DateTimeOffset instant) =>
         DateTimeOffset.FromUnixTimeSeconds(instant.ToUnixTimeSeconds());
-
-    private static string? ErrorCodeOf(string body) =>
-        JsonDocument.Parse(body).RootElement.GetProperty("errorCode").GetString();
 }

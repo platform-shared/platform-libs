@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **An error answer is asserted whole** (`Platform.Shared.Testing`): `ShouldBeProblemAsync` passes when an answer has
+  the status, the error code and a trace id, and gives its body for the checks of the rest (its `errors`, its
+  `params`); `ShouldAllBeProblemsAsync` asserts a list of answers so and names each one that is not, by its request. A
+  status alone passes where the request never reached the rule a test means — a route that does not exist answers 404
+  too, with `General.NotFound`. The libraries' own tests of an error answer use it.
+
 ## [1.31.0] - 2026-11-27
 
 A new package for a backend-for-frontend, and every package's description brought up to date; a service takes the

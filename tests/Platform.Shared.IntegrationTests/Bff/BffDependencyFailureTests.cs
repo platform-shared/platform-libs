@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
@@ -53,7 +52,7 @@ public sealed class BffDependencyFailureTests
         var response = await browser.GetApiAsync("api/echo");
 
         TestLog.Assert("an upstream failure, not a sign-out: 502 and the session kept");
-        await ShouldBeProblemAsync(response, HttpStatusCode.BadGateway, "General.UpstreamFailure");
+        await response.ShouldBeProblemAsync(HttpStatusCode.BadGateway, "General.UpstreamFailure");
         (await _identityDown.SessionOfAsync(secret)).Should().NotBeNull();
     }
 
@@ -86,7 +85,7 @@ public sealed class BffDependencyFailureTests
 
         var response = await browser.GetApiAsync("api/echo");
 
-        await ShouldBeProblemAsync(response, HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
+        await response.ShouldBeProblemAsync(HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
         response.Headers.RetryAfter!.Delta.Should().Be(GlobalExceptionHandler.TransientFailureRetryAfter);
     }
 
@@ -98,14 +97,7 @@ public sealed class BffDependencyFailureTests
         var ready = await browser.Client.GetAsync(new Uri("ready", UriKind.Relative));
         var health = await browser.Client.GetAsync(new Uri("health", UriKind.Relative));
 
-        await ShouldBeProblemAsync(ready, HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
+        await ready.ShouldBeProblemAsync(HttpStatusCode.ServiceUnavailable, "General.ServiceUnavailable");
         health.StatusCode.Should().Be(HttpStatusCode.OK, "liveness never depends on a dependency");
-    }
-
-    private static async Task ShouldBeProblemAsync(HttpResponseMessage response, HttpStatusCode status, string errorCode)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        response.StatusCode.Should().Be(status, body);
-        JsonDocument.Parse(body).RootElement.GetProperty("errorCode").GetString().Should().Be(errorCode, body);
     }
 }

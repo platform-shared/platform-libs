@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using FluentAssertions;
 using NUnit.Framework;
 using Platform.Shared.Testing;
@@ -34,9 +33,7 @@ public sealed class BffEdgeTests
 
         var response = await browser.Client.GetAsync(new Uri("login", UriKind.Relative));
 
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError, await response.Content.ReadAsStringAsync());
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("errorCode").GetString()
-            .Should().Be("General.Internal");
+        await response.ShouldBeProblemAsync(HttpStatusCode.InternalServerError, "General.Internal");
         response.Headers.Location.Should().BeNull("the browser is not sent on to the identity provider");
     }
 
