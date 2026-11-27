@@ -8,10 +8,17 @@ internal sealed class BffBrowser : IDisposable
 {
     private readonly CookieContainer _cookies = new();
     private readonly Uri _address;
+    private readonly string _sessionCookieName;
 
-    public BffBrowser(Uri address)
+    public BffBrowser(Uri address, string sessionCookieName, string? sessionSecret = null)
     {
         _address = address;
+        _sessionCookieName = sessionCookieName;
+        if (sessionSecret is not null)
+        {
+            _cookies.Add(address, new Cookie(sessionCookieName, sessionSecret));
+        }
+
         Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = _cookies, UseProxy = false })
         {
             BaseAddress = address
@@ -21,7 +28,7 @@ internal sealed class BffBrowser : IDisposable
     public HttpClient Client { get; }
 
     /// <summary>The secret the session cookie carries, or null when the browser holds none.</summary>
-    public string? SessionSecret => _cookies.GetCookies(_address)[BffTestHost.Application.SessionCookieName]?.Value;
+    public string? SessionSecret => _cookies.GetCookies(_address)[_sessionCookieName]?.Value;
 
     /// <summary>An API call as the app makes it: the CSRF header set.</summary>
     public Task<HttpResponseMessage> GetApiAsync(string path)

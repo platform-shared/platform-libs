@@ -1,17 +1,31 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using NUnit.Framework;
+using OpenIddict.Client;
 using Platform.Shared.Bff;
+using Platform.Shared.Caching;
+using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Kernel.Serialization;
 using Platform.Shared.Testing;
+using Platform.Shared.Web;
+using StackExchange.Redis;
 
 namespace Platform.Shared.IntegrationTests.Bff;
 
 /// <summary>
-/// The BFF package's mechanics through a host built of it alone: the sign-in keeps the tokens behind the cookie's
-/// secret, a proxied API call carries the session's token, the CSRF header and a session are required, the sign-out
-/// ends the session and revokes its refresh token, a refresh the identity provider refuses ends the session.
+/// The BFF package's mechanics through a host built of it alone, on a local plain-http address: the sign-in keeps the
+/// tokens behind the cookie's secret, with cookies a browser keeps; a proxied API call carries the session's token,
+/// refreshed when it is due; the CSRF header and a session are required; the sign-out ends the session and revokes its
+/// refresh token, a refresh the identity provider refuses ends the session; the sessions and the key ring live in Redis
+/// under the application's name, so a sign-in started on one instance completes on another; the milestones are logged.
 /// </summary>
 [TestFixture]
 public sealed class BffTests
@@ -89,11 +103,10 @@ public sealed class BffTests
         TestLog.Act("the browser signs out");
         var response = await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null);
 
-        TestLog.Assert("the session is gone and its refresh token revoked");
+        TestLog.Assert("the session is gone, the cookie cleared and the refresh token revoked");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var scope = _host.Services.CreateScope();
-        (await scope.ServiceProvider.GetRequiredService<ISessionStore>().GetAsync(SessionSecret.StoreKeyOf(secret!)))
-            .Should().BeNull();
+        (await _host.SessionOfAsync(secret!)).Should().BeNull();
+        ShouldClearTheSessionCookie(response);
         _host.Identity.RevokedTokens.Should().Contain(FakeIdentityServer.SignedInRefreshToken);
     }
 
@@ -104,14 +117,20 @@ public sealed class BffTests
         _host.Identity.AccessTokenLifetime = TimeSpan.FromSeconds(1);
         using var browser = _host.Browser();
         await BffTestHost.SignInAsync(browser);
+        // Kept apart: the answer clears the browser's cookie, and the store is asked by the secret itself.
+        var secret = browser.SessionSecret!;
+        var session = await _host.SessionOfAsync(secret);
         _host.Identity.RejectRefreshTokens = true;
 
         TestLog.Act("the browser calls the API");
         var response = await browser.GetApiAsync("api/echo");
 
-        TestLog.Assert("401, and the session is gone");
+        TestLog.Assert("401, the session gone and the cookie cleared; one line saying the session ended");
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await _host.SessionOfAsync(browser)).Should().BeNull();
+        (await _host.SessionOfAsync(secret)).Should().BeNull();
+        ShouldClearTheSessionCookie(response);
+        Lines(nameof(BffLog.SessionClosed), session!.SessionId).Should().ContainSingle()
+            .Which.Level.Should().Be(LogLevel.Information);
     }
 
     [Test]
@@ -202,6 +221,165 @@ public sealed class BffTests
         _host.Identity.RefreshRequests.Should().ContainSingle();
         _host.Services.GetRequiredService<SessionRefreshes>().InFlight.Should().Be(0);
     }
+
+    [Test]
+    public async Task ACallWhoseTokenIsDue_ShouldRefreshItFirst_AndKeepTheRotatedTokens()
+    {
+        TestLog.Arrange("a session whose access token is due");
+        _host.Identity.AccessTokenLifetime = TimeSpan.FromSeconds(1);
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+        _host.Identity.AccessTokenLifetime = TimeSpan.FromHours(1);
+
+        TestLog.Act("the browser calls the API");
+        var response = await browser.GetApiAsync("api/echo");
+
+        TestLog.Assert("refreshed with the session's refresh token; the service got the new token; the rotated tokens are stored");
+        (await response.Content.ReadAsStringAsync()).Should().Be($"Bearer {FakeIdentityServer.RefreshedAccessToken}");
+        _host.Identity.RefreshRequests.Should().Equal(FakeIdentityServer.SignedInRefreshToken);
+        var session = await _host.SessionOfAsync(browser);
+        session!.AccessToken.Should().Be(FakeIdentityServer.RefreshedAccessToken);
+        session.RefreshToken.Should().Be(FakeIdentityServer.RotatedRefreshToken);
+    }
+
+    [Test]
+    public async Task AnUnknownCookie_ShouldBeUnauthorized()
+    {
+        using var browser = _host.Browser(SessionSecret.Create());
+
+        var response = await browser.GetApiAsync("api/echo");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task ASession_ShouldHaveAnIdOfItsOwn_AndKeepTheCookiesSecretNowhere()
+    {
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+
+        var session = await _host.SessionOfAsync(browser);
+
+        Guid.Parse(session!.SessionId).Version.Should().Be(7);
+        JsonSerializer.Serialize(session).Should().NotContain(browser.SessionSecret);
+    }
+
+    // A browser drops a SameSite=None cookie that is not Secure, so over plain http the sign-in could never come back
+    // (ID2129), and it sends no Secure cookie over plain http at all; a test client keeps and sends either — so the
+    // attributes are what is checked.
+    [Test]
+    public async Task ASignInOverALocalHttpAddress_ShouldSetCookiesABrowserKeepsAndSendsBack()
+    {
+        using var starting = _host.Browser();
+        var login = await starting.Client.GetAsync(new Uri("login", UriKind.Relative));
+        using var browser = _host.Browser();
+        var callback = await BffTestHost.SignInAsync(browser);
+
+        BffTestHost.AttributesOf(BffTestHost.StateCookie(login)).Should().Contain("samesite=lax").And.NotContain("secure");
+        BffTestHost.AttributesOf(BffTestHost.SetCookie(callback, _host.App.SessionCookieName))
+            .Should().Contain(["httponly", "samesite=strict", "path=/"]).And.NotContain("secure");
+    }
+
+    // The names a deployment's Redis already holds: a BFF moved onto this package keeps its sessions and its key ring.
+    [Test]
+    public async Task TheSessionsAndTheKeyRing_ShouldLiveInRedis_UnderTheApplicationsName()
+    {
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+        var session = await _host.SessionOfAsync(browser);
+
+        var redis = _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();
+
+        (await redis.KeyExistsAsync($"{_host.App.Name}:session:{session!.StoreKey}")).Should().BeTrue();
+        var keys = await redis.ListRangeAsync($"{_host.App.Name}:data-protection:keys");
+        keys.Should().NotBeEmpty().And.OnlyContain(key => key.ToString().StartsWith("<key ", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public void TheIdentityProvidersClient_ShouldHoldItsKeysInMemory_WithNoCertificate()
+    {
+        var client = _host.Services.GetRequiredService<IOptionsMonitor<OpenIddictClientOptions>>().CurrentValue;
+
+        client.EncryptionCredentials.Should().NotBeEmpty().And.OnlyContain(credentials => credentials.Key is RsaSecurityKey);
+        client.SigningCredentials.Should().NotBeEmpty().And.OnlyContain(credentials => credentials.Key is RsaSecurityKey);
+    }
+
+    [Test]
+    public async Task Ready_ShouldCheckTheSessionStore()
+    {
+        using var browser = _host.Browser();
+
+        var response = await browser.Client.GetAsync(new Uri("ready", UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var report = await response.Content.ReadFromJsonAsync<ReadinessReport>(PlatformJson.CreateDefault());
+        report!.Checks.Should().Equal(new ReadinessCheck(RedisReadinessCheck.Name, HealthStatus.Healthy));
+    }
+
+    [Test]
+    public async Task SigningInAndOut_ShouldWriteALineEach_NamingTheSession_NeverItsSecret()
+    {
+        TestLog.Arrange("a browser of a known account that has signed in");
+        _host.Identity.Subject = GuidV7.NewGuid().ToString();
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+        var secret = browser.SessionSecret!;
+        var session = await _host.SessionOfAsync(secret);
+
+        TestLog.Act("the browser signs out");
+        (await browser.Client.PostAsync(new Uri("logout", UriKind.Relative), content: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        TestLog.Assert("one line each, the account on the sign-in; the cookie's secret in no line");
+        var signedIn = Lines(nameof(BffLog.SignedIn), session!.SessionId).Should().ContainSingle().Subject;
+        signedIn.Level.Should().Be(LogLevel.Information);
+        signedIn.StructuredState.Should().Contain(new KeyValuePair<string, string?>("UserId", _host.Identity.Subject));
+        Lines(nameof(BffLog.SignedOut), session.SessionId).Should().ContainSingle();
+        _host.Services.GetFakeLogCollector().GetSnapshot().Should().NotContain(record => record.Message.Contains(secret));
+    }
+
+    [Test]
+    public async Task ASignInStartedOnOneInstance_ShouldCompleteOnAnother()
+    {
+        TestLog.Arrange("a second instance on the same Redis and public address, its identity provider client with keys of its own");
+        await using var second = await BffTestHost.StartAsync(new BffTestHostOptions
+        {
+            Identity = _host.Identity,
+            Settings = new Dictionary<string, string?> { ["Bff:RedirectUri"] = _host.RedirectUri.AbsoluteUri }
+        });
+        using var onFirst = _host.Browser();
+        using var identityPage = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        using var onSecond = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
+        {
+            BaseAddress = second.Address
+        };
+
+        TestLog.Act("the browser starts the sign-in on the first instance and comes back to the second, with its cookies");
+        var login = await onFirst.Client.GetAsync(new Uri("login", UriKind.Relative));
+        var authorized = await identityPage.GetAsync(login.Headers.Location);
+        var publicAddress = authorized.Headers.Location!;
+        using var callback = new HttpRequestMessage(HttpMethod.Get, new Uri(publicAddress.PathAndQuery, UriKind.Relative));
+        // Both instances stand behind one public address: the request names its host, whichever instance takes it.
+        callback.Headers.Host = publicAddress.Authority;
+        callback.Headers.Add("Cookie", BffTestHost.CookiesOf(login));
+        var response = await onSecond.SendAsync(callback);
+
+        TestLog.Assert("the second instance completes it: the state reads, a session opens, its cookie is set");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect, ErrorsOf(second));
+        BffTestHost.SetCookie(response, _host.App.SessionCookieName).Should().NotBeNullOrEmpty();
+    }
+
+    // What a host logged at Error, for a failure's message.
+    private static string ErrorsOf(BffTestHost host) => string.Join(Environment.NewLine, host.Services.GetFakeLogCollector()
+        .GetSnapshot().Where(record => record.Level >= LogLevel.Error).Select(record => $"{record.Message} {record.Exception}"));
+
+    private List<FakeLogRecord> Lines(string name, string sessionId) =>
+        [.. _host.Services.GetFakeLogCollector().GetSnapshot().Where(record => record.Id.Name == name
+            && record.StructuredState != null
+            && record.StructuredState.Contains(new KeyValuePair<string, string?>("SessionId", sessionId)))];
+
+    private void ShouldClearTheSessionCookie(HttpResponseMessage response) =>
+        response.Headers.GetValues("Set-Cookie").Should()
+            .Contain(cookie => cookie.StartsWith($"{_host.App.SessionCookieName}=;", StringComparison.Ordinal));
 
     private static DateTimeOffset WholeSeconds(DateTimeOffset instant) =>
         DateTimeOffset.FromUnixTimeSeconds(instant.ToUnixTimeSeconds());
