@@ -49,6 +49,7 @@ public static class JwtConfigurationExtensions
                     ValidateIssuer = true,
                     ValidateAudience = true,
                     ValidateLifetime = true,
+                    ClockSkew = PlatformAuthOptions.ClockSkew,
                     ValidateIssuerSigningKey = true,
                     NameClaimType = "sub",
                     RoleClaimType = "role"
