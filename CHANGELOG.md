@@ -9,6 +9,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-11-27
+
+A test helper for an error answer; a service takes the version as it is.
+
 ### Added
 
 - **An error answer is asserted whole** (`Platform.Shared.Testing`): `ShouldBeProblemAsync` passes when an answer has
@@ -669,7 +673,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...HEAD
+[1.32.0]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/platform-shared/platform-libs/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/platform-shared/platform-libs/compare/v1.28.0...v1.29.0
