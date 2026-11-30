@@ -97,6 +97,39 @@ public sealed class LogLevelTests
             .Which.Level.Should().Be(level);
     }
 
+    // The request log obeys Logging:LogLevel as any category does — its own name, else the default: at the default of
+    // Information a probe that answers (Debug) is not written, an ordinary request is; with the request log's category
+    // at Warning, only what is worse is.
+    [TestCase(null, "/health", false)]
+    [TestCase(null, "/fast", true)]
+    [TestCase("Warning", "/fast", false)]
+    [TestCase("Warning", "/broken", true)]
+    public async Task TheRequestLog_ShouldWriteOnlyWhatLoggingLogLevelLetsThrough(string? ownLevel, string path, bool written)
+    {
+        var capture = new CapturingSink();
+        var settings = new Dictionary<string, string?> { ["Logging:LogLevel:Default"] = "Information" };
+        if (ownLevel is not null)
+        {
+            settings[$"Logging:LogLevel:{LoggingExtensions.RequestLogCategory}"] = ownLevel;
+        }
+
+        await using var app = Build(capture, settings, web: true);
+        app.UsePlatformRequestLogging();
+        app.MapPlatformHealthChecks();
+        app.MapGet("/fast", () => Results.Ok());
+        app.MapGet("/broken", () => Results.StatusCode(StatusCodes.Status500InternalServerError));
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        await client.GetAsync(path);
+        await app.StopAsync();
+
+        var lines = capture.Events.Where(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal)).ToList();
+        lines.Should().HaveCount(written ? 1 : 0);
+        // The category the section names is the one the lines carry.
+        lines.Should().NotContain(e => e.Properties["SourceContext"].ToString() != $"\"{LoggingExtensions.RequestLogCategory}\"");
+    }
+
     private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture));
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)

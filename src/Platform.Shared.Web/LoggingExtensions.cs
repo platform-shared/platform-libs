@@ -27,6 +27,12 @@ public static class LoggingExtensions
     public const string SeqServerUrlKey = "Serilog:WriteTo:Seq:Args:serverUrl";
 
     /// <summary>
+    /// The request log's category — the source of its lines, and its name in <c>Logging:LogLevel</c>, which decides its
+    /// level as any category's.
+    /// </summary>
+    public const string RequestLogCategory = "Serilog.AspNetCore.RequestLoggingMiddleware";
+
+    /// <summary>
     /// Creates the bootstrap logger (used before the host is built). Call this once
     /// at the top of Program.cs, before <c>WebApplication.CreateBuilder</c>.
     /// </summary>
@@ -116,17 +122,30 @@ public static class LoggingExtensions
     /// Adds Serilog request logging (method, path, status, elapsed, client IP) with
     /// the trace correlation properties from <see cref="PlatformLogEnricher"/>: one line per request — Information, a
     /// Warning when it took longer than <c>SlowRequests:Threshold</c>, an Error for a 5xx or an exception; a probe of the
-    /// platform's (<c>/health</c>, <c>/ready</c>) that answers is Debug.
+    /// platform's (<c>/health</c>, <c>/ready</c>) that answers is Debug. A line is written only at a level
+    /// <c>Logging:LogLevel</c> lets through for <see cref="RequestLogCategory"/> (its own name, else the default) — at the
+    /// default of Information, no probe that answers.
     /// Call after <c>UsePlatformSerilog</c> and before endpoint mapping.
     /// </summary>
     public static WebApplication UsePlatformRequestLogging(this WebApplication app)
     {
         var slow = app.Services.GetRequiredService<IOptions<SlowRequestOptions>>().Value.Threshold.TotalMilliseconds;
+
+        // The request log writes to a Serilog logger, past the logger factory whose filter is Logging:LogLevel; this one
+        // lets through only the levels the factory has on for the request log's category. The application's logger
+        // receives them, not the static one: the static Log.Logger is the application's only after a bootstrap logger
+        // was reloaded — Serilog is a provider here, not the factory that used to set it.
+        var category = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(RequestLogCategory);
+        var requestLog = new LoggerConfiguration()
+            .MinimumLevel.Verbose()
+            .Filter.ByIncludingOnly(line => category.IsEnabled(LevelConvert.ToExtensionsLevel(line.Level)))
+            .WriteTo.Logger(app.Services.GetRequiredService<Serilog.ILogger>())
+            .CreateLogger();
+        app.Lifetime.ApplicationStopped.Register(requestLog.Dispose);
+
         app.UseSerilogRequestLogging(options =>
         {
-            // The application's logger, not the static one: the static Log.Logger is the application's only after a
-            // bootstrap logger was reloaded — Serilog is a provider here, not the factory that used to set it.
-            options.Logger = app.Services.GetRequiredService<Serilog.ILogger>();
+            options.Logger = requestLog;
             options.MessageTemplate =
                 "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.000} ms";
             options.GetLevel = (httpContext, elapsedMs, exception) =>
