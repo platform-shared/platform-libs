@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Platform.Shared.Infrastructure.Persistence;
@@ -12,7 +13,8 @@ public static class MigrationExtensions
 {
     /// <summary>
     /// Checks that the database is the platform's (<see cref="PlatformDatabase"/>), then applies pending EF Core
-    /// migrations with an exclusive PostgreSQL advisory lock.
+    /// migrations with an exclusive PostgreSQL advisory lock — the migrations' history table made first, so an empty
+    /// database logs no failed command.
     /// Prevents race conditions when multiple service instances start simultaneously.
     /// Uses a session-level advisory lock (released explicitly) so that <c>Migrate()</c>
     /// can manage its own transactions without nesting inside an outer transaction.
@@ -35,6 +37,11 @@ public static class MigrationExtensions
 
             try
             {
+                // Npgsql learns whether the history table exists by reading it (its Exists() is always true) and catches
+                // the missing table's error — after EF has logged the failed command as an Error. On an empty database,
+                // every install until the data are live, that was a false error at every start; the table made first,
+                // as Migrate itself makes it, leaves that read nothing to fail on.
+                database.GetService<IHistoryRepository>().CreateIfNotExists();
                 database.Migrate();
             }
             finally
