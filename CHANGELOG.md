@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.33.1] - 2026-11-30
+
+Two false alarms in the logs gone: the request log writes only the levels `Logging:LogLevel` lets through, and a
+service starting on an empty database logs no failed command. A service takes the version as it is.
+
 ### Fixed
 
 - **The request log obeys `Logging:LogLevel`** (`Platform.Shared.Web`): it wrote to Serilog past the logger factory
@@ -738,7 +743,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...HEAD
+[1.33.1]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...v1.33.1
 [1.33.0]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/platform-shared/platform-libs/compare/v1.30.0...v1.31.0
