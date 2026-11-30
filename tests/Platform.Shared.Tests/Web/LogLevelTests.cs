@@ -130,6 +130,38 @@ public sealed class LogLevelTests
         lines.Should().NotContain(e => e.Properties["SourceContext"].ToString() != $"\"{LoggingExtensions.RequestLogCategory}\"");
     }
 
+    // A body past the limit is the client's fault: the error handler, under the request log, answers 413, and the log
+    // writes the request as the 413 it was — not a 500, not an Error, no exception (a form read, as an upload reads it).
+    [Test]
+    public async Task ABodyPastTheLimit_ShouldBeLoggedAsThe413ItWas_NotAsAFailure()
+    {
+        var capture = new CapturingSink();
+        await using var app = Build(capture, new() { ["Logging:LogLevel:Default"] = "Information" }, web: true);
+        app.UsePlatformRequestLogging();
+        app.UsePlatformWeb();
+        app.MapPost("/upload", async (HttpRequest request) =>
+        {
+            await request.ReadFormAsync();
+            return Results.Ok();
+        });
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(new byte[RequestLimits.DefaultBodyBytes + 1024]), "file", "upload.bin" },
+        };
+
+        using var response = await client.PostAsync("/upload", form);
+        await app.StopAsync();
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.RequestEntityTooLarge);
+        var line = capture.Events.Should().ContainSingle(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal),
+            "Serilog received: {0}", string.Join(" | ", capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture)))).Subject;
+        line.Properties["StatusCode"].ToString().Should().Be("413");
+        line.Level.Should().Be(LogEventLevel.Information);
+        line.Exception.Should().BeNull();
+    }
+
     private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture));
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
