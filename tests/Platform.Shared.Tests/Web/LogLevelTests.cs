@@ -162,6 +162,31 @@ public sealed class LogLevelTests
         line.Exception.Should().BeNull();
     }
 
+    // A request that fails leaves two Error lines and one stack: the error handler's (with the exception) and the request
+    // log's (its status, no exception) — not a third from the framework's exception middleware, which the handler
+    // answered for.
+    [Test]
+    public async Task AFailedRequest_ShouldLeaveOneStack_AndTwoErrorLines()
+    {
+        var capture = new CapturingSink();
+        await using var app = Build(capture, new() { ["Logging:LogLevel:Default"] = "Information" }, web: true);
+        app.UsePlatformRequestLogging();
+        app.UsePlatformWeb();
+        app.MapGet("/fails", IResult () => throw new InvalidOperationException("a fault of the server's own"));
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        using var response = await client.GetAsync("/fails");
+        await app.StopAsync();
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.InternalServerError);
+        var errors = capture.Events.Where(e => e.Level >= LogEventLevel.Error).ToList();
+        var seen = string.Join(" | ", errors.Select(e => $"{e.Properties.GetValueOrDefault("SourceContext")} (exception: {e.Exception is not null})"));
+        errors.Should().HaveCount(2, "Serilog received at Error: {0}", seen);
+        errors.Count(e => e.Exception is not null).Should().Be(1, "the stack is written once: {0}", seen);
+        errors.Should().ContainSingle(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal) && e.Exception == null);
+    }
+
     private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture));
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
