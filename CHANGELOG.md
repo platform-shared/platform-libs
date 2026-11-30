@@ -9,6 +9,18 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The request log obeys `Logging:LogLevel`** (`Platform.Shared.Web`): it wrote to Serilog past the logger factory
+  whose filter that section is, so every line reached the sinks — in Production a probe that answers, at Debug, twice a
+  minute per process; a level named for its category changed nothing. Its lines now pass only at a level the section
+  lets through for `LoggingExtensions.RequestLogCategory` (`Serilog.AspNetCore.RequestLoggingMiddleware`), else for the
+  default: at Information no probe that answers is written. The levels still come from that section alone.
+- **An empty database logs no failed command** (`Platform.Shared.Infrastructure`, `MigrateWithAdvisoryLock`): Npgsql
+  learns whether the migrations' history table exists by reading it and catches the missing table's error — after EF
+  has logged the failed command as an Error, on every start against an empty database (every install until the data are
+  live). The history table is made first now, as `Migrate` makes it itself; a table already there is left as it is.
+
 ## [1.33.0] - 2026-11-27
 
 Access taken away ends at once: a backend-for-frontend ends every session of an account, its sign-out ends the identity
