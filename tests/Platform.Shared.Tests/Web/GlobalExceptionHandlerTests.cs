@@ -194,7 +194,11 @@ public class GlobalExceptionHandlerTests
     }
 
     [Test]
-    public async Task ABindingRejection_ShouldNameTheParameter_NotTheValueTheClientSent()
+    // The value is the client's: a plain one, and one shaped like the framework's own message, which a greedy reading of
+    // that message took for the parameter's name.
+    [TestCase("what-the-client-typed", "what-the-client-typed")]
+    [TestCase("a smuggled\" from \"x", "smuggled")]
+    public async Task ABindingRejection_ShouldNameTheParameter_NotTheValueTheClientSent(string value, string clientText)
     {
         TestLog.Arrange("the platform pipeline, a route binding an id from the query, the handler's log recorded");
         var logger = new RecordingLogger<GlobalExceptionHandler>();
@@ -210,12 +214,12 @@ public class GlobalExceptionHandlerTests
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
         TestLog.Act("a value that is no id, as a client might type anything into it");
-        using var response = await client.GetAsync("/bind?id=what-the-client-typed");
+        using var response = await client.GetAsync("/bind?id=" + Uri.EscapeDataString(value));
 
         TestLog.Assert("a 400 whose log line names the parameter and quotes nothing the client sent");
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var rejection = logger.Entries.Should().ContainSingle().Which;
-        rejection.Message.Should().Contain("id").And.NotContain("what-the-client-typed");
+        rejection.Message.Should().Contain("id").And.NotContain(clientText);
     }
 
     private sealed record LogEntry(LogLevel Level, Exception? Exception, string Message);

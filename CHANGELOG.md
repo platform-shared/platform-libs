@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A query value shaped like the framework's message is no parameter's name** (`Platform.Shared.Web`): a value that
+  could not be bound was named by its parameter read from the framework's message, and a value such as
+  `a b" from "x` made that reading take a piece of the client's text for the name — in the answer's `errors` and in the
+  log line. The name is now read inside the message's first quotes only.
+
 ## [1.33.1] - 2026-11-30
 
 Two false alarms in the logs gone: the request log writes only the levels `Logging:LogLevel` lets through, and a

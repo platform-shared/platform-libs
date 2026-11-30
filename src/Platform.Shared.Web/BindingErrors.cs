@@ -25,9 +25,10 @@ internal static class BindingErrors
     private const string InvalidValueMessage = "This value does not match the expected type.";
 
     // The framework names the parameter only in its message: Failed to bind parameter "Int32 limit" from "abc".
-    // A test pins the wording, so a framework that rewords it fails there, not in production.
+    // A test pins the wording, so a framework that rewords it fails there, not in production. The name is read inside
+    // the first quotes only: the value after "from" is the client's and may itself look like that message.
     private static readonly Regex UnboundParameter = new(
-        "^Failed to bind parameter \".* (?<name>[^ \"]+)\" from \"", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        "^Failed to bind parameter \"[^\"]* (?<name>[^ \"]+)\" from \"", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static IReadOnlyList<ProblemError>? From(BadHttpRequestException exception)
     {
