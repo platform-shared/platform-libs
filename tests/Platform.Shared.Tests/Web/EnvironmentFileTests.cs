@@ -8,8 +8,8 @@ namespace Platform.Shared.Tests.Web;
 
 /// <summary>
 /// The environment file is the service's last configuration layer: its values win over the settings and the environment
-/// variables before it, a deployment in Production does not start without it, elsewhere it is optional, and a file that is
-/// not JSON stops the start.
+/// variables before it, it is read when it exists whatever the environment's name, and a file that is not JSON stops the
+/// start.
 /// </summary>
 [TestFixture]
 public sealed class EnvironmentFileTests
@@ -43,23 +43,18 @@ public sealed class EnvironmentFileTests
         builder.Configuration["Messaging:Retry:Enabled"].Should().Be("true");
     }
 
-    [Test]
-    public void Production_WithoutTheFile_ShouldStopTheStart_NamingItsPath()
-    {
-        var path = Path.Combine(_directory, "missing.json");
-
-        var use = () => Builder(Environments.Production).UsePlatformEnvironmentFile(path);
-
-        use.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain(path);
-    }
-
+    [TestCase("Production")]
     [TestCase("Development")]
     [TestCase("Testing")]
-    public void ElsewhereThanProduction_TheFile_ShouldBeOptional(string environment)
+    public void WithoutTheFile_TheConfigurationBeforeIt_ShouldStand_WhateverTheEnvironmentsName(string environment)
     {
-        var use = () => Builder(environment).UsePlatformEnvironmentFile(Path.Combine(_directory, "missing.json"));
+        var builder = Builder(environment);
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Default"] = "as-given" });
 
-        use.Should().NotThrow();
+        var use = () => builder.UsePlatformEnvironmentFile(Path.Combine(_directory, "missing.json"));
+
+        use.Should().NotThrow("a deployment's environment is whatever its configuration holds; a missing key stops it");
+        builder.Configuration["ConnectionStrings:Default"].Should().Be("as-given");
     }
 
     [Test]

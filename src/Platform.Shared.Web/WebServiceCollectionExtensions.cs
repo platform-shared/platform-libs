@@ -34,6 +34,11 @@ public static class WebServiceCollectionExtensions
             .Validate(options => options.Threshold > TimeSpan.Zero, "SlowRequests:Threshold must be positive.")
             .ValidateOnStart();
 
+        // What the process shows of itself to a developer: the deployment's to turn on, off without it.
+        services.AddOptions<DiagnosticsOptions>()
+            .BindConfiguration(DiagnosticsOptions.SectionName)
+            .ValidateOnStart();
+
         services.AddPlatformProblemDetails();
         services.AddSingleton<IExceptionHandler, GlobalExceptionHandler>();
         services.AddPlatformHealthChecks();

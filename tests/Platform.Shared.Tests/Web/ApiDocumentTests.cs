@@ -35,11 +35,12 @@ public sealed class ApiDocumentTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.AddPlatformTestLogging();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            [$"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.ApiDocument)}"] = "true",
             ["RateLimiting:PermitLimit"] = "100",
             ["RateLimiting:WindowSeconds"] = "60",
             ["RateLimiting:ReadPermitLimit"] = "100",
@@ -55,7 +56,7 @@ public sealed class ApiDocumentTests
 
         _app = builder.Build();
         _app.UsePlatformWeb();
-        _app.UsePlatformSwagger();
+        _app.MapPlatformOpenApi();
         _app.UseAuthentication();
         _app.UseAuthorization();
         _app.MapPlatformVersion("sample");

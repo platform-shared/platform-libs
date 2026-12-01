@@ -10,7 +10,8 @@ public static class TestHostExtensions
 
     /// <summary>
     /// The Testing environment, the run's database and Redis, no broker, an identity provider address that is never
-    /// called and quiet logs. A fixture's own settings go after this call and override it.
+    /// called, the API document published (a test reads it) and quiet logs. A fixture's own settings go after this call and
+    /// override it.
     /// </summary>
     public static IWebHostBuilder UsePlatformTestHost(
         this IWebHostBuilder builder, string connectionString, string? redisConnectionString = null)
@@ -28,6 +29,9 @@ public static class TestHostExtensions
         // The token validation needs an identity provider (Auth:Authority, part of the deployment's environment). A local
         // name, so plain http is allowed; nothing calls it — a test signs in by request header.
         builder.UseSetting("Auth:Authority", IdentityProviderAddress);
+
+        // The document every route's answers are checked against.
+        builder.UseSetting("Diagnostics:ApiDocument", "true");
 
         // With no broker to reach, the bus's connection retries are expected noise.
         builder.ConfigureLogging(logging => logging.AddPlatformTestLogging("MassTransit"));

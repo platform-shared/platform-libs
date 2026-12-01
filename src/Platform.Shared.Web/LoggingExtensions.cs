@@ -2,8 +2,8 @@ using System.Globalization;
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.Shared.Kernel.Diagnostics;
@@ -25,6 +25,9 @@ public static class LoggingExtensions
     /// <c>Serilog:WriteTo</c>, which the deployment's environment adds beside the sinks of <c>appsettings.json</c>.
     /// </summary>
     public const string SeqServerUrlKey = "Serilog:WriteTo:Seq:Args:serverUrl";
+
+    // The Seq sink's own section: present, it names the sink.
+    private const string SeqSinkSection = "Serilog:WriteTo:Seq";
 
     /// <summary>
     /// The request log's category — the source of its lines, and its name in <c>Logging:LogLevel</c>, which decides its
@@ -67,19 +70,19 @@ public static class LoggingExtensions
     /// handed and decides where and how lines are written (sinks, template, enrichers). Unless the section names them, the
     /// framework's chatty categories — <c>Microsoft.AspNetCore</c>, <c>Microsoft.EntityFrameworkCore</c> (every SQL
     /// command at Information) — start at Warning.</item>
-    /// <item>In Production the logs go to Seq: the sink's address (<see cref="SeqServerUrlKey"/>) is required. Elsewhere
-    /// the sink is written only when the configuration names it.</item>
+    /// <item>Where the lines go is the configuration's: the logs go to Seq when it names the sink (<c>Serilog:WriteTo:Seq</c>,
+    /// a deployment's environment adds it), and then the sink's address (<see cref="SeqServerUrlKey"/>) must be an absolute
+    /// http or https one.</item>
     /// </list>
     /// </summary>
-    /// <exception cref="InvalidOperationException">In Production, when the Seq sink has no absolute http or https address.</exception>
+    /// <exception cref="InvalidOperationException">When the configuration names the Seq sink without an absolute http or https address.</exception>
     public static WebApplicationBuilder UsePlatformSerilog(this WebApplicationBuilder builder)
     {
-        // Without it a service in Production would write only to its container's console, and the loss of the logs
-        // would show only when they are needed.
-        if (builder.Environment.IsProduction() && !IsHttpAddress(builder.Configuration[SeqServerUrlKey]))
+        // A sink without an address would lose every line in silence, and the loss would show only when they are needed.
+        if (builder.Configuration.GetSection(SeqSinkSection).Exists() && !IsHttpAddress(builder.Configuration[SeqServerUrlKey]))
         {
             throw new InvalidOperationException(
-                $"{SeqServerUrlKey} is required in Production: the absolute http or https address of the Seq server that collects the logs.");
+                $"{SeqServerUrlKey} must be the absolute http or https address of the Seq server that collects the logs, as {SeqSinkSection} names the sink.");
         }
 
         // Builds the logger from configuration and services, freezes the bootstrap logger, and registers the

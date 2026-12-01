@@ -51,6 +51,14 @@ All packages in this repository are versioned in lockstep (same version number).
   as before; the answer's types are the endpoint's (`Results<NoContent, ProblemHttpResult>`,
   `Results<Ok<T>, ProblemHttpResult>`), so it declares the body of its success. `ToProblem`, which named a success a
   problem and hid its type, is gone.
+- **What a process shows a developer is its deployment's to say, not its environment's name** (`Platform.Shared.Web`) —
+  **breaking**: `Diagnostics:ApiDocument` publishes the API document and the page that reads it (`MapPlatformOpenApi`,
+  which replaces `UsePlatformSwagger`), `Diagnostics:StackTraces` puts an exception's stack into its error answer — both
+  off without the key (they were on in Development, off elsewhere); the logs go to Seq when the configuration names the
+  sink, whose address must then be an absolute http or https one in any environment (it was required in Production,
+  whatever the configuration said); the environment file is read when it exists (it was required in Production — a
+  deployment without its keys stops at the first one its settings' check misses). `UsePlatformTestHost` publishes the
+  document, which a test reads.
 - **A scheduler names itself** (`Platform.Shared.Infrastructure`, `AddPlatformScheduler`): `Scheduler:Name` is required —
   a missing or blank one stops the start naming the key; it was `platform` by default, which would have made every
   service that forgot it one cluster on a shared database.
@@ -61,6 +69,10 @@ All packages in this repository are versioned in lockstep (same version number).
   not 200 — a test or a client that waited for 200 there waits for 204.
 - **A route's own refusals in the API document:** a route declares the problems its domain may answer
   (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds the rest.
+- **The API document and the stacks by setting:** `app.UsePlatformSwagger()` is `app.MapPlatformOpenApi()`, called with
+  no check of the environment around it; a deployment that publishes the document or shows the stacks says so —
+  `Diagnostics:ApiDocument`, `Diagnostics:StackTraces` (a developer's stack: both `true`). The Seq sink and the
+  environment file need nothing new: a deployment names the one and mounts the other as before.
 - **A scheduler's name:** a service on the scheduler gives `Scheduler:Name` (the one its instances share).
 - **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
   one) sets it.

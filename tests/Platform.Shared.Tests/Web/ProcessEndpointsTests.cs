@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -20,21 +21,25 @@ namespace Platform.Shared.Tests.Web;
 /// <summary>
 /// The process's own endpoints stay anonymous where a service requires a user by default (the platform's
 /// authorization, as every service registers it): the orchestrator probes <c>/health</c> and <c>/ready</c> without
-/// credentials, <c>/version</c> is read the same way, and the Development OpenAPI document feeds the UI.
-/// Readiness against real failing dependencies is proven in the integration tests.
+/// credentials, <c>/version</c> is read the same way, and the OpenAPI document — published where the deployment says so,
+/// whatever its environment's name — feeds the UI. Readiness against real failing dependencies is proven in the integration
+/// tests.
 /// </summary>
 [TestFixture]
 public sealed class ProcessEndpointsTests
 {
+    private const string ApiDocumentKey = $"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.ApiDocument)}";
+
     private WebApplication _app = null!;
     private HttpClient _client = null!;
 
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Logging.AddPlatformTestLogging();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [ApiDocumentKey] = "true" });
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformOpenApi();
@@ -44,7 +49,7 @@ public sealed class ProcessEndpointsTests
 
         _app = builder.Build();
         _app.UsePlatformWeb();
-        _app.UsePlatformSwagger();
+        _app.MapPlatformOpenApi();
         _app.UseAuthentication();
         _app.UseAuthorization();
         _app.MapPlatformVersion("sample");
@@ -71,6 +76,27 @@ public sealed class ProcessEndpointsTests
         var response = await _client.GetAsync(path);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    [TestCase("Development")]
+    [TestCase("Production")]
+    public async Task TheApiDocument_WithoutTheDeploymentPublishingIt_ShouldNotBeThere_WhateverTheEnvironmentsName(string environment)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddPlatformOpenApi();
+        await using var app = builder.Build();
+        app.UsePlatformWeb();
+        app.MapPlatformOpenApi();
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Test]

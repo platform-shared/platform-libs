@@ -2,21 +2,19 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
 namespace Platform.Shared.Web;
 
-/// <summary>
-/// OpenAPI / Swagger setup. Swagger UI is enabled only in Development environment.
-/// </summary>
+/// <summary>The process's OpenAPI document: how it is made, and where it is published.</summary>
 public static class OpenApiExtensions
 {
     /// <summary>
     /// Adds the generation of the process's OpenAPI document (ASP.NET Core's own): an <c>EnumName&lt;T&gt;</c> described by
     /// its names, every error answer by the platform's problem (<see cref="PlatformProblemDetails"/>) — the route's own and
-    /// those the platform gives any route by what it is (400, 401, 403, 413, 415, 429, 503); <see cref="UsePlatformSwagger"/>
-    /// maps the document and the UI that reads it.
+    /// those the platform gives any route by what it is (400, 401, 403, 413, 415, 429, 503); <see cref="MapPlatformOpenApi"/>
+    /// publishes the document and the page that reads it.
     /// </summary>
     public static IServiceCollection AddPlatformOpenApi(this IServiceCollection services)
     {
@@ -48,16 +46,18 @@ public static class OpenApiExtensions
     }
 
     /// <summary>
-    /// Maps the OpenAPI document and Swagger UI — only in Development environment. The document is anonymous,
-    /// like the UI that reads it, even where a default policy requires a user.
+    /// Maps the OpenAPI document (<c>/openapi/v1.json</c>) and the page that reads it — where the deployment publishes them
+    /// (<see cref="DiagnosticsOptions.ApiDocument"/>; off without it), whatever its environment's name. Both are anonymous,
+    /// even where a default policy requires a user.
     /// </summary>
-    public static WebApplication UsePlatformSwagger(this WebApplication app)
+    public static WebApplication MapPlatformOpenApi(this WebApplication app)
     {
-        if (app.Environment.IsDevelopment())
+        if (app.Services.GetRequiredService<IOptions<DiagnosticsOptions>>().Value.ApiDocument)
         {
             app.MapOpenApi().AllowAnonymous();
             app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API v1"));
         }
+
         return app;
     }
 }

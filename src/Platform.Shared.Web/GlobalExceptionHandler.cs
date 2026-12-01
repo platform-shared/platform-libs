@@ -5,18 +5,18 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Platform.Shared.Web;
 
 /// <summary>
 /// Centralized exception handler. Maps known exceptions to RFC 7807 ProblemDetails responses.
 /// No try/catch in endpoints — all errors flow through this single handler.
-/// Stack traces are only included in Development environment.
+/// An answer carries the exception's stack only where the deployment says so (<see cref="DiagnosticsOptions.StackTraces"/>).
 /// </summary>
 public sealed class GlobalExceptionHandler(
-    IHostEnvironment env,
+    IOptions<DiagnosticsOptions> diagnostics,
     ILogger<GlobalExceptionHandler> logger,
     IEnumerable<ITransientFailureClassifier> transientFailureClassifiers) : IExceptionHandler
 {
@@ -29,8 +29,7 @@ public sealed class GlobalExceptionHandler(
     /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
     /// UnauthorizedAccessException→403, UpstreamException→502, a temporarily unavailable dependency (a transient
     /// database failure, a timeout, a failure a registered <see cref="ITransientFailureClassifier"/> recognises)→503
-    /// with <c>Retry-After</c>, all others→500. Stack traces only in Development. A request the client aborted gets
-    /// no body and logs no error.
+    /// with <c>Retry-After</c>, all others→500. A request the client aborted gets no body and logs no error.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -121,7 +120,7 @@ public sealed class GlobalExceptionHandler(
         var problem = PlatformProblem.Create(statusCode, title, errorCode, parameters, httpContext);
         PlatformProblem.AddErrors(problem, errors);
 
-        if (env.IsDevelopment())
+        if (diagnostics.Value.StackTraces)
         {
             problem.Extensions["stackTrace"] = exception.ToString();
         }

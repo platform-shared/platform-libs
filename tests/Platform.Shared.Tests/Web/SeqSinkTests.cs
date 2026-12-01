@@ -14,9 +14,9 @@ using Platform.Shared.Web;
 namespace Platform.Shared.Tests.Web;
 
 /// <summary>
-/// A deployment ships its logs to Seq: in Production the address of the Seq sink is required, and without it the start
-/// stops, naming the key; elsewhere the sink is optional. The sink the environment adds beside the sinks the settings name
-/// ships the lines.
+/// A deployment ships its logs to Seq when its environment names the sink: then the sink's address must be an absolute http
+/// or https one, or the start stops, naming the key — whatever the environment's name; without the sink the lines stay on
+/// the console. The sink the environment adds beside the sinks the settings name ships the lines.
 /// </summary>
 [TestFixture]
 public sealed class SeqSinkTests
@@ -25,18 +25,18 @@ public sealed class SeqSinkTests
     [TestCase("")]
     [TestCase("seq:5341")]
     [TestCase("/ingest")]
-    public void Production_WithoutTheSeqAddress_ShouldStopTheStart_NamingTheKey(string? address)
+    public void TheSeqSink_WithoutAnAddress_ShouldStopTheStart_NamingTheKey(string? address)
     {
-        var use = () => Builder(Environments.Production, address).UsePlatformSerilog();
+        var use = () => Builder("Development", seq: true, address).UsePlatformSerilog();
 
         use.Should().Throw<InvalidOperationException>().Which.Message.Should().Contain(LoggingExtensions.SeqServerUrlKey);
     }
 
-    [TestCase("Development")]
+    [TestCase("Production")]
     [TestCase("Testing")]
-    public void ElsewhereThanProduction_TheSeqSink_ShouldBeOptional(string environment)
+    public void WithoutTheSeqSink_TheStart_ShouldGoOn_WhateverTheEnvironmentsName(string environment)
     {
-        var use = () => Builder(environment, address: null).UsePlatformSerilog();
+        var use = () => Builder(environment, seq: false, address: null).UsePlatformSerilog();
 
         use.Should().NotThrow();
     }
@@ -45,7 +45,7 @@ public sealed class SeqSinkTests
     public async Task TheSeqSinkOfTheEnvironment_ShouldShipTheLines()
     {
         await using var seq = await SeqStandIn.StartAsync();
-        var builder = Builder(Environments.Production, seq.Address);
+        var builder = Builder(Environments.Production, seq: true, seq.Address);
         builder.Services.AddHttpContextAccessor();
         builder.UsePlatformSerilog();
         await using var app = builder.Build();
@@ -56,13 +56,13 @@ public sealed class SeqSinkTests
             .Should().BeTrue("the Seq sink posts its batches to the server");
     }
 
-    private static WebApplicationBuilder Builder(string environment, string? address)
+    private static WebApplicationBuilder Builder(string environment, bool seq, string? address)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
 
         // The settings name the console, as a service's appsettings.json does; the environment adds Seq beside it.
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Serilog:WriteTo:Console:Name"] = "Console" });
-        if (address is not null)
+        if (seq)
         {
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {

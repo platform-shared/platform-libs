@@ -18,28 +18,20 @@ public static class EnvironmentFileExtensions
     /// Reads the environment file at <see cref="DefaultPath"/>. Call it first, right after the builder is created: a
     /// registration reads its settings when it is added.
     /// </summary>
-    /// <exception cref="InvalidOperationException">In Production, when the file does not exist.</exception>
     public static TBuilder UsePlatformEnvironmentFile<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
         => builder.UsePlatformEnvironmentFile(DefaultPath);
 
     /// <summary>
-    /// Reads the environment file at <paramref name="path"/>. In Production the file is required — a deployment without
-    /// its environment does not start; elsewhere it is read when it exists. It is read once: a changed value takes a
-    /// restart, as a changed secret takes a new container. A file that is not valid JSON stops the start.
+    /// Reads the environment file at <paramref name="path"/>, when it exists — whatever the environment's name: a
+    /// deployment's environment is whatever its configuration holds, and one without the keys it needs stops at the first
+    /// of them, named by its settings' check. It is read once: a changed value takes a restart, as a changed secret takes
+    /// a new container. A file that is not valid JSON stops the start.
     /// </summary>
-    /// <exception cref="InvalidOperationException">In Production, when the file does not exist.</exception>
     public static TBuilder UsePlatformEnvironmentFile<TBuilder>(this TBuilder builder, string path)
         where TBuilder : IHostApplicationBuilder
     {
-        var required = builder.Environment.IsProduction();
-        if (required && !File.Exists(path))
-        {
-            throw new InvalidOperationException(
-                $"The environment file {path} is required in Production: it holds the deployment's addresses, connection strings and secrets.");
-        }
-
-        builder.Configuration.AddJsonFile(path, optional: !required, reloadOnChange: false);
+        builder.Configuration.AddJsonFile(path, optional: true, reloadOnChange: false);
         return builder;
     }
 }

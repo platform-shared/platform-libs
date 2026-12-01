@@ -10,10 +10,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NUnit.Framework;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -29,10 +29,17 @@ namespace Platform.Shared.Tests.Web;
 [TestFixture]
 public class GlobalExceptionHandlerTests
 {
-    private static WebApplication BuildApp(string environment = "Production")
+    private static WebApplication BuildApp(bool stackTraces = false)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        if (stackTraces)
+        {
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [$"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.StackTraces)}"] = "true"
+            });
+        }
 
         // Every request here fails on purpose, so the handler's own warning and error logs are noise.
         builder.Logging.AddPlatformTestLogging(typeof(GlobalExceptionHandler).FullName!);
@@ -82,16 +89,16 @@ public class GlobalExceptionHandlerTests
         return app;
     }
 
-    private static async Task<(HttpStatusCode Status, JsonElement Body)> CallAsync(string path, string environment = "Production")
+    private static async Task<(HttpStatusCode Status, JsonElement Body)> CallAsync(string path, bool stackTraces = false)
     {
-        var (status, body, _) = await CallWithHeadersAsync(path, environment);
+        var (status, body, _) = await CallWithHeadersAsync(path, stackTraces);
         return (status, body);
     }
 
     private static async Task<(HttpStatusCode Status, JsonElement Body, HttpResponseHeaders Headers)> CallWithHeadersAsync(
-        string path, string environment = "Production")
+        string path, bool stackTraces = false)
     {
-        await using var app = BuildApp(environment);
+        await using var app = BuildApp(stackTraces);
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
         var response = await client.GetAsync(path);
@@ -126,8 +133,7 @@ public class GlobalExceptionHandlerTests
     {
         TestLog.Arrange("a request whose client went away while it was handled");
         var logger = new RecordingLogger<GlobalExceptionHandler>();
-        var handler = new GlobalExceptionHandler(
-            new HostingEnvironment { EnvironmentName = Environments.Production }, logger, []);
+        var handler = new GlobalExceptionHandler(Options.Create(new DiagnosticsOptions()), logger, []);
         using var aborted = new CancellationTokenSource();
         await aborted.CancelAsync();
         var http = new DefaultHttpContext { RequestAborted = aborted.Token };
@@ -171,8 +177,7 @@ public class GlobalExceptionHandlerTests
     {
         TestLog.Arrange("a handler in Production");
         var logger = new RecordingLogger<GlobalExceptionHandler>();
-        var handler = new GlobalExceptionHandler(
-            new HostingEnvironment { EnvironmentName = Environments.Production }, logger, []);
+        var handler = new GlobalExceptionHandler(Options.Create(new DiagnosticsOptions()), logger, []);
 
         TestLog.Act("a rejection, then a failure");
         await handler.TryHandleAsync(NewContext(), new UnauthorizedAccessException("not yours"), CancellationToken.None);
@@ -324,21 +329,21 @@ public class GlobalExceptionHandlerTests
     }
 
     [Test]
-    public async Task Unhandled_ShouldReturn500_WithoutStackTraceInProduction()
+    public async Task Unhandled_ShouldReturn500_WithoutItsStack_UnlessTheDeploymentAsksForIt()
     {
         var (status, body) = await CallAsync("/boom");
 
         status.Should().Be(HttpStatusCode.InternalServerError);
         body.GetProperty("errorCode").GetString().Should().Be("General.Internal");
-        body.TryGetProperty("stackTrace", out _).Should().BeFalse("stack traces must be masked in Production");
+        body.TryGetProperty("stackTrace", out _).Should().BeFalse("a stack is shown only where the deployment says so");
     }
 
     [Test]
-    public async Task Unhandled_InDevelopment_ShouldIncludeStackTrace()
+    public async Task Unhandled_WhereTheDeploymentShowsStacks_ShouldIncludeIt_WhateverTheEnvironmentsName()
     {
-        var (status, body) = await CallAsync("/boom", environment: "Development");
+        var (status, body) = await CallAsync("/boom", stackTraces: true);
 
         status.Should().Be(HttpStatusCode.InternalServerError);
-        body.TryGetProperty("stackTrace", out _).Should().BeTrue("Development exposes stack traces for debugging");
+        body.TryGetProperty("stackTrace", out _).Should().BeTrue("Diagnostics:StackTraces shows it, in Production too");
     }
 }
