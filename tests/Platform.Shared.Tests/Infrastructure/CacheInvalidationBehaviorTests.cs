@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using NUnit.Framework;
@@ -9,7 +10,8 @@ namespace Platform.Shared.Tests.Infrastructure;
 
 /// <summary>
 /// The eviction of a command's cache keys: once the command has run — never before it, never for one that threw — and at
-/// best effort: a flush that fails leaves the command's answer as it was and writes a warning.
+/// best effort: a flush that fails leaves the command's answer as it was and writes a warning. A service without a cache
+/// has no collector, and the step does nothing.
 /// </summary>
 [TestFixture]
 public sealed class CacheInvalidationBehaviorTests
@@ -58,8 +60,19 @@ public sealed class CacheInvalidationBehaviorTests
             record.Level == LogLevel.Warning && record.Message.Contains(nameof(SampleCommand)));
     }
 
+    [Test]
+    public async Task AServiceWithoutACache_ShouldResolveTheStep_AndRunItsCommandsAsTheyAre()
+    {
+        using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+
+        var behavior = ActivatorUtilities.CreateInstance<CacheInvalidationBehavior<SampleCommand, string>>(services);
+        var answer = await behavior.Handle(new SampleCommand(), () => Task.FromResult("done"), CancellationToken.None);
+
+        answer.Should().Be("done", "no collector is registered without a cache, and the step flushes none");
+    }
+
     private static CacheInvalidationBehavior<SampleCommand, string> Behavior(
-        ICacheEvictionCollector collector, ILogger<CacheInvalidationBehavior<SampleCommand, string>> logger) => new(collector, logger);
+        ICacheEvictionCollector collector, ILogger<CacheInvalidationBehavior<SampleCommand, string>> logger) => new([collector], logger);
 
     /// <summary>A collector that records when it is flushed, and fails its flush when told to.</summary>
     private sealed class RecordingCollector : ICacheEvictionCollector

@@ -72,6 +72,10 @@ All packages in this repository are versioned in lockstep (same version number).
   whatever the configuration said); the environment file is read when it exists (it was required in Production — a
   deployment without its keys stops at the first one its settings' check misses). `UsePlatformTestHost` publishes the
   document, which a test reads.
+- **A command's cache keys are flushed after its commit wherever there is a cache** (`Platform.Shared.Infrastructure`,
+  `AddPlatformBehaviors`) — **breaking**: the step is always in the pipeline and flushes the collectors of the request's
+  scope — the one a cache's registration adds, none without a cache; the flag `withCacheInvalidation` is gone, which
+  turned the eviction off in silence where a service forgot it.
 - **A scheduler names itself** (`Platform.Shared.Infrastructure`, `AddPlatformScheduler`): `Scheduler:Name` is required —
   a missing or blank one stops the start naming the key; it was `platform` by default, which would have made every
   service that forgot it one cluster on a shared database.
@@ -87,6 +91,7 @@ All packages in this repository are versioned in lockstep (same version number).
   no check of the environment around it; a deployment that publishes the document or shows the stacks says so —
   `Diagnostics:ApiDocument`, `Diagnostics:StackTraces` (a developer's stack: both `true`). The Seq sink and the
   environment file need nothing new: a deployment names the one and mounts the other as before.
+- **The cache's eviction:** `AddPlatformBehaviors(withCacheInvalidation: true)` is `AddPlatformBehaviors()`.
 - **A scheduler's name:** a service on the scheduler gives `Scheduler:Name` (the one its instances share).
 - **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
   one) sets it.

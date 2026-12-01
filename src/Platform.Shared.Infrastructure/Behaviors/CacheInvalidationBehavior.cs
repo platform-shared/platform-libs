@@ -5,7 +5,8 @@ using Platform.Shared.Caching;
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
-/// Flushes the cache-eviction keys a command collected, once it has committed.
+/// Flushes the cache-eviction keys a command collected, once it has committed — the collectors of the request's scope:
+/// one in a service with a cache, none in one without, where the step does nothing.
 /// Registered OUTSIDE <see cref="SaveChangesBehavior{TRequest,TResponse}"/> so this
 /// post-handler step runs after SaveChanges — evicting before the commit would let a
 /// concurrent reader re-cache the stale, pre-commit value. Constrained to
@@ -14,7 +15,7 @@ namespace Platform.Shared.Infrastructure.Behaviors;
 /// (the stale entry expires by TTL regardless), so flush failures are logged, not thrown.
 /// </summary>
 public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
-    ICacheEvictionCollector collector,
+    IEnumerable<ICacheEvictionCollector> collectors,
     ILogger<CacheInvalidationBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ICommand<TResponse>
@@ -26,13 +27,16 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     {
         var response = await next();
 
-        try
+        foreach (var collector in collectors)
         {
-            await collector.FlushAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            EvictionLog.Failed(logger, ex, typeof(TRequest).Name);
+            try
+            {
+                await collector.FlushAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                EvictionLog.Failed(logger, ex, typeof(TRequest).Name);
+            }
         }
 
         return response;

@@ -78,10 +78,10 @@ public class ValidationBehaviorTests
     }
 
     [Test]
-    public void AddPlatformBehaviors_ShouldValidateRightAfterLogging()
+    public void AddPlatformBehaviors_ShouldValidateRightAfterLogging_AndFlushTheCacheAfterTheCommit_Always()
     {
         var pipeline = new ServiceCollection()
-            .AddPlatformBehaviors(withCacheInvalidation: true)
+            .AddPlatformBehaviors()
             .Where(d => d.ServiceType == typeof(IPipelineBehavior<,>))
             .Select(d => d.ImplementationType)
             .ToList();

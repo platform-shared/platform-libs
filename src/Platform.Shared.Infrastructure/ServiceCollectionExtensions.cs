@@ -41,28 +41,20 @@ public static class ServiceCollectionExtensions
     /// Registers the standard platform MediatR pipeline behaviors:
     /// LoggingBehavior (entry/exit/duration of every request), ValidationBehavior (the request's
     /// FluentValidation validators — the service registers them with <c>AddValidatorsFromAssembly</c>),
-    /// optionally CacheInvalidationBehavior (flush collected cache keys after commit), and
+    /// CacheInvalidationBehavior (the cache keys a command collected flushed after its commit — in a service with a cache,
+    /// whose registration adds the collector; nothing in one without), and
     /// SaveChangesBehavior (single SaveChangesAsync at the end of a command).
-    /// Registration order matters: Logging → Validation → [CacheInvalidation] → SaveChanges → Handler.
+    /// Registration order matters: Logging → Validation → CacheInvalidation → SaveChanges → Handler.
     /// Validation runs before anything else is touched, and its rejection is still logged. CacheInvalidation
-    /// sits OUTSIDE SaveChanges so it flushes keys only after the commit succeeds. Pass
-    /// <paramref name="withCacheInvalidation"/> = true in services that use <c>AddPlatformRedis</c> and evict
-    /// cache entries on writes. SaveChangesBehavior is constrained to
+    /// sits OUTSIDE SaveChanges so it flushes keys only after the commit succeeds. SaveChangesBehavior is constrained to
     /// <see cref="Platform.Shared.Kernel.Abstractions.ICommand{TResponse}"/> so queries never trigger persistence.
     /// </summary>
-    public static IServiceCollection AddPlatformBehaviors(
-        this IServiceCollection services,
-        bool withCacheInvalidation = false)
+    public static IServiceCollection AddPlatformBehaviors(this IServiceCollection services)
     {
         services.AddSlowRequestOptions();
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(LoggingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-
-        if (withCacheInvalidation)
-        {
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(CacheInvalidationBehavior<,>));
-        }
-
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(CacheInvalidationBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(SaveChangesBehavior<,>));
 
         return services;
