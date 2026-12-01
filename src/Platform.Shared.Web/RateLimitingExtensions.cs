@@ -60,14 +60,14 @@ public static class RateLimitingExtensions
                     return RateLimitPartition.GetNoLimiter("no-limit");
                 }
 
-                // Partition by user id when authenticated, else by client IP. Check
+                // Partition by user id when authenticated, else by the client's network (an IPv6 client by its /64). Check
                 // both the legacy ClaimTypes URI and the raw OAuth "sub" claim — see
                 // Platform.Shared.Security.UserContext.UserId for why both are needed.
                 var userId = context.User.Identity?.IsAuthenticated == true
                     ? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                         ?? context.User.FindFirst("sub")?.Value
                     : null;
-                var key = userId ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                var key = userId ?? ClientNetworks.Of(context.Connection.RemoteIpAddress) ?? "unknown";
 
                 // Reads and writes in partitions of their own: each budget is counted apart.
                 return ApiRateLimit.IsWrite(method)

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -36,6 +37,7 @@ public class RateLimitingTests
             })
             .Build();
 
+        builder.Services.AddSingleton<IStartupFilter, AddressFromHeader>();
         builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformRateLimiting(config);
 
@@ -160,6 +162,37 @@ public class RateLimitingTests
         patch.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
 
+    [TestCase("2001:db8:1:2::1", "2001:db8:1:2:ffff:eeee:dddd:9", TestName = "TwoAddressesOfOneIPv6Network_ShouldShareTheLimit")]
+    [TestCase("203.0.113.5", "::ffff:203.0.113.5", TestName = "AnIPv4AddressCarriedInIPv6_ShouldShareTheLimitOfTheIPv4Address")]
+    public async Task OneNetwork_ShouldShareTheLimit(string first, string second)
+    {
+        TestLog.Arrange("a limit of 1 write per window, used up from one address of a network");
+        await using var app = BuildApp(permitLimit: 1);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+        (await WriteFromAsync(client, first)).Should().Be(HttpStatusCode.OK);
+
+        TestLog.Act("a write from another address of the same network");
+        var other = await WriteFromAsync(client, second);
+
+        TestLog.Assert("refused: changing the address inside one's own network is no new budget");
+        other.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [TestCase("2001:db8:1:2::1", "2001:db8:1:3::1", TestName = "TwoIPv6Networks_ShouldBeCountedApart")]
+    [TestCase("203.0.113.5", "203.0.113.6", TestName = "TwoIPv4Addresses_ShouldBeCountedApart")]
+    public async Task TwoNetworks_ShouldBeCountedApart(string first, string second)
+    {
+        await using var app = BuildApp(permitLimit: 1);
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        var fromFirst = await WriteFromAsync(client, first);
+        var fromSecond = await WriteFromAsync(client, second);
+
+        new[] { fromFirst, fromSecond }.Should().OnlyContain(status => status == HttpStatusCode.OK);
+    }
+
     [Test]
     public async Task NonApiWriteRequests_ShouldNotBeLimited()
     {
@@ -175,5 +208,35 @@ public class RateLimitingTests
             var response = await client.PostAsync("/not-api/write", null);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
+    }
+
+    /// <summary>The header naming the address a test request comes from.</summary>
+    private const string AddressHeader = "X-Test-Address";
+
+    private static async Task<HttpStatusCode> WriteFromAsync(HttpClient client, string address)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/write") { Headers = { { AddressHeader, address } } };
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    /// <summary>
+    /// Sets a request's client address from its test header, before anything else of the host runs: every request of a
+    /// test comes from the loopback, and a limit counts by the address.
+    /// </summary>
+    private sealed class AddressFromHeader : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                if (context.Request.Headers.TryGetValue(AddressHeader, out var address))
+                {
+                    context.Connection.RemoteIpAddress = IPAddress.Parse(address.ToString());
+                }
+
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 }

@@ -47,6 +47,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Security
 
+- **A client is counted by its network** (`Platform.Shared.Web`, `ClientNetworks`): the `/api` limit of an anonymous
+  client counts an IPv6 address by its /64 — the prefix one home or device is given, inside which a client takes any
+  address it likes, so counted by the full address it got a new budget at will — an IPv4 address by itself, and an IPv4
+  address carried in IPv6 as the IPv4 one. `ClientNetworks.Of(address)` is the one key for any limit or lock a service
+  keeps per client.
 - **A service no longer sees the browser's cookies** (`Platform.Shared.Bff`, `TokenPropagationTransform`): a proxied
   request carried the browser's `Cookie` header — the session's secret among them — to the service behind, which knows
   the person by the token alone.

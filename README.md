@@ -93,7 +93,7 @@ Every section a registration reads has a settings class checked at start: a miss
 
 | Section | Class | Read by |
 |---|---|---|
-| `RateLimiting` | `RateLimitingOptions` | `AddPlatformRateLimiting`: writes and reads, each a limit of its own |
+| `RateLimiting` | `RateLimitingOptions` | `AddPlatformRateLimiting`: writes and reads, each a limit of its own, per account — or, anonymous, per client network (`ClientNetworks`: an IPv6 client by its /64) |
 | `ForwardedHeaders` | `TrustedProxiesOptions` | `UsePlatformWeb`: forwarded headers only from these proxies, none by default |
 | `ObjectStorage` | `ObjectStorageOptions` | `AddPlatformObjectStorage(configuration, buckets)`: the address, the region requests are signed for, the keys; the service's buckets are created at start |
 | `Auth` | `PlatformAuthOptions` | `AddPlatformSecurity(configuration)` |
