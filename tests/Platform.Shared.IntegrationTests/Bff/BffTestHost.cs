@@ -321,6 +321,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var service = builder.Build();
         service.MapGet("/api/{**rest}", (HttpRequest request) => request.Headers.Authorization.ToString());
+        service.MapGet("/api/headers/cookie", (HttpRequest request) => request.Headers.Cookie.ToString());
 
         // A hub's connection as a WebSocket the service echoes back.
         service.UseWebSockets();

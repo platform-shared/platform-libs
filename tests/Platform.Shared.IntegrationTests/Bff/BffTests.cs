@@ -72,6 +72,19 @@ public sealed class BffTests
         (await response.Content.ReadAsStringAsync()).Should().Be($"Bearer {FakeIdentityServer.SignedInAccessToken}");
     }
 
+    // The cookie holds the session's secret; a service knows the person by the token and should never see it.
+    [Test]
+    public async Task AnApiCall_ShouldReachTheServiceWithoutTheBrowsersCookies()
+    {
+        using var browser = _host.Browser();
+        await BffTestHost.SignInAsync(browser);
+
+        var call = await browser.GetApiAsync("api/headers/cookie");
+
+        call.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await call.Content.ReadAsStringAsync()).Should().BeEmpty();
+    }
+
     [Test]
     public async Task AnApiCallWithoutTheCsrfHeader_ShouldBeRefused()
     {
