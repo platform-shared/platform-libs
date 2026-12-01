@@ -83,6 +83,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Fixed
 
+- **A BFF's API document says what its sign-in answers** (`Platform.Shared.Bff`): `/login`, `/signin-oidc`, `/logout`
+  and `/signout-callback-oidc` are each a redirect (302) — the document said 200 of the first three and left the last out.
 - **A query value shaped like the framework's message is no parameter's name** (`Platform.Shared.Web`): a value that
   could not be bound was named by its parameter read from the framework's message, and a value such as
   `a b" from "x` made that reading take a piece of the client's text for the name — in the answer's `errors` and in the

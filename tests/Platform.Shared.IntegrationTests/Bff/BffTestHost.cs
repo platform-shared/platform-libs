@@ -159,6 +159,7 @@ internal sealed class BffTestHost : IAsyncDisposable
 
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
+        builder.Services.AddPlatformOpenApi();
         builder.Services.AddPlatformBff(builder.Configuration, options.Application).LoadFromMemory(
             [
                 new RouteConfig { RouteId = "api", ClusterId = "service", Match = new RouteMatch { Path = "/api/{**rest}" } },
@@ -177,6 +178,7 @@ internal sealed class BffTestHost : IAsyncDisposable
         var bff = builder.Build();
         // The platform's error middleware first; it maps the probes, as in every process.
         bff.UsePlatformWeb();
+        bff.MapPlatformOpenApi();
         bff.UsePlatformBff();
         bff.MapPlatformBffSignIn();
         bff.MapPlatformBffProxy();

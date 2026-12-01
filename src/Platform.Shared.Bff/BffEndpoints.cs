@@ -60,12 +60,18 @@ public static class BffEndpoints
     // The sign-in's state item naming when an application that signs in anew each time started it, in seconds.
     private const string SignInStartedItem = ".platform.sign-in-started";
 
+    /// <summary>
+    /// Maps the sign-in's routes — the browser's navigations, each answered by a redirect, which is what the API document
+    /// says of them.
+    /// </summary>
     public static IEndpointRouteBuilder MapPlatformBffSignIn(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/login", Login).AllowAnonymous();
-        app.MapGet(SignInCallbackPath, SignInOidc).AllowAnonymous();
-        app.MapPost("/logout", Logout).AllowAnonymous();
-        app.MapGet(SignOutCallbackPath, SignedOut).AllowAnonymous();
+        app.MapGet("/login", Login).AllowAnonymous().Produces(StatusCodes.Status302Found);
+        app.MapGet(SignInCallbackPath, SignInOidc).AllowAnonymous().Produces(StatusCodes.Status302Found);
+        app.MapPost("/logout", Logout).AllowAnonymous().Produces(StatusCodes.Status302Found);
+
+        // As a delegate, not a request delegate: the same handler, answering by itself, but described like the others.
+        app.MapGet(SignOutCallbackPath, (Delegate)SignedOut).AllowAnonymous().Produces(StatusCodes.Status302Found);
 
         return app;
     }
@@ -231,7 +237,7 @@ public static class BffEndpoints
 
     /// <summary>
     /// The identity provider's return once it has ended its sign-in: OpenIddict checks the state the sign-out sent, and the
-    /// browser goes to the app. A request delegate, answering by itself (one returning a result would be dropped).
+    /// browser goes to the app. It answers by itself (one returning a result would be dropped).
     /// </summary>
     private static async Task SignedOut(HttpContext httpContext)
     {
