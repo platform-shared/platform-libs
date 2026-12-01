@@ -13,7 +13,8 @@ namespace Platform.Shared.Web;
 public static class OpenApiExtensions
 {
     /// <summary>
-    /// Adds OpenAPI/Swagger services.
+    /// Adds the generation of the process's OpenAPI document (ASP.NET Core's own), an <c>EnumName&lt;T&gt;</c> described by
+    /// its names; <see cref="UsePlatformSwagger"/> maps the document and the UI that reads it.
     /// </summary>
     public static IServiceCollection AddPlatformOpenApi(this IServiceCollection services)
     {
