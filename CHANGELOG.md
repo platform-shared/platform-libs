@@ -31,8 +31,15 @@ All packages in this repository are versioned in lockstep (same version number).
   `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
   earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).
 
+### Changed
+
+- **A scheduler names itself** (`Platform.Shared.Infrastructure`, `AddPlatformScheduler`): `Scheduler:Name` is required —
+  a missing or blank one stops the start naming the key; it was `platform` by default, which would have made every
+  service that forgot it one cluster on a shared database.
+
 ### Upgrade notes
 
+- **A scheduler's name:** a service on the scheduler gives `Scheduler:Name` (the one its instances share).
 - **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
   one) sets it.
 - **Reading a session renews nothing:** a caller that relied on `ISessionStore.GetAsync` to keep a session alive calls

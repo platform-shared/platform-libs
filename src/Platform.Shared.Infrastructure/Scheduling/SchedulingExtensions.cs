@@ -25,11 +25,18 @@ public static class SchedulingExtensions
     /// <c>Scheduler</c> section names it and holds the jobs' schedules (<see cref="SchedulerOptions"/>). Add the jobs with
     /// <see cref="SchedulerBuilder.AddJob{TJob}"/>. The database account needs to create tables the first time.
     /// </summary>
-    /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:Default</c> is missing or empty.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// When <c>ConnectionStrings:Default</c> or <c>Scheduler:Name</c> is missing or empty.
+    /// </exception>
     public static SchedulerBuilder AddPlatformScheduler(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = PlatformConnectionString.Read(configuration);
         var options = configuration.GetSection(SchedulerOptions.SectionName).Get<SchedulerOptions>() ?? new SchedulerOptions();
+        if (string.IsNullOrWhiteSpace(options.Name))
+        {
+            throw new InvalidOperationException(
+                $"{SchedulerOptions.SectionName}:{nameof(SchedulerOptions.Name)} is required: the name the service's instances share, which makes them one cluster.");
+        }
 
         IQuartzBuilder? quartz = null;
         services.AddQuartz(builder =>

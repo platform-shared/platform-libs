@@ -104,7 +104,11 @@ public sealed class SchedulerTests
     [TestCase("0 0 3 * *")]
     public void AMissingOrInvalidSchedule_ShouldStopTheStart(string? cron)
     {
-        var settings = new Dictionary<string, string?> { ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString };
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString,
+            ["Scheduler:Name"] = NewSchedulerName()
+        };
         if (cron is not null)
         {
             settings["Scheduler:Jobs:slow-a:Cron"] = cron;
@@ -117,6 +121,25 @@ public sealed class SchedulerTests
             .AddJob<SlowJob>("slow-a");
 
         register.Should().Throw<InvalidOperationException>().WithMessage("Scheduler:Jobs:slow-a:Cron*");
+    }
+
+    // A name the instances fell back to by default would make every service that forgot it one cluster on a shared database.
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("  ")]
+    public void ASchedulerWithoutAName_ShouldStopTheStart_NamingItsKey(string? name)
+    {
+        var settings = new Dictionary<string, string?> { ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString };
+        if (name is not null)
+        {
+            settings["Scheduler:Name"] = name;
+        }
+
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+
+        var register = () => new ServiceCollection().AddPlatformScheduler(configuration);
+
+        register.Should().Throw<InvalidOperationException>().WithMessage("Scheduler:Name is required*");
     }
 
     private const string ListenerCategory = "Platform.Shared.Infrastructure.Scheduling.JobLoggingListener";

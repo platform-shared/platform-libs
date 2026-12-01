@@ -11,10 +11,10 @@ public sealed class SchedulerOptions
     public const string SectionName = "Scheduler";
 
     /// <summary>
-    /// The scheduler's name — the same for every instance of a service: the instances that share a name and a database
-    /// are one cluster, and a job's run is taken by one of them.
+    /// The scheduler's name, required — the same for every instance of a service: the instances that share a name and a
+    /// database are one cluster, and a job's run is taken by one of them.
     /// </summary>
-    public string Name { get; init; } = "platform";
+    public string Name { get; init; } = string.Empty;
 
     /// <summary>Each job's schedule, by the job's name.</summary>
     public Dictionary<string, JobScheduleOptions> Jobs { get; init; } = [];
