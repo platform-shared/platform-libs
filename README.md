@@ -77,8 +77,8 @@ reads it, anonymous, where the deployment says so — `Diagnostics:ApiDocument`,
 
 ### Lists
 
-- **Contract** (Kernel, `Paging`): `CursorPageRequest` → `CursorPage<T>` for a feed, `OffsetPageRequest` → `OffsetPage<T>` (`PageResult<T>` in Web) for a registry; `ListSortSpec` (the whitelist of a resource's sort fields), `PageCursor` (opaque, bound to its sort), `ListLimits` (`limit` and `pageSize` 1 to 100, `q` 3 to 100), `ListErrorCodes`.
-- **Validation** (`Platform.Shared.Validation`): `CursorPageRules<T>`, `OffsetPageRules<T>`, `ValidSearch()` — a bad request is a 400 under the field the client sent.
+- **Contract** (Kernel, `Paging`): `CursorPageRequest` → `CursorPage<T>` for a feed, `OffsetPageRequest` → `OffsetPage<T>` (`PageResult<T>` in Web) for a registry; `ListSortSpec` (the whitelist of a resource's sort fields), `PageCursor` (opaque, bound to its sort), `ListLimits` (`limit` and `pageSize` 1 to 100, `q` 3 to 100, a registry read by page down to `MaxOffsetRows` — 100 000 rows, `page × pageSize`), `ListErrorCodes`.
+- **Validation** (`Platform.Shared.Validation`): `CursorPageRules<T>`, `OffsetPageRules<T>` (a page past the deepest row — `Validation.PageTooDeep` under `page`, its params naming `maxRows`), `ValidSearch()` — a bad request is a 400 under the field the client sent.
 - **Reading** (Infrastructure): `ListSpec<TEntity>` maps the sort fields to members; `ToCursorPageAsync` reads by keyset with a row-value comparison, `ToOffsetPageAsync` by page, `ToOffsetQuery` is the same query unexecuted, for a service's index check.
 
 ### The database

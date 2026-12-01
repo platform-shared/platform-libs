@@ -55,6 +55,11 @@ All packages in this repository are versioned in lockstep (same version number).
   as before; the answer's types are the endpoint's (`Results<NoContent, ProblemHttpResult>`,
   `Results<Ok<T>, ProblemHttpResult>`), so it declares the body of its success. `ToProblem`, which named a success a
   problem and hid its type, is gone.
+- **A registry is read by page down to 100 000 rows** (`Platform.Shared.Validation`, `OffsetPageRules`): a page that
+  reaches past `ListLimits.MaxOffsetRows` at its `pageSize` (`page × pageSize`) is a 400 under `page`,
+  `Validation.PageTooDeep`, its params naming the limit (`maxRows`) — the database would walk the rows before it only to
+  throw them away; what lies deeper is reached by a search, a filter or a sort. A page number past every integer reads
+  the same.
 - **A number travels as a number on every channel** (`Platform.Shared.Kernel`, `PlatformJson`) — **breaking**: HTTP read
   a number sent as a string (`"5"`) — ASP.NET's own default, which the policy did not override — while the bus and the
   cache refused one; such a body is now a 400 `Request.InvalidJson` under its field, and the API document types a number

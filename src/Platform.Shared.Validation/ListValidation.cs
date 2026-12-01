@@ -44,14 +44,30 @@ public sealed class CursorPageRules<T> : AbstractValidator<T>
 /// <summary>
 /// The rules of a registry request, for the query that carries it:
 /// <c>Include(new OffsetPageRules&lt;TQuery&gt;(q =&gt; q.Page, sorts))</c>. Errors are reported under <c>page</c>,
-/// <c>pageSize</c>, <c>sort</c>.
+/// <c>pageSize</c>, <c>sort</c>; a page deeper than <see cref="ListLimits.MaxOffsetRows"/> rows is
+/// <see cref="ListErrorCodes.PageTooDeep"/> under <c>page</c>.
 /// </summary>
 public sealed class OffsetPageRules<T> : AbstractValidator<T>
 {
+    // The placeholder of the deepest row in the message, which a client's localized one takes from the params.
+    private const string MaxRowsPlaceholder = "MaxRows";
+
     public OffsetPageRules(Expression<Func<T, OffsetPageRequest>> page, ListSortSpec sorts)
     {
+        var request = page.Compile();
+
         RuleFor(Member(page, r => r.Page)).GreaterThanOrEqualTo(1).OverridePropertyName("page");
         RuleFor(Member(page, r => r.PageSize)).InclusiveBetween(1, ListLimits.MaxLimit).OverridePropertyName("pageSize");
+        RuleFor(Member(page, r => r.Page))
+            .Must((query, number, context) =>
+            {
+                context.MessageFormatter.AppendArgument(MaxRowsPlaceholder, ListLimits.MaxOffsetRows);
+                return (long)number * request(query).PageSize <= ListLimits.MaxOffsetRows;
+            })
+            .When(query => request(query) is { Page: >= 1, PageSize: >= 1 and <= ListLimits.MaxLimit })
+            .WithErrorCode(ListErrorCodes.PageTooDeep)
+            .WithMessage($"A registry is read by page down to {{{MaxRowsPlaceholder}}} rows; a search, a filter or a sort reaches further.")
+            .OverridePropertyName("page");
         RuleFor(Member(page, r => r.Sort)).Must(sort => sorts.TryParse(sort, out _))
             .WithErrorCode(ListErrorCodes.SortNotAllowed).WithMessage("This sort is not allowed here.")
             .OverridePropertyName("sort");

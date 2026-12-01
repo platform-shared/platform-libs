@@ -13,6 +13,12 @@ public static class ListLimits
     public const int DefaultPageSize = 25;
 
     /// <summary>
+    /// The deepest a registry is read by page: the rows a page and those before it hold (<c>page × pageSize</c>). Past it
+    /// the database would walk rows only to throw them away — what lies deeper is reached by a search, a filter or a sort.
+    /// </summary>
+    public const int MaxOffsetRows = 100_000;
+
+    /// <summary>
     /// The shortest text search (<c>q</c>). A "contains" search runs on a trigram index, and a pattern shorter than three
     /// characters gives it no trigram to look up — the index would be read whole; one or two characters also match
     /// nearly everything.
@@ -31,4 +37,10 @@ public static class ListErrorCodes
 
     /// <summary><c>before</c> / <c>after</c> is not a cursor of this list in this order, or both are sent.</summary>
     public const string InvalidCursor = "Validation.InvalidCursor";
+
+    /// <summary>
+    /// <c>page</c> reaches past <see cref="ListLimits.MaxOffsetRows"/> rows at this <c>pageSize</c>; its params name the
+    /// limit (<c>maxRows</c>).
+    /// </summary>
+    public const string PageTooDeep = "Validation.PageTooDeep";
 }

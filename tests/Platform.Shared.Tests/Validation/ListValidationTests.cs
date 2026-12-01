@@ -86,4 +86,23 @@ public class ListValidationTests
     public void RegistryPage_OutOfBounds_ShouldBeRefusedUnderItsField(int page, int pageSize, string field)
         => new RegistryQueryValidator().Validate(new RegistryQuery(new OffsetPageRequest(page, pageSize))).Errors
             .Should().ContainSingle().Which.PropertyName.Should().Be(field);
+
+    [TestCase(4001, 25)]
+    [TestCase(1001, 100)]
+    [TestCase(int.MaxValue, 100)] // a product past every integer
+    public void ARegistryPage_PastTheDeepestRow_ShouldBeRefusedUnderPage_NamingTheLimit(int page, int pageSize)
+    {
+        var failure = new RegistryQueryValidator().Validate(new RegistryQuery(new OffsetPageRequest(page, pageSize))).Errors
+            .Should().ContainSingle().Which;
+
+        failure.PropertyName.Should().Be("page");
+        failure.ErrorCode.Should().Be(ListErrorCodes.PageTooDeep);
+        failure.FormattedMessagePlaceholderValues["MaxRows"].Should().Be(ListLimits.MaxOffsetRows);
+    }
+
+    [TestCase(4000, 25)]
+    [TestCase(1000, 100)]
+    public void ARegistryPage_DownToTheDeepestRow_ShouldPass(int page, int pageSize)
+        => new RegistryQueryValidator().Validate(new RegistryQuery(new OffsetPageRequest(page, pageSize))).Errors
+            .Should().BeEmpty();
 }
