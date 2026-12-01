@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.WebSockets;
+using System.Text;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -11,7 +13,8 @@ namespace Platform.Shared.IntegrationTests.Bff;
 
 /// <summary>
 /// A session's life in an application with a cap: a person's request renews its idle time, never past the cap counted from
-/// the sign-in, while a request the app marks as its own leaves the idle time running.
+/// the sign-in, while a request the app marks as its own leaves the idle time running; a hub's connection, checked at its
+/// start only, ends once its session is gone.
 /// </summary>
 [TestFixture]
 public sealed class BffSessionLifetimeTests
@@ -70,6 +73,40 @@ public sealed class BffSessionLifetimeTests
         used.StatusCode.Should().Be(HttpStatusCode.OK);
         leftAfterUse.Should().BeLessThanOrEqualTo(TimeSpan.FromMinutes(1));
         pastTheCap.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task AHubsConnection_ShouldLiveWhileItsSessionDoes_AndEndOnceItIsGone()
+    {
+        TestLog.Arrange("a hub's connection through the BFF on a live session that has idled a while");
+        var secret = await SeedSessionAsync();
+        await Redis.KeyExpireAsync(SessionKey(secret), TimeSpan.FromSeconds(30));
+        using var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("Cookie", $"{_host.App.SessionCookieName}={secret}");
+        await socket.ConnectAsync(new Uri($"ws://{_host.Address.Authority}/hubs/echo"), CancellationToken.None);
+        (await Redis.KeyTimeToLiveAsync(SessionKey(secret))).Should().BeLessThanOrEqualTo(
+            TimeSpan.FromSeconds(30), "a connection is no person's request: it leaves the idle time running");
+
+        TestLog.Act("a check comes while the session lives; then the session ends, and the next check comes");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var echoed = await EchoAsync(socket, "still here");
+        await Redis.KeyDeleteAsync(SessionKey(secret));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        TestLog.Assert("the connection lived on while the session did, and ends once it is gone");
+        echoed.Should().Be("still here");
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var next = async () => await socket.ReceiveAsync(new byte[16], patience.Token);
+        await next.Should().ThrowAsync<WebSocketException>("the BFF aborts the connection; a timeout would be no end");
+    }
+
+    /// <summary>Sends <paramref name="text"/> over the hub's connection and reads what the service echoes.</summary>
+    private static async Task<string> EchoAsync(ClientWebSocket socket, string text)
+    {
+        await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, endOfMessage: true, CancellationToken.None);
+        var buffer = new byte[1024];
+        var received = await socket.ReceiveAsync(buffer, CancellationToken.None);
+        return Encoding.UTF8.GetString(buffer, 0, received.Count);
     }
 
     private IDatabase Redis => _host.Services.GetRequiredService<IConnectionMultiplexer>().GetDatabase();

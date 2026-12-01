@@ -31,8 +31,14 @@ public sealed class BffOptions
     /// </summary>
     public TimeSpan SessionSlidingExpiration { get; init; } = TimeSpan.FromHours(1);
 
-    /// <summary>The most a session lives from its sign-in, however it is used; null — no cap.</summary>
+    /// <summary>
+    /// The most a session lives from its sign-in, however it is used; null — no cap. With a cap, a proxied connection (a
+    /// hub's) also ends once its session is gone, checked every <see cref="SessionCheckInterval"/>.
+    /// </summary>
     public TimeSpan? SessionAbsoluteExpiration { get; init; }
+
+    /// <summary>How often a proxied connection of an application with a session cap checks that its session lives.</summary>
+    public TimeSpan SessionCheckInterval { get; init; } = TimeSpan.FromMinutes(1);
 
     /// <summary>The access token is refreshed when it expires within this window.</summary>
     public TimeSpan RefreshWindow { get; init; } = TimeSpan.FromSeconds(60);

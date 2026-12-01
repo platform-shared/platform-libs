@@ -22,6 +22,11 @@ All packages in this repository are versioned in lockstep (same version number).
   `BffRequests.BackgroundHeader`: a refresh on a timer, the hub's negotiation), not a hub's connection, not a token's
   refresh. Reading a session (`ISessionStore.GetAsync`) renews nothing; `ISessionStore.RenewAsync` does, never past the
   cap. A session names when it began (`BffSession.SignedInAtUtc`).
+- **A hub's connection ends with its session** (`Platform.Shared.Bff`), in an application with a session cap: a proxied
+  connection, checked at its start only, is aborted once its session is gone — capped, idle or ended — checked every
+  `Bff:SessionCheckInterval` (a minute). A connection is told from a request by the server's own features (an HTTP/1.1
+  upgrade, an HTTP/2 extended CONNECT, `BffRequests.IsAConnection`): the proxy takes it without the WebSocket middleware,
+  under which `HttpContext.WebSockets` says false.
 - **The identity provider's stand-in names when the account signed in** (`Platform.Shared.Testing`,
   `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
   earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).

@@ -66,6 +66,11 @@ public sealed class BffOptionsValidator : IValidateOptions<BffOptions>
             yield return $"{Section}:{nameof(BffOptions.SessionAbsoluteExpiration)} must be positive when it is set.";
         }
 
+        if (options.SessionCheckInterval <= TimeSpan.Zero)
+        {
+            yield return $"{Section}:{nameof(BffOptions.SessionCheckInterval)} must be positive.";
+        }
+
         if (options.RefreshWindow < TimeSpan.Zero)
         {
             yield return $"{Section}:{nameof(BffOptions.RefreshWindow)} must not be negative.";

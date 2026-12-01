@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace Platform.Shared.Bff;
 
@@ -9,9 +10,11 @@ namespace Platform.Shared.Bff;
 /// through the platform error middleware like anywhere else (an unreachable identity provider → 502
 /// <c>General.UpstreamFailure</c>, a failing session store → its typed error). The default policy guarantees a session;
 /// when the identity provider no longer accepts its refresh token the session is dead: it is deleted, the cookie cleared
-/// and the request answered 401 without being proxied.
+/// and the request answered 401 without being proxied. In an application with a session cap, a proxied connection (a
+/// hub's WebSocket, checked at its start only) ends once its session is gone — capped, idle or ended.
 /// </summary>
-public sealed class SessionAccessTokenMiddleware(RequestDelegate next, BffApplication application)
+public sealed class SessionAccessTokenMiddleware(
+    RequestDelegate next, BffApplication application, IOptions<BffOptions> options, TimeProvider clock)
 {
     public async Task InvokeAsync(HttpContext context, ITokenService tokenService, ISessionStore sessionStore)
     {
@@ -29,6 +32,43 @@ public sealed class SessionAccessTokenMiddleware(RequestDelegate next, BffApplic
         }
 
         context.SetBffAccessToken(accessToken);
-        await next(context);
+        if (!BffRequests.IsAConnection(context) || options.Value.SessionAbsoluteExpiration is null)
+        {
+            await next(context);
+            return;
+        }
+
+        using var proxied = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        var watch = EndWithItsSessionAsync(context, session, sessionStore, proxied.Token);
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            await proxied.CancelAsync();
+            await watch;
+        }
+    }
+
+    /// <summary>Aborts the connection once its session is gone, checking every <see cref="BffOptions.SessionCheckInterval"/>.</summary>
+    private async Task EndWithItsSessionAsync(HttpContext context, BffSession session, ISessionStore sessionStore, CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(options.Value.SessionCheckInterval, clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (await sessionStore.GetAsync(session.StoreKey, ct) is null)
+                {
+                    context.Abort();
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The connection ended by itself: nothing to watch any more.
+        }
     }
 }

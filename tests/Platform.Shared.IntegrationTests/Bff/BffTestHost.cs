@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Builder;
@@ -159,7 +160,10 @@ internal sealed class BffTestHost : IAsyncDisposable
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Services.AddPlatformBff(builder.Configuration, options.Application).LoadFromMemory(
-            [new RouteConfig { RouteId = "api", ClusterId = "service", Match = new RouteMatch { Path = "/api/{**rest}" } }],
+            [
+                new RouteConfig { RouteId = "api", ClusterId = "service", Match = new RouteMatch { Path = "/api/{**rest}" } },
+                new RouteConfig { RouteId = "hub", ClusterId = "service", Match = new RouteMatch { Path = "/hubs/{**rest}" } }
+            ],
             [new ClusterConfig
             {
                 ClusterId = "service",
@@ -317,8 +321,29 @@ internal sealed class BffTestHost : IAsyncDisposable
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         var service = builder.Build();
         service.MapGet("/api/{**rest}", (HttpRequest request) => request.Headers.Authorization.ToString());
+
+        // A hub's connection as a WebSocket the service echoes back.
+        service.UseWebSockets();
+        service.Map("/hubs/echo", EchoAsync);
         await service.StartAsync();
         return service;
+    }
+
+    private static async Task EchoAsync(HttpContext context)
+    {
+        using var socket = await context.WebSockets.AcceptWebSocketAsync();
+        var buffer = new byte[1024];
+        while (true)
+        {
+            var received = await socket.ReceiveAsync(buffer, context.RequestAborted);
+            if (received.MessageType == WebSocketMessageType.Close)
+            {
+                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, null, context.RequestAborted);
+                return;
+            }
+
+            await socket.SendAsync(buffer.AsMemory(0, received.Count), received.MessageType, received.EndOfMessage, context.RequestAborted);
+        }
     }
 
     private static int FreePort()
