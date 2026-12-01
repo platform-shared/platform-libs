@@ -36,7 +36,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 |---|---|
 | FluentValidation | 400 `General.Validation`, under the request's own camelCase fields |
 | A request that cannot be bound | 400 `General.BadRequest`: `Request.InvalidJson` under the field, `Request.InvalidValue` under the parameter |
-| `DomainException` / a `Result` failure (`result.ToProblem(http)`) | By its `DomainErrorKind`: 404, 403, 401, 422, 409 |
+| `DomainException` / a `Result` failure (`result.ToResponse(http)`) | By its `DomainErrorKind`: 404, 403, 401, 422, 409 |
 | A unique-index violation / a lost `xmin` update | 409 `General.Conflict` / `General.ConcurrencyConflict` |
 | `UpstreamException` | 502 `General.UpstreamFailure`, `params.dependency` naming it |
 | A temporarily unavailable database, Redis or a timeout | 503 `General.ServiceUnavailable` + `Retry-After`; a client's registration declares its own transient failures with `ITransientFailureClassifier` |
@@ -47,6 +47,10 @@ one is a 413 `General.PayloadTooLarge` as it is read. A route that takes more de
 `.WithMetadata(new RequestSizeLimitAttribute(bytes))`, or a proxied route's `MaxRequestBodySize`. The 64 KB is a
 default: a deployment that needs another limit for every route sets Kestrel's own key,
 `Kestrel:Limits:MaxRequestBodySize`.
+
+An endpoint answers a `Result` with `result.ToResponse(http)`: a success without a value is 204, one with a value 200
+and the value, a failure the problem above. The answer is typed (`Results<NoContent, ProblemHttpResult>`,
+`Results<Ok<T>, ProblemHttpResult>`), so the endpoint declares its success's body.
 
 An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
 

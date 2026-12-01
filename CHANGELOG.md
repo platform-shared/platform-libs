@@ -39,12 +39,19 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
+- **An endpoint's answer is typed** (`Platform.Shared.Web`, `ResultExtensions.ToResponse`) — **breaking**: a success
+  without a value is 204 (it was 200 with no body), one with a value 200 and the value, a failure the platform's problem
+  as before; the answer's types are the endpoint's (`Results<NoContent, ProblemHttpResult>`,
+  `Results<Ok<T>, ProblemHttpResult>`), so it declares the body of its success. `ToProblem`, which named a success a
+  problem and hid its type, is gone.
 - **A scheduler names itself** (`Platform.Shared.Infrastructure`, `AddPlatformScheduler`): `Scheduler:Name` is required —
   a missing or blank one stops the start naming the key; it was `platform` by default, which would have made every
   service that forgot it one cluster on a shared database.
 
 ### Upgrade notes
 
+- **An endpoint's answer:** `result.ToProblem(http)` is `result.ToResponse(http)`; a success without a value answers 204,
+  not 200 — a test or a client that waited for 200 there waits for 204.
 - **A scheduler's name:** a service on the scheduler gives `Scheduler:Name` (the one its instances share).
 - **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
   one) sets it.

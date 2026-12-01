@@ -58,7 +58,7 @@ public class ErrorPipelineTests
         app.MapGet("/domain", IResult () =>
             throw new DomainException("Sample.NotFound", "Not found", kind: DomainErrorKind.NotFound));
         app.MapGet("/result", (HttpContext http) =>
-            Result.Failure(new Error("Sample.Conflict", "Conflict", kind: DomainErrorKind.Conflict)).ToProblem(http));
+            Result.Failure(new Error("Sample.Conflict", "Conflict", kind: DomainErrorKind.Conflict)).ToResponse(http));
         app.MapGet("/bare-forbidden", () => Results.StatusCode(StatusCodes.Status403Forbidden));
         app.MapGet("/protected", () => Results.Ok()).RequireAuthorization();
 
