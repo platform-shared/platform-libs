@@ -25,6 +25,9 @@ public static class PlatformJson
         // match the schemas generated from the C# contracts (`T | null`, required). Set explicitly
         // because the policy is stamped onto framework-owned options whose own default may differ.
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+        // A number travels as a number only. ASP.NET's own options read one from a string too ("5"), which the bus
+        // and the cache would refuse, and which made the API document type every number "integer or string".
+        options.NumberHandling = JsonNumberHandling.Strict;
         // An enum travels by name only, as the responses and the OpenAPI document spell it: with numbers
         // allowed, 1 would read as a member under a spelling no contract names, and 9 as a value of none.
         if (!options.Converters.Any(c => c is JsonStringEnumConverter))

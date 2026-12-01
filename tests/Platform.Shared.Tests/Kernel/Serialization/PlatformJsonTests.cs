@@ -92,6 +92,20 @@ public class PlatformJsonTests
         write.Should().Throw<JsonException>();
     }
 
+    private sealed record Hand(int Count);
+
+    [Test]
+    public void ApplyDefaults_reads_a_number_only_as_a_number_over_the_webs_own_defaults()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        PlatformJson.ApplyDefaults(options);
+
+        var read = () => JsonSerializer.Deserialize<Hand>("""{"count":"5"}""", options);
+        read.Should().Throw<JsonException>("every channel reads a number alike — the bus and the cache never took a string");
+        JsonSerializer.Deserialize<Hand>("""{"count":5}""", options).Should().Be(new Hand(5));
+    }
+
     [Test]
     public void Default_policy_applies_the_canonical_defaults()
     {

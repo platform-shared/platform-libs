@@ -129,6 +129,16 @@ public sealed class ApiDocumentTests
     }
 
     [Test]
+    public void ANumber_ShouldBeAnInteger_NotAString()
+    {
+        var status = _document.GetProperty("components").GetProperty("schemas")
+            .GetProperty(nameof(PlatformProblemDetails)).GetProperty("properties").GetProperty("status");
+
+        status.GetProperty("type").GetString().Should().Be("integer", "a client's type of it is a number");
+        status.TryGetProperty("pattern", out _).Should().BeFalse();
+    }
+
+    [Test]
     public void TheDocument_ShouldPassTheChecksAServiceRunsOnItsOwn()
     {
         ApiDocumentChecks.ProblemsOf(_document).ShouldBeNone();

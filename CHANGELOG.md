@@ -55,6 +55,10 @@ All packages in this repository are versioned in lockstep (same version number).
   as before; the answer's types are the endpoint's (`Results<NoContent, ProblemHttpResult>`,
   `Results<Ok<T>, ProblemHttpResult>`), so it declares the body of its success. `ToProblem`, which named a success a
   problem and hid its type, is gone.
+- **A number travels as a number on every channel** (`Platform.Shared.Kernel`, `PlatformJson`) — **breaking**: HTTP read
+  a number sent as a string (`"5"`) — ASP.NET's own default, which the policy did not override — while the bus and the
+  cache refused one; such a body is now a 400 `Request.InvalidJson` under its field, and the API document types a number
+  as a number (it said "integer or string", which a client's generated types took for both).
 - **What a process shows a developer is its deployment's to say, not its environment's name** (`Platform.Shared.Web`) —
   **breaking**: `Diagnostics:ApiDocument` publishes the API document and the page that reads it (`MapPlatformOpenApi`,
   which replaces `UsePlatformSwagger`), `Diagnostics:StackTraces` puts an exception's stack into its error answer — both
@@ -73,6 +77,7 @@ All packages in this repository are versioned in lockstep (same version number).
   not 200 — a test or a client that waited for 200 there waits for 204.
 - **A route's own refusals in the API document:** a route declares the problems its domain may answer
   (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds the rest.
+- **A number in a request:** a client that sent one in quotes sends it bare — a test that did so expects the 400.
 - **The API document and the stacks by setting:** `app.UsePlatformSwagger()` is `app.MapPlatformOpenApi()`, called with
   no check of the environment around it; a deployment that publishes the document or shows the stacks says so —
   `Diagnostics:ApiDocument`, `Diagnostics:StackTraces` (a developer's stack: both `true`). The Seq sink and the
