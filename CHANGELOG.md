@@ -9,6 +9,17 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **An application may sign in anew each time** (`Platform.Shared.Bff`, `BffApplication.SignsInAnewEachTime`): its
+  sign-in asks the identity provider for a sign-in made anew (`prompt=login`) — the person's own step, never a sign-in the
+  provider already holds — and refuses one whose identity token says it was made before the sign-in started
+  (`auth_time`, within the platform's clock skew), which the provider's client does not check by itself: the app's root
+  names it `Bff.SignInFailed`.
+- **The identity provider's stand-in names when the account signed in** (`Platform.Shared.Testing`,
+  `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
+  earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).
+
 ### Fixed
 
 - **A query value shaped like the framework's message is no parameter's name** (`Platform.Shared.Web`): a value that

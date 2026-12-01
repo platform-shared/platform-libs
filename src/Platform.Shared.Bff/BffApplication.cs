@@ -20,4 +20,11 @@ public sealed record BffApplication
     /// sign-in, and a session without it is answered 403 everywhere a session is required.
     /// </summary>
     public bool RequiresAdmin { get; init; }
+
+    /// <summary>
+    /// Whether every sign-in asks the identity provider for a sign-in made anew (<c>prompt=login</c>) — the person's own
+    /// step, never a sign-in the provider already holds — and refuses one whose identity token says it was made before
+    /// the sign-in started (<c>auth_time</c>), which the provider's client does not check by itself.
+    /// </summary>
+    public bool SignsInAnewEachTime { get; init; }
 }

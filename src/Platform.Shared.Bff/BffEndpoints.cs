@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Client.AspNetCore;
 using Platform.Shared.Kernel.Primitives;
+using Platform.Shared.Security;
 
 namespace Platform.Shared.Bff;
 
@@ -56,6 +57,9 @@ public static class BffEndpoints
     // The app's root: where a sign-in, a sign-out and a refused sign-in all lead.
     private const string AppRoot = "/";
 
+    // The sign-in's state item naming when an application that signs in anew each time started it, in seconds.
+    private const string SignInStartedItem = ".platform.sign-in-started";
+
     public static IEndpointRouteBuilder MapPlatformBffSignIn(this IEndpointRouteBuilder app)
     {
         app.MapGet("/login", Login).AllowAnonymous();
@@ -68,12 +72,29 @@ public static class BffEndpoints
 
     /// <summary>
     /// Starts the Authorization Code + PKCE flow: the OpenIddict client's challenge sends the browser to the identity
-    /// provider's authorize endpoint.
+    /// provider's authorize endpoint — for an application that signs in anew each time, asking for a sign-in made anew and
+    /// keeping when it asked in the sign-in's state, which the client protects and gives back at its return.
     /// </summary>
-    private static IResult Login() =>
-        Results.Challenge(
-            new AuthenticationProperties { RedirectUri = AppRoot },
-            [OpenIddictClientAspNetCoreDefaults.AuthenticationScheme]);
+    private static IResult Login(BffApplication application, TimeProvider clock)
+    {
+        var properties = new AuthenticationProperties { RedirectUri = AppRoot };
+        if (application.SignsInAnewEachTime)
+        {
+            properties.Parameters[OpenIddictConstants.Parameters.Prompt] = OpenIddictConstants.PromptValues.Login;
+            properties.SetString(SignInStartedItem, clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture));
+        }
+
+        return Results.Challenge(properties, [OpenIddictClientAspNetCoreDefaults.AuthenticationScheme]);
+    }
+
+    /// <summary>
+    /// Whether the identity token says the sign-in was made after this one started (<c>auth_time</c>), give or take the
+    /// platform's clock skew; a token that does not say is no such sign-in.
+    /// </summary>
+    private static bool SignedInAnew(AuthenticateResult result) =>
+        long.TryParse(result.Properties?.GetString(SignInStartedItem), NumberStyles.None, CultureInfo.InvariantCulture, out var started)
+        && long.TryParse(result.Principal?.FindFirstValue(OpenIddictConstants.Claims.AuthenticationTime), NumberStyles.None, CultureInfo.InvariantCulture, out var signedIn)
+        && DateTimeOffset.FromUnixTimeSeconds(signedIn) >= DateTimeOffset.FromUnixTimeSeconds(started) - PlatformAuthOptions.ClockSkew;
 
     /// <summary>
     /// The identity provider's return. OpenIddict has validated the response and exchanged the code; the tokens are kept
@@ -99,6 +120,12 @@ public static class BffEndpoints
         if (result?.Principal is not { Identity.IsAuthenticated: true })
         {
             return Refused(logger, result?.Failure?.Message ?? OpenIddictConstants.Errors.InvalidRequest);
+        }
+
+        // The provider was asked for a sign-in made anew: one made before is not the person's step at this sign-in.
+        if (application.SignsInAnewEachTime && !SignedInAnew(result))
+        {
+            return Refused(logger, OpenIddictConstants.Errors.LoginRequired);
         }
 
         var tokens = result.Properties?.GetTokens().ToList() ?? [];

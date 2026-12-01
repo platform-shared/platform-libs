@@ -67,6 +67,15 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     public string? AuthorizationError { get; set; }
 
     /// <summary>
+    /// When the account signed in, as the identity token names it (<c>auth_time</c>): the moment of the authorization
+    /// unless a test chooses another — a sign-in the provider held from before.
+    /// </summary>
+    public DateTimeOffset? SignedInAt { get; set; }
+
+    /// <summary>The prompt each authorization request named, in their order (empty for none).</summary>
+    public ConcurrentQueue<string> AuthorizationPrompts { get; } = new();
+
+    /// <summary>
     /// When set, the token endpoint holds every refresh until it completes: a test does something meanwhile, then lets
     /// the refresh through by completing it.
     /// </summary>
@@ -104,6 +113,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         RejectRefreshTokens = false;
         OmitExpiresIn = false;
         AuthorizationError = null;
+        SignedInAt = null;
+        AuthorizationPrompts.Clear();
         RefreshGate = null;
         EndSessionRequests.Clear();
         Subject = DefaultSubject;
@@ -163,6 +174,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         _app.MapGet("/connect/authorize", (HttpRequest request) =>
         {
             var state = Uri.EscapeDataString(request.Query["state"].ToString());
+            AuthorizationPrompts.Enqueue(request.Query["prompt"].ToString());
             if (AuthorizationError is { } error)
             {
                 return Results.Redirect($"{request.Query["redirect_uri"]}?error={Uri.EscapeDataString(error)}&state={state}");
@@ -170,7 +182,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
             // A code is a secret, not a key: random bytes, as a real authority issues it.
             var code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
-            _grants[code] = new AuthorizationGrant(request.Query["client_id"].ToString(), request.Query["nonce"].ToString());
+            _grants[code] = new AuthorizationGrant(
+                request.Query["client_id"].ToString(), request.Query["nonce"].ToString(), SignedInAt ?? TimeProvider.System.GetUtcNow());
             return Results.Redirect($"{request.Query["redirect_uri"]}?code={code}&state={state}");
         });
 
@@ -266,7 +279,8 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             aud = grant.ClientId,
             iat = now.ToUnixTimeSeconds(),
             exp = now.AddMinutes(20).ToUnixTimeSeconds(),
-            nonce = grant.Nonce
+            nonce = grant.Nonce,
+            auth_time = grant.SignedInAt.ToUnixTimeSeconds()
         });
 
         var signature = _signingKey.SignData(
@@ -276,7 +290,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
 
     private static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
 
-    private sealed record AuthorizationGrant(string ClientId, string Nonce);
+    private sealed record AuthorizationGrant(string ClientId, string Nonce, DateTimeOffset SignedInAt);
 }
 
 /// <summary>A request to end a sign-in, as it reached the identity provider's end session endpoint.</summary>

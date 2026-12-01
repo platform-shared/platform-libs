@@ -139,6 +139,58 @@ public sealed class BffTests
         ShouldGoToEndTheSignIn(response);
     }
 
+    [Test]
+    public async Task AnAppThatSignsInAnewEachTime_ShouldAskTheProviderForIt_AndTakeTheSignInItMade()
+    {
+        TestLog.Arrange("an app that signs in anew each time");
+        await using var host = await BffTestHost.StartAsync(
+            new BffTestHostOptions { Application = BffTestHost.Application with { SignsInAnewEachTime = true } });
+        using var browser = host.Browser();
+
+        TestLog.Act("the browser goes through the sign-in; the provider signs the person in there and then");
+        var callback = await BffTestHost.SignInAsync(browser);
+
+        TestLog.Assert("the provider was asked for a sign-in made anew; the app's root, and the session");
+        host.Identity.AuthorizationPrompts.Should().Equal("login");
+        callback.Headers.Location!.OriginalString.Should().Be("/");
+        (await host.SessionOfAsync(browser)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task AnAppThatSignsInAnewEachTime_ShouldRefuseASignInTheProviderHeldFromBefore()
+    {
+        TestLog.Arrange("an app that signs in anew each time, and a provider answering with a sign-in it made an hour ago");
+        await using var host = await BffTestHost.StartAsync(
+            new BffTestHostOptions { Application = BffTestHost.Application with { SignsInAnewEachTime = true } });
+        host.Identity.SignedInAt = TimeProvider.System.GetUtcNow().AddHours(-1);
+        using var browser = host.Browser();
+
+        TestLog.Act("the browser goes through the sign-in");
+        var callback = await BffTestHost.SignInAsync(browser);
+
+        TestLog.Assert("refused, naming why: no session; a warning naming the sign-in that was not made anew");
+        callback.Headers.Location!.OriginalString.Should().Be($"/?{BffEndpoints.SignInErrorParameter}={BffEndpoints.SignInFailed}");
+        browser.SessionSecret.Should().BeNull();
+        host.Services.GetFakeLogCollector().GetSnapshot().Should().Contain(record =>
+            record.Id.Name == nameof(BffLog.SignInRefused) && record.Message.Contains("login_required"));
+    }
+
+    [Test]
+    public async Task AnAppThatDoesNotSignInAnew_ShouldAskNoPrompt_AndTakeASignInTheProviderHeld()
+    {
+        TestLog.Arrange("a provider answering with a sign-in it made an hour ago");
+        _host.Identity.SignedInAt = TimeProvider.System.GetUtcNow().AddHours(-1);
+        using var browser = _host.Browser();
+
+        TestLog.Act("the browser goes through the sign-in");
+        var callback = await BffTestHost.SignInAsync(browser);
+
+        TestLog.Assert("no prompt asked; the app's root, and the session");
+        _host.Identity.AuthorizationPrompts.Should().Equal(string.Empty);
+        callback.Headers.Location!.OriginalString.Should().Be("/");
+        (await _host.SessionOfAsync(browser)).Should().NotBeNull();
+    }
+
     // A sign-in the provider refused came back to /login, which went straight to the provider again: for an account the
     // app refuses (an admin app, an account without the admin's rights) the browser went round until it gave up.
     [TestCase("access_denied", BffEndpoints.SignInDenied)]
