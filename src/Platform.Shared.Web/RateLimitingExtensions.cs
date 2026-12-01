@@ -33,6 +33,7 @@ public static class RateLimitingExtensions
             .ValidateOnStart();
 
         services.AddRateLimiter(_ => { });
+        services.AddSingleton<ApiRateLimit>();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitingOptions>>((options, settings) =>
         {
             var limits = settings.Value;
@@ -54,12 +55,7 @@ public static class RateLimitingExtensions
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
                 var method = context.Request.Method;
-                var isWrite = HttpMethods.IsPost(method) || HttpMethods.IsPut(method)
-                           || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
-                var isRead = HttpMethods.IsGet(method) || HttpMethods.IsHead(method);
-
-                // Only the proxied API paths are limited (the process endpoints, sign-in and the hub are not).
-                if (!(isWrite || isRead) || !context.Request.Path.StartsWithSegments("/api"))
+                if (!ApiRateLimit.Counts(method, context.Request.Path))
                 {
                     return RateLimitPartition.GetNoLimiter("no-limit");
                 }
@@ -74,7 +70,7 @@ public static class RateLimitingExtensions
                 var key = userId ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
                 // Reads and writes in partitions of their own: each budget is counted apart.
-                return isWrite
+                return ApiRateLimit.IsWrite(method)
                     ? RateLimitPartition.GetFixedWindowLimiter(
                         "write:" + key,
                         _ => new FixedWindowRateLimiterOptions
@@ -102,4 +98,20 @@ public static class RateLimitingExtensions
     /// <summary>Enables the rate limiter middleware.</summary>
     public static IApplicationBuilder UsePlatformRateLimiting(this IApplicationBuilder app)
         => app.UseRateLimiter();
+}
+
+/// <summary>
+/// Which requests the platform's limiter counts — what it decides and what the API document says. Registered by
+/// <see cref="RateLimitingExtensions.AddPlatformRateLimiting"/>: a process that has it limits its API.
+/// </summary>
+internal sealed class ApiRateLimit
+{
+    // Only the API's paths are limited — not the process endpoints, the sign-in or the hub.
+    private const string LimitedPrefix = "/api";
+
+    public static bool IsWrite(string method) =>
+        HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method);
+
+    public static bool Counts(string method, PathString path) =>
+        (IsWrite(method) || HttpMethods.IsGet(method) || HttpMethods.IsHead(method)) && path.StartsWithSegments(LimitedPrefix);
 }

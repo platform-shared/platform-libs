@@ -72,7 +72,10 @@ public static class VersionExtensions
     {
         var info = PlatformVersionInfo.FromAssembly(
             Assembly.GetEntryAssembly() ?? Assembly.GetCallingAssembly(), serviceName, app.Environment.EnvironmentName);
-        app.MapGet("/version", () => Results.Ok(info)).WithTags("Version").AllowAnonymous();
+        app.MapGet("/version", () => TypedResults.Ok(info))
+            .AllowAnonymous()
+            .WithMetadata(NoDependencyEndpoint.Marker)
+            .WithTags("Version");
         return app;
     }
 

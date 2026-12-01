@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -49,25 +50,27 @@ public static class HealthCheckExtensions
     /// </summary>
     public static WebApplication MapPlatformHealthChecks(this WebApplication app)
     {
-        app.MapGet("/health", () => Results.Ok(new { status = "healthy" }))
+        app.MapGet("/health", () => TypedResults.Ok(LivenessReport.Alive))
             .AllowAnonymous()
-            .WithMetadata(ProbeEndpoint.Marker)
+            .WithMetadata(ProbeEndpoint.Marker, NoDependencyEndpoint.Marker)
             .WithTags("Health");
 
-        app.MapGet("/ready", async ([FromServices] HealthCheckService health, HttpContext http) =>
+        app.MapGet("/ready", async Task<Results<Ok<ReadinessReport>, ProblemHttpResult>> (
+                [FromServices] HealthCheckService health, HttpContext http) =>
             {
                 var readiness = (await health.CheckHealthAsync(http.RequestAborted)).ToReadinessReport();
                 if (readiness.Status != ReadinessReport.Unready)
                 {
-                    return Results.Ok(readiness);
+                    return TypedResults.Ok(readiness);
                 }
 
                 var problem = PlatformProblem.Create(
                     StatusCodes.Status503ServiceUnavailable, "Not ready", "General.ServiceUnavailable", null, http);
                 problem.Extensions["checks"] = readiness.Checks;
-                return Results.Problem(problem);
+                return TypedResults.Problem(problem);
             })
             .AllowAnonymous()
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithMetadata(ProbeEndpoint.Marker)
             .WithTags("Health");
 
@@ -95,6 +98,14 @@ public static class HealthCheckExtensions
 
         return new ReadinessReport(status, checks);
     }
+}
+
+/// <summary>The body of <c>/health</c>: the process runs.</summary>
+/// <param name="Status">Always <c>healthy</c> — a process that does not run does not answer.</param>
+public sealed record LivenessReport(string Status)
+{
+    /// <summary>The one answer of a running process.</summary>
+    public static readonly LivenessReport Alive = new("healthy");
 }
 
 /// <summary>The outcome of one readiness check: its name and status (no exception detail).</summary>

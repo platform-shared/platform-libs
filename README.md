@@ -54,6 +54,26 @@ and the value, a failure the problem above. The answer is typed (`Results<NoCont
 
 An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
 
+### The API document
+
+`AddPlatformOpenApi` generates the process's OpenAPI document (ASP.NET Core's own) and names every answer of a route:
+its success by the type its typed result declares, and each error answer as the platform's problem —
+`PlatformProblemDetails`, its entries `ProblemError`, each a schema of its own a client's generated types name. A route
+declares the problems its domain may answer (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds those
+it gives any route by what the route is, read from its metadata as the pipeline reads it:
+
+| A route that | Answers |
+|---|---|
+| binds a value from the request (a route value under a constraint never reaches binding) | 400 |
+| requires a signed-in caller — its own policy or the fallback | 401 |
+| requires more than a signed-in caller | 403 |
+| takes a body | 413, 415 |
+| is counted by a limiter — the platform's on `/api`, or its own | 429 |
+| reaches a dependency (all but `/health` and `/version`) | 503 |
+
+The platform's own routes are typed: `/health` (`LivenessReport`), `/ready` (`ReadinessReport`, or its 503 problem),
+`/version` (`PlatformVersionInfo`).
+
 ### Lists
 
 - **Contract** (Kernel, `Paging`): `CursorPageRequest` → `CursorPage<T>` for a feed, `OffsetPageRequest` → `OffsetPage<T>` (`PageResult<T>` in Web) for a registry; `ListSortSpec` (the whitelist of a resource's sort fields), `PageCursor` (opaque, bound to its sort), `ListLimits` (`limit` and `pageSize` 1 to 100, `q` 3 to 100), `ListErrorCodes`.

@@ -27,6 +27,13 @@ All packages in this repository are versioned in lockstep (same version number).
   `Bff:SessionCheckInterval` (a minute). A connection is told from a request by the server's own features (an HTTP/1.1
   upgrade, an HTTP/2 extended CONNECT, `BffRequests.IsAConnection`): the proxy takes it without the WebSocket middleware,
   under which `HttpContext.WebSockets` says false.
+- **The API document names every answer** (`Platform.Shared.Web`, `AddPlatformOpenApi`): each error answer is the
+  platform's problem — `PlatformProblemDetails` and its entries, `ProblemError`, each a schema of its own — both those a
+  route declares (`ProducesProblem`) and those the platform gives a route by what it is: 400 when it binds a value, 401
+  when it requires a signed-in caller, 403 when it requires more, 413 and 415 when it takes a body, 429 when the limiter
+  counts it, 503 unless it answers from the process alone; the answers in the order of their codes. The platform's own
+  routes are typed: `/health` (`LivenessReport`), `/ready` (`ReadinessReport`, or its 503 problem), `/version`
+  (`PlatformVersionInfo`).
 - **The identity provider's stand-in names when the account signed in** (`Platform.Shared.Testing`,
   `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
   earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).
@@ -52,6 +59,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **An endpoint's answer:** `result.ToProblem(http)` is `result.ToResponse(http)`; a success without a value answers 204,
   not 200 — a test or a client that waited for 200 there waits for 204.
+- **A route's own refusals in the API document:** a route declares the problems its domain may answer
+  (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds the rest.
 - **A scheduler's name:** a service on the scheduler gives `Scheduler:Name` (the one its instances share).
 - **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
   one) sets it.

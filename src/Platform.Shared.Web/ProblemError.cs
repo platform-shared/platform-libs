@@ -1,18 +1,16 @@
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// One entry of a ProblemDetails <c>errors</c> list — the single shape every error path uses (request
-/// validation, an unreadable request body, a multi-error <c>Result</c>), so a client parses one structure:
-/// <list type="bullet">
-/// <item><see cref="Field"/> — the camelCase path of the offending request field as the client sent it
-/// (<c>shippingAddress</c>, <c>lines[0].quantity</c>); <c>null</c> when the error is not about one field.</item>
-/// <item><see cref="Code"/> — a stable, machine-readable code the frontend localizes
-/// (<c>Validation.NotNull</c>, <c>Order.ShippingAddressRequired</c>, …).</item>
-/// <item><see cref="Message"/> — an English developer fallback, never shown as-is to a user.</item>
-/// <item><see cref="Params"/> — flat values for the localized message (<c>comparisonValue</c>,
-/// <c>maxLength</c>, …); <c>null</c> when there are none.</item>
-/// </list>
+/// One entry of a problem's <c>errors</c> — the one shape every error path uses (a request's validation, a body that
+/// cannot be read, several errors of a <c>Result</c>), so a client reads one structure.
 /// </summary>
+/// <param name="Field">
+/// The camelCase path of the request's field as the client sent it (<c>shippingAddress</c>, <c>lines[0].quantity</c>); null
+/// when the error is not about one field.
+/// </param>
+/// <param name="Code">The stable code a client localizes (<c>Validation.NotNull</c>, <c>Order.ShippingAddressRequired</c>).</param>
+/// <param name="Message">An English fallback for a developer — never shown to a user as it is.</param>
+/// <param name="Params">The values of the code's message, flat (<c>maxLength</c>); null when it has none.</param>
 public sealed record ProblemError(
     string? Field,
     string Code,

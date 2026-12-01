@@ -1,0 +1,158 @@
+using System.Net.Http.Json;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using NUnit.Framework;
+using Platform.Shared.Security;
+using Platform.Shared.Testing;
+using Platform.Shared.Web;
+
+namespace Platform.Shared.Tests.Web;
+
+/// <summary>
+/// The API document names every answer of a route: the success's type, and each error answer as the platform's problem —
+/// those the route declares and those the platform gives a route by what it is (it binds a value, requires a caller, more
+/// than a caller, takes a body, is counted by the limiter, reaches a dependency). The platform's own routes are typed.
+/// </summary>
+[TestFixture]
+public sealed class ApiDocumentTests
+{
+    public sealed record SampleItem(Guid Id, string Name);
+
+    public sealed record NewSampleItem(string Name);
+
+    private WebApplication _app = null!;
+    private JsonElement _document;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["RateLimiting:PermitLimit"] = "100",
+            ["RateLimiting:WindowSeconds"] = "60",
+            ["RateLimiting:ReadPermitLimit"] = "100",
+            ["RateLimiting:ReadWindowSeconds"] = "60"
+        });
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddPlatformOpenApi();
+        builder.Services.AddPlatformRateLimiting(builder.Configuration);
+        builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
+            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
+        builder.Services.AddPlatformAuthorization();
+
+        _app = builder.Build();
+        _app.UsePlatformWeb();
+        _app.UsePlatformSwagger();
+        _app.UseAuthentication();
+        _app.UseAuthorization();
+        _app.MapPlatformVersion("sample");
+
+        _app.MapGet("/items/{id:guid}", (Guid id, HttpContext http) =>
+                Result<SampleItem>.Success(new SampleItem(id, "sample")).ToResponse(http))
+            .ProducesProblem(StatusCodes.Status404NotFound);
+        _app.MapPost("/items", (NewSampleItem item, HttpContext http) => Result.Success().ToResponse(http));
+        _app.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
+            .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"));
+        _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
+
+        await _app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
+        _document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
+    }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown() => await _app.DisposeAsync();
+
+    [TestCase("get", "/items/{id}", new[] { "200", "401", "404", "503" })]
+    [TestCase("post", "/items", new[] { "204", "400", "401", "413", "415", "503" })]
+    [TestCase("get", "/admin/items", new[] { "204", "401", "403", "503" })]
+    [TestCase("get", "/api/items", new[] { "204", "400", "429", "503" })]
+    [TestCase("get", "/health", new[] { "200" })]
+    [TestCase("get", "/ready", new[] { "200", "503" })]
+    [TestCase("get", "/version", new[] { "200" })]
+    public void AnOperation_ShouldNameEveryAnswerItMayGive(string method, string path, string[] statuses)
+    {
+        Responses(method, path).EnumerateObject().Select(response => response.Name).Should().Equal(statuses);
+    }
+
+    [TestCase("get", "/items/{id}", nameof(SampleItem))]
+    [TestCase("get", "/health", nameof(LivenessReport))]
+    [TestCase("get", "/ready", nameof(ReadinessReport))]
+    [TestCase("get", "/version", nameof(PlatformVersionInfo))]
+    public void ASuccess_ShouldNameItsType(string method, string path, string schema)
+    {
+        SchemaOf(Responses(method, path).GetProperty("200"), "application/json").Should().Be(schema);
+    }
+
+    [Test]
+    public void EveryErrorAnswer_ShouldBeThePlatformsProblem()
+    {
+        var errors = _document.GetProperty("paths").EnumerateObject()
+            .SelectMany(path => path.Value.EnumerateObject().Select(operation => (Path: path.Name, Operation: operation)))
+            .SelectMany(entry => entry.Operation.Value.GetProperty("responses").EnumerateObject()
+                .Where(response => int.Parse(response.Name, System.Globalization.CultureInfo.InvariantCulture) >= 400)
+                .Select(response => (Answer: $"{entry.Operation.Name} {entry.Path} {response.Name}", response.Value)))
+            .ToList();
+
+        errors.Should().NotBeEmpty();
+        errors.Where(error => SchemaOf(error.Value, "application/problem+json") != nameof(PlatformProblemDetails))
+            .Select(error => error.Answer)
+            .ShouldBeNone();
+    }
+
+    [Test]
+    public void ThePlatformsProblem_ShouldNameItsMembers_AndItsEntriesByTheirOwnSchema()
+    {
+        var schemas = _document.GetProperty("components").GetProperty("schemas");
+        var properties = schemas.GetProperty(nameof(PlatformProblemDetails)).GetProperty("properties");
+
+        properties.EnumerateObject().Select(property => property.Name).Should()
+            .BeEquivalentTo("type", "title", "status", "errorCode", "traceId", "params", "errors");
+        properties.GetProperty("errors").GetProperty("items").GetProperty("$ref").GetString()
+            .Should().EndWith($"/{nameof(ProblemError)}");
+        schemas.GetProperty(nameof(ProblemError)).GetProperty("properties").EnumerateObject()
+            .Select(property => property.Name).Should().BeEquivalentTo("field", "code", "message", "params");
+    }
+
+    [Test]
+    public void TheFrameworksOwnProblem_ShouldNotBeAmongTheSchemas()
+    {
+        _document.GetProperty("components").GetProperty("schemas").TryGetProperty("ProblemDetails", out _)
+            .Should().BeFalse("every error answer is the platform's problem");
+    }
+
+    private JsonElement Responses(string method, string path) =>
+        _document.GetProperty("paths").GetProperty(path).GetProperty(method).GetProperty("responses");
+
+    // The component a response's content of this media type refers to, or what stands there instead.
+    private static string SchemaOf(JsonElement response, string mediaType) =>
+        response.TryGetProperty("content", out var content) && content.TryGetProperty(mediaType, out var media)
+            ? media.GetProperty("schema").TryGetProperty("$ref", out var reference)
+                ? reference.GetString()!.Split('/')[^1]
+                : media.GetProperty("schema").GetRawText()
+            : $"no {mediaType} content";
+
+    /// <summary>An authentication scheme that never finds credentials.</summary>
+    private sealed class NoCredentialsHandler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        public const string SchemeName = "NoCredentials";
+
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+            => Task.FromResult(AuthenticateResult.NoResult());
+    }
+}
