@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Validation</RootNamespace>
     <AssemblyName>Platform.Shared.Validation</AssemblyName>
-    <Description>Shared FluentValidation rules for a service's application layer: the rules of a list request (feed, registry, search). No ASP.NET dependency.</Description>
+    <Description>Shared FluentValidation rules for a service's application layer: the rules of a list request (feed, registry read by page down to a set depth, search). No ASP.NET dependency.</Description>
     <PackageId>Platform.Shared.Validation</PackageId>
   </PropertyGroup>
 

@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Security</RootNamespace>
     <AssemblyName>Platform.Shared.Security</AssemblyName>
-    <Description>Authentication and authorization for a service: local JWT validation against the configured authority (an expired token refused past 30 seconds), every route closed unless it allows anonymous callers, the caller's id (IUserContext.RequireUserId), the one reading of a token's scopes, the admin policy.</Description>
+    <Description>Authentication and authorization for a service: local JWT validation against the configured authority (an expired token refused past 30 seconds), every route closed unless it allows anonymous callers, the caller's id (IUserContext.RequireUserId), the one reading of a token's scopes, the admin policy (a signed-in caller it refuses, a line of the log).</Description>
     <PackageId>Platform.Shared.Security</PackageId>
   </PropertyGroup>
 

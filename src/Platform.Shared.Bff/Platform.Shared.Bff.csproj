@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Bff</RootNamespace>
     <AssemblyName>Platform.Shared.Bff</AssemblyName>
-    <Description>A backend-for-frontend's mechanics: the sign-in by Authorization Code + PKCE, a server-side session in Redis behind a random secret in an HttpOnly cookie, the access token refreshed in silence and attached to every proxied request, the CSRF header on the API, sign-out with revocation that ends the identity provider's sign-in too, every session of an account ended at once, the key ring in Redis, a session required on every route.</Description>
+    <Description>A backend-for-frontend's mechanics: the sign-in by Authorization Code + PKCE, a server-side session in Redis behind a random secret in an HttpOnly cookie, the access token refreshed in silence and attached to every proxied request, the CSRF header on the API, sign-out with revocation that ends the identity provider's sign-in too, every session of an account ended at once, an application that signs in anew each time (its sign-in's time checked), a session's cap and an idle time only a person's requests renew, a hub's connection ended with its session, the browser's cookies kept from the services, the key ring in Redis, a session required on every route.</Description>
     <PackageId>Platform.Shared.Bff</PackageId>
   </PropertyGroup>
 
