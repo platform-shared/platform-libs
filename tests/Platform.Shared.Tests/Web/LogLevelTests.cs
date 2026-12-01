@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 using Serilog.Core;
 using Serilog.Events;
@@ -187,11 +188,41 @@ public sealed class LogLevelTests
         errors.Should().ContainSingle(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal) && e.Exception == null);
     }
 
+    // A value the framework cannot bind is the client's own text: no line carries it at any level — the error handler names
+    // the parameter, and the framework's own binding category, let through to Trace here, writes nothing past the exception
+    // it throws in its place.
+    [Test]
+    public async Task AValueThatCannotBeBound_ShouldReachNoLine_AtAnyLevel()
+    {
+        const string clientText = "the-clients-own-text";
+        var capture = new CapturingSink();
+        await using var app = Build(capture, new()
+        {
+            ["Logging:LogLevel:Default"] = "Trace",
+            ["Logging:LogLevel:Microsoft.AspNetCore.Http"] = "Trace"
+        }, web: true);
+        app.UsePlatformRequestLogging();
+        app.UsePlatformWeb();
+        app.MapGet("/bind", (Guid id) => Results.Ok(id));
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        using var response = await client.GetAsync($"/bind?id={clientText}");
+        await app.StopAsync();
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.BadRequest);
+        capture.Events
+            .Where(e => e.RenderMessage(CultureInfo.InvariantCulture).Contains(clientText, StringComparison.Ordinal)
+                        || e.Properties.Values.Any(value => value.ToString().Contains(clientText, StringComparison.Ordinal))
+                        || e.Exception?.ToString().Contains(clientText, StringComparison.Ordinal) == true)
+            .Select(e => $"{e.Properties.GetValueOrDefault("SourceContext")}: {e.RenderMessage(CultureInfo.InvariantCulture)}")
+            .ShouldBeNone();
+    }
+
     private static IEnumerable<string> Rendered(CapturingSink capture) => capture.Events.Select(e => e.RenderMessage(CultureInfo.InvariantCulture));
 
     private static WebApplication Build(CapturingSink capture, Dictionary<string, string?> settings, bool web = false)
     {
-        // Not Production, which ships the logs to a Seq server.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
         builder.Configuration.AddInMemoryCollection(settings);
         if (web)
