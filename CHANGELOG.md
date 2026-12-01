@@ -34,6 +34,10 @@ All packages in this repository are versioned in lockstep (same version number).
   counts it, 503 unless it answers from the process alone; the answers in the order of their codes. The platform's own
   routes are typed: `/health` (`LivenessReport`), `/ready` (`ReadinessReport`, or its 503 problem), `/version`
   (`PlatformVersionInfo`).
+- **A check of the API document** (`Platform.Shared.Testing`, `ApiDocumentChecks`): `ProblemsOf(document)` names each
+  operation with no success, each success that names no body (a 200 with nothing — 204 says there is none) or one of no
+  named type, and each error answer that is not the platform's problem (a body with `errorCode` and `traceId`);
+  `ReadAsync(client)` reads a started host's document. A service's test asserts `ShouldBeNone()` on it.
 - **The identity provider's stand-in names when the account signed in** (`Platform.Shared.Testing`,
   `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
   earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).

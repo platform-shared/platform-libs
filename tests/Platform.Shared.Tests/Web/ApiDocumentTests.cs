@@ -129,6 +129,12 @@ public sealed class ApiDocumentTests
     }
 
     [Test]
+    public void TheDocument_ShouldPassTheChecksAServiceRunsOnItsOwn()
+    {
+        ApiDocumentChecks.ProblemsOf(_document).ShouldBeNone();
+    }
+
+    [Test]
     public void TheFrameworksOwnProblem_ShouldNotBeAmongTheSchemas()
     {
         _document.GetProperty("components").GetProperty("schemas").TryGetProperty("ProblemDetails", out _)
