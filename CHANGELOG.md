@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-01
+
+An endpoint's answer is typed, and the API document names every answer — the success's type and each error as the
+platform's problem — so a client's types come from it as they are. A backend-for-frontend may ask for a new sign-in each
+time, cap a session, let only a person renew its idle time and end a hub's connection with its session. A number travels
+as a number on every channel, a registry is read by page down to 100 000 rows, a client without a session is counted by
+its network, and what a process shows a developer is its deployment's setting. **Breaking** for every service (the
+answer's types, a number in quotes, the document's and the stacks' settings, the cache's flag, a scheduler's name) and
+for a backend-for-frontend (a session's start; reading a session renews nothing): the upgrade notes list each step.
+
 ### Added
 
 - **An application may sign in anew each time** (`Platform.Shared.Bff`, `BffApplication.SignsInAnewEachTime`): its
@@ -851,7 +861,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...HEAD
+[1.34.0]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...v1.34.0
 [1.33.1]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...v1.33.1
 [1.33.0]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/platform-shared/platform-libs/compare/v1.31.0...v1.32.0
