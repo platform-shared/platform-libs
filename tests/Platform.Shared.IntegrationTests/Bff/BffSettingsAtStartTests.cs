@@ -22,6 +22,7 @@ public sealed class BffSettingsAtStartTests
     [TestCase("Bff:ClientId", "", "Bff:ClientId is required")]
     [TestCase("Bff:ClientSecret", "", "Bff:ClientSecret is required")]
     [TestCase("Bff:SessionSlidingExpiration", "00:00:00", "Bff:SessionSlidingExpiration must be positive")]
+    [TestCase("Bff:SessionAbsoluteExpiration", "00:00:00", "Bff:SessionAbsoluteExpiration must be positive when it is set")]
     [TestCase("Bff:RefreshWindow", "-00:00:01", "Bff:RefreshWindow must not be negative")]
     [TestCase("Platform:Version", "", "Platform:Version is required")]
     [TestCase("ConnectionStrings:redis", "", "ConnectionStrings:redis")]

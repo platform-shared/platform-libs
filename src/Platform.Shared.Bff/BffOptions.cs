@@ -25,8 +25,14 @@ public sealed class BffOptions
     /// </summary>
     public required string PostLogoutRedirectUri { get; init; }
 
-    /// <summary>How long an idle session lives in Redis; each request renews it.</summary>
+    /// <summary>
+    /// How long an idle session lives in Redis; each request of the person renews it — not one the app marks as its own
+    /// background request (<see cref="BffRequests.BackgroundHeader"/>), nor a hub's connection.
+    /// </summary>
     public TimeSpan SessionSlidingExpiration { get; init; } = TimeSpan.FromHours(1);
+
+    /// <summary>The most a session lives from its sign-in, however it is used; null — no cap.</summary>
+    public TimeSpan? SessionAbsoluteExpiration { get; init; }
 
     /// <summary>The access token is refreshed when it expires within this window.</summary>
     public TimeSpan RefreshWindow { get; init; } = TimeSpan.FromSeconds(60);

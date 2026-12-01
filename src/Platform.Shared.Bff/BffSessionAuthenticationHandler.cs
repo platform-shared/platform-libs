@@ -35,8 +35,9 @@ public sealed class BffSessionAuthenticationHandler(
             return AuthenticateResult.NoResult();
         }
 
+        // A person's request renews the session's idle time; the app's own and a hub's connection leave it running.
         var session = await sessionStore.GetAsync(SessionSecret.StoreKeyOf(secret), Context.RequestAborted);
-        if (session is null)
+        if (session is null || BffRequests.IsThePersons(Context) && !await sessionStore.RenewAsync(session, Context.RequestAborted))
         {
             return AuthenticateResult.NoResult();
         }

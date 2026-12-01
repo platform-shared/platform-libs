@@ -30,11 +30,19 @@ internal sealed class BffBrowser : IDisposable
     /// <summary>The secret the session cookie carries, or null when the browser holds none.</summary>
     public string? SessionSecret => _cookies.GetCookies(_address)[_sessionCookieName]?.Value;
 
-    /// <summary>An API call as the app makes it: the CSRF header set.</summary>
-    public Task<HttpResponseMessage> GetApiAsync(string path)
+    /// <summary>
+    /// An API call as the app makes it: the CSRF header set — and, for one the app makes by itself (<paramref name="background"/>),
+    /// the background mark.
+    /// </summary>
+    public Task<HttpResponseMessage> GetApiAsync(string path, bool background = false)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
         request.Headers.Add(CsrfHeaderMiddleware.HeaderName, CsrfHeaderMiddleware.HeaderValue);
+        if (background)
+        {
+            request.Headers.Add(BffRequests.BackgroundHeader, "1");
+        }
+
         return Client.SendAsync(request);
     }
 

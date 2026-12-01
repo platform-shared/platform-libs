@@ -249,7 +249,8 @@ internal sealed class BffTestHost : IAsyncDisposable
             AccessToken = accessToken,
             RefreshToken = FakeIdentityServer.SignedInRefreshToken,
             AccessTokenExpiresAtUtc = expiresAt,
-            UserId = GuidV7.NewGuid().ToString()
+            UserId = GuidV7.NewGuid().ToString(),
+            SignedInAtUtc = Services.GetRequiredService<TimeProvider>().GetUtcNow()
         });
         return secret;
     }

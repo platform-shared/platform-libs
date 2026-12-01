@@ -23,4 +23,7 @@ public sealed record BffSession
 
     /// <summary>The signed-in account's id (the tokens' subject).</summary>
     public required string UserId { get; init; }
+
+    /// <summary>When the session began — the sign-in; its cap (<see cref="BffOptions.SessionAbsoluteExpiration"/>) counts from it.</summary>
+    public required DateTimeOffset SignedInAtUtc { get; init; }
 }

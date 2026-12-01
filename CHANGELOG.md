@@ -16,9 +16,24 @@ All packages in this repository are versioned in lockstep (same version number).
   provider already holds — and refuses one whose identity token says it was made before the sign-in started
   (`auth_time`, within the platform's clock skew), which the provider's client does not check by itself: the app's root
   names it `Bff.SignInFailed`.
+- **A session's cap, and an idle time only a person renews** (`Platform.Shared.Bff`): `Bff:SessionAbsoluteExpiration`
+  caps a session from its sign-in, however it is used (none by default); a request renews the idle time
+  (`Bff:SessionSlidingExpiration`) only when it is the person's — not one the app marks as its own (`X-Background: 1`,
+  `BffRequests.BackgroundHeader`: a refresh on a timer, the hub's negotiation), not a hub's connection, not a token's
+  refresh. Reading a session (`ISessionStore.GetAsync`) renews nothing; `ISessionStore.RenewAsync` does, never past the
+  cap. A session names when it began (`BffSession.SignedInAtUtc`).
 - **The identity provider's stand-in names when the account signed in** (`Platform.Shared.Testing`,
   `FakeIdentityServer`): its identity token carries `auth_time` — the authorization's moment unless a test chooses an
   earlier one (`SignedInAt`) — and it records the prompt of each authorization request (`AuthorizationPrompts`).
+
+### Upgrade notes
+
+- **A session names when it began:** `BffSession.SignedInAtUtc` is required — code that makes a session (a test seeding
+  one) sets it.
+- **Reading a session renews nothing:** a caller that relied on `ISessionStore.GetAsync` to keep a session alive calls
+  `RenewAsync`.
+- **An app's own requests:** an app marks what it asks by itself with `X-Background: 1`, or such requests keep its
+  session alive as a person's do.
 
 ### Fixed
 

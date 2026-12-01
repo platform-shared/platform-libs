@@ -107,6 +107,7 @@ public static class BffEndpoints
         ISessionStore sessionStore,
         BffApplication application,
         IOptions<BffOptions> settings,
+        TimeProvider clock,
         ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
@@ -148,7 +149,8 @@ public static class BffEndpoints
             AccessToken = accessToken,
             RefreshToken = refreshToken,
             AccessTokenExpiresAtUtc = AccessTokenExpiry.Of(accessToken, ResponseExpiry(tokens)),
-            UserId = userId
+            UserId = userId,
+            SignedInAtUtc = clock.GetUtcNow()
         };
 
         await sessionStore.SaveAsync(session, ct);
