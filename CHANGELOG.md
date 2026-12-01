@@ -34,6 +34,9 @@ All packages in this repository are versioned in lockstep (same version number).
   counts it, 503 unless it answers from the process alone; the answers in the order of their codes. The platform's own
   routes are typed: `/health` (`LivenessReport`), `/ready` (`ReadinessReport`, or its 503 problem), `/version`
   (`PlatformVersionInfo`).
+- **A refused admin route is a line of the log** (`Platform.Shared.Security`, `PlatformAdminAuthorizationHandler`): a
+  signed-in caller without the admin scope refused an admin route writes a Warning naming the route — who asked is the
+  request's own enrichment; an anonymous caller writes nothing (its 401 names no refusal of an admin).
 - **A check of the API document** (`Platform.Shared.Testing`, `ApiDocumentChecks`): `ProblemsOf(document)` names each
   operation with no success, each success that names no body (a 200 with nothing — 204 says there is none) or one of no
   named type, and each error answer that is not the platform's problem (a body with `errorCode` and `traceId`);

@@ -1,7 +1,10 @@
 using System.Security.Claims;
 using FluentAssertions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using NUnit.Framework;
 using Platform.Shared.Security;
 
@@ -10,17 +13,22 @@ namespace Platform.Shared.Tests.Security;
 /// <summary>
 /// Unit tests for the central admin authorization handler. Guards the rule that ALL
 /// "scope" claims are checked (not just the first) and both space-delimited and
-/// per-scope claim shapes are accepted.
+/// per-scope claim shapes are accepted; a signed-in caller refused an admin route leaves a Warning naming it.
 /// </summary>
 [TestFixture]
 public class PlatformAdminAuthorizationHandlerTests
 {
-    private static async Task<bool> EvaluateAsync(ClaimsPrincipal user)
+    private const string AdminRoute = "/admin/accounts";
+
+    private static async Task<(bool Granted, IReadOnlyList<FakeLogRecord> Lines)> EvaluateAsync(ClaimsPrincipal user)
     {
         var requirement = new PlatformAdminRequirement();
-        var context = new AuthorizationHandlerContext([requirement], user, resource: null);
-        await new PlatformAdminAuthorizationHandler().HandleAsync(context);
-        return context.HasSucceeded;
+        var http = new DefaultHttpContext();
+        http.Request.Path = AdminRoute;
+        var context = new AuthorizationHandlerContext([requirement], user, resource: http);
+        var logger = new FakeLogger<PlatformAdminAuthorizationHandler>();
+        await new PlatformAdminAuthorizationHandler(logger).HandleAsync(context);
+        return (context.HasSucceeded, logger.Collector.GetSnapshot());
     }
 
     private static ClaimsPrincipal UserWithScopes(params string[] scopeClaims) =>
@@ -29,8 +37,9 @@ public class PlatformAdminAuthorizationHandlerTests
     [Test]
     public async Task SpaceDelimitedScope_ContainingAdmin_Succeeds()
     {
-        var granted = await EvaluateAsync(UserWithScopes("openid profile platform.admin"));
+        var (granted, lines) = await EvaluateAsync(UserWithScopes("openid profile platform.admin"));
         granted.Should().BeTrue();
+        lines.Should().BeEmpty();
     }
 
     [Test]
@@ -38,22 +47,27 @@ public class PlatformAdminAuthorizationHandlerTests
     {
         // Regression guard: OpenIddict may emit one claim per scope — the handler must
         // scan all "scope" claims, not just the first.
-        var granted = await EvaluateAsync(UserWithScopes("openid", "profile", "platform.admin"));
+        var (granted, _) = await EvaluateAsync(UserWithScopes("openid", "profile", "platform.admin"));
         granted.Should().BeTrue();
     }
 
     [Test]
-    public async Task WithoutAdminScope_DoesNotSucceed()
+    public async Task WithoutAdminScope_DoesNotSucceed_AndWritesAWarningNamingTheRoute()
     {
-        var granted = await EvaluateAsync(UserWithScopes("openid profile"));
+        var (granted, lines) = await EvaluateAsync(UserWithScopes("openid profile"));
+
         granted.Should().BeFalse();
+        lines.Should().ContainSingle(line => line.Level == LogLevel.Warning && line.Message.Contains(AdminRoute),
+            "a signed-in caller refused an admin route is a security milestone");
     }
 
     [Test]
-    public async Task NoScopeClaims_DoesNotSucceed()
+    public async Task AnAnonymousCaller_DoesNotSucceed_AndWritesNothing()
     {
-        var granted = await EvaluateAsync(new ClaimsPrincipal(new ClaimsIdentity()));
+        var (granted, lines) = await EvaluateAsync(new ClaimsPrincipal(new ClaimsIdentity()));
+
         granted.Should().BeFalse();
+        lines.Should().BeEmpty("nobody signed in — its 401 says so, and no admin was refused");
     }
 
     [Test]
