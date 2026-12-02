@@ -16,7 +16,6 @@ internal sealed class SessionRefreshes(IServiceScopeFactory scopes)
 {
     private readonly ConcurrentDictionary<string, Lazy<Task<string?>>> _inFlight = new();
 
-    /// <summary>The refreshes running now.</summary>
     internal int InFlight => _inFlight.Count;
 
     /// <summary>The session's fresh access token, from the refresh in flight or a new one; null when the session is dead.</summary>

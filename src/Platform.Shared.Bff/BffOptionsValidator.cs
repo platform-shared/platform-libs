@@ -11,6 +11,7 @@ public sealed class BffOptionsValidator : IValidateOptions<BffOptions>
 {
     private const string Section = BffOptions.SectionName;
 
+    /// <inheritdoc/>
     public ValidateOptionsResult Validate(string? name, BffOptions options)
     {
         List<string> failures = [.. FailuresOf(options)];

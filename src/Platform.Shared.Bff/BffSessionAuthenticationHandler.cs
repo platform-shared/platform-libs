@@ -9,13 +9,12 @@ using OpenIddict.Abstractions;
 namespace Platform.Shared.Bff;
 
 /// <summary>
-/// The BFF's own authentication scheme and the default one: the secret in the session cookie finds a session in Redis
-/// (<see cref="SessionSecret"/>), and a live session becomes the request's principal — the subject (the account's id) and
-/// the <c>scope</c> claims of the session's access token, so an authorization requirement decides on the very scopes the
-/// services check. No cookie or no session → no result, so the default policy answers 401 before any endpoint or proxy
-/// route runs. A failing session store is not swallowed: it surfaces through the platform error middleware as a typed
-/// error. The loaded session rides on the request (<see cref="BffSessionHttpContextExtensions"/>), so the proxy step does
-/// not read it a second time.
+/// The BFF's own authentication scheme, its default: the secret in the session cookie finds a session in Redis
+/// (<see cref="SessionSecret"/>), and a live session becomes the request's principal — the account's id as the subject
+/// and the <c>scope</c> claims of the session's access token, so an authorization requirement decides on the very scopes
+/// the services check. No cookie or no session is no result: the default policy answers 401 before any endpoint or proxy
+/// route runs. A failing session store is not swallowed — the error answers say so. The loaded session rides on the
+/// request (<see cref="BffSessionHttpContextExtensions"/>), so the proxy step does not read it again.
 /// </summary>
 public sealed class BffSessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -25,8 +24,10 @@ public sealed class BffSessionAuthenticationHandler(
     BffApplication application)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
+    /// <summary>The scheme's name, under which <c>AddPlatformBff</c> registers it.</summary>
     public const string SchemeName = "BffSession";
 
+    /// <inheritdoc/>
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         var secret = Request.Cookies[application.SessionCookieName];

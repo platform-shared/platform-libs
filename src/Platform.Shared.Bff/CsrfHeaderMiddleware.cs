@@ -11,12 +11,18 @@ namespace Platform.Shared.Bff;
 /// </summary>
 public sealed class CsrfHeaderMiddleware(RequestDelegate next, IProblemDetailsService problemDetails)
 {
+    /// <summary>The header every <c>/api</c> request carries.</summary>
     public const string HeaderName = "X-CSRF";
+
+    /// <summary>The header's one accepted value.</summary>
     public const string HeaderValue = "1";
+
+    /// <summary>The error code of a request without the header.</summary>
     public const string ErrorCode = "Bff.CsrfHeaderMissing";
 
     private static readonly PathString ApiPath = new("/api");
 
+    /// <summary>Passes the request on, or answers it 403 when it is an <c>/api</c> request without the header.</summary>
     public async Task InvokeAsync(HttpContext context)
     {
         if (!context.Request.Path.StartsWithSegments(ApiPath)

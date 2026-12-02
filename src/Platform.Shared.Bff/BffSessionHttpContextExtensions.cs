@@ -11,6 +11,7 @@ public static class BffSessionHttpContextExtensions
     private static readonly object SessionKey = new();
     private static readonly object AccessTokenKey = new();
 
+    /// <summary>Keeps the session that authenticated the request — the authentication handler's step.</summary>
     public static void SetBffSession(this HttpContext httpContext, BffSession session)
         => httpContext.Items[SessionKey] = session;
 
@@ -18,6 +19,7 @@ public static class BffSessionHttpContextExtensions
     public static BffSession? GetBffSession(this HttpContext httpContext)
         => httpContext.Items.TryGetValue(SessionKey, out var session) ? session as BffSession : null;
 
+    /// <summary>Keeps the access token obtained for the session — the proxy step's, which the token's transform reads.</summary>
     public static void SetBffAccessToken(this HttpContext httpContext, string accessToken)
         => httpContext.Items[AccessTokenKey] = accessToken;
 

@@ -16,6 +16,11 @@ namespace Platform.Shared.Bff;
 public sealed class SessionAccessTokenMiddleware(
     RequestDelegate next, BffApplication application, IOptions<BffOptions> options, TimeProvider clock)
 {
+    /// <summary>
+    /// Passes the request on with the session's fresh access token — a capped session's connection watched until it
+    /// ends — or answers 401 for a session the identity provider ended.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">When no session authenticated the request — a pipeline built wrong.</exception>
     public async Task InvokeAsync(HttpContext context, ITokenService tokenService, ISessionStore sessionStore)
     {
         var session = context.GetBffSession()

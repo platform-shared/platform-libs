@@ -6,6 +6,7 @@ namespace Platform.Shared.Bff;
 /// </summary>
 public sealed class PlatformReleaseOptions
 {
+    /// <summary>The configuration section: <c>Platform</c>.</summary>
     public const string SectionName = "Platform";
 
     /// <summary>The platform release version (for example <c>0.4.2</c>), or what a development stack calls itself.</summary>

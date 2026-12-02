@@ -25,7 +25,7 @@ public interface ISessionStore
     /// </summary>
     Task<bool> ReplaceAsync(BffSession session, CancellationToken ct = default);
 
-    /// <summary>Deletes a session.</summary>
+    /// <summary>Deletes a session and drops it from its account's index; a session already gone is no error.</summary>
     Task DeleteAsync(BffSession session, CancellationToken ct = default);
 
     /// <summary>Deletes every session of an account (the tokens' subject); how many there were.</summary>

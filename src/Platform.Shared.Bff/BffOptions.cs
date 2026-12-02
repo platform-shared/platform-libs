@@ -7,13 +7,16 @@ namespace Platform.Shared.Bff;
 /// </summary>
 public sealed class BffOptions
 {
+    /// <summary>The configuration section: <c>Bff</c>.</summary>
     public const string SectionName = "Bff";
 
     /// <summary>The identity provider's public address (its issuer).</summary>
     public required string Authority { get; init; }
 
+    /// <summary>The BFF's client at the identity provider — the client the provider registered for this application.</summary>
     public required string ClientId { get; init; }
 
+    /// <summary>That client's secret — a secret of the deployment's environment, the very value the provider holds.</summary>
     public required string ClientSecret { get; init; }
 
     /// <summary>The BFF's own public address the identity provider sends the browser back to (<c>…/signin-oidc</c>).</summary>

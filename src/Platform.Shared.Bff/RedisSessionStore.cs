@@ -34,6 +34,7 @@ public sealed class RedisSessionStore(
 
     private string SessionPrefix => $"{application.Name}:sessions:";
 
+    /// <inheritdoc/>
     public async Task<BffSession?> GetAsync(string storeKey, CancellationToken ct = default)
     {
         var json = await redis.GetDatabase().StringGetAsync(SessionPrefix + storeKey);
@@ -47,6 +48,7 @@ public sealed class RedisSessionStore(
         return LifetimeOf(session) is null ? null : session;
     }
 
+    /// <inheritdoc/>
     public async Task<bool> RenewAsync(BffSession session, CancellationToken ct = default)
     {
         if (LifetimeOf(session) is not { } lifetime)
@@ -60,6 +62,7 @@ public sealed class RedisSessionStore(
         return renewed;
     }
 
+    /// <inheritdoc/>
     public async Task SaveAsync(BffSession session, CancellationToken ct = default)
     {
         var transaction = redis.GetDatabase().CreateTransaction();
@@ -71,10 +74,12 @@ public sealed class RedisSessionStore(
         await Task.WhenAll(written, indexed, renewed);
     }
 
+    /// <inheritdoc/>
     public async Task<bool> ReplaceAsync(BffSession session, CancellationToken ct = default) =>
         await redis.GetDatabase().StringSetAsync(
             SessionPrefix + session.StoreKey, Serialize(session), expiry: null, keepTtl: true, when: When.Exists);
 
+    /// <inheritdoc/>
     public async Task DeleteAsync(BffSession session, CancellationToken ct = default)
     {
         var transaction = redis.GetDatabase().CreateTransaction();
@@ -84,6 +89,7 @@ public sealed class RedisSessionStore(
         await Task.WhenAll(deleted, unindexed);
     }
 
+    /// <inheritdoc/>
     public async Task<int> DeleteAccountSessionsAsync(string accountId, CancellationToken ct = default)
     {
         var deleted = await redis.GetDatabase().ScriptEvaluateAsync(

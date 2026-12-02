@@ -15,10 +15,13 @@ public sealed record BffSession
     /// <summary>The access token attached to every proxied request as a Bearer token.</summary>
     public required string AccessToken { get; init; }
 
-    /// <summary>The refresh token of the silent refresh.</summary>
+    /// <summary>The refresh token the access token is renewed with; the sign-out revokes it.</summary>
     public required string RefreshToken { get; init; }
 
-    /// <summary>When the access token expires.</summary>
+    /// <summary>
+    /// When the access token expires; within <see cref="BffOptions.RefreshWindow"/> of it a proxied request renews the
+    /// token first.
+    /// </summary>
     public required DateTimeOffset AccessTokenExpiresAtUtc { get; init; }
 
     /// <summary>The signed-in account's id (the tokens' subject).</summary>

@@ -4,8 +4,8 @@ using Platform.Shared.Kernel.Primitives;
 namespace Platform.Shared.Bff;
 
 /// <summary>
-/// When an access token expires: the token response's <c>expires_in</c> when it names one — the protocol recommends it,
-/// no more — else the token's own <c>exp</c> when the token is a JWT (read, not validated: it came over the back channel).
+/// When an access token expires: the token response's <c>expires_in</c> when it names one (the protocol does not require
+/// it), else the token's own <c>exp</c> when the token is a JWT (read, not validated: it came over the back channel).
 /// Neither is the identity provider failing the protocol: an upstream failure, never a guess.
 /// </summary>
 internal static class AccessTokenExpiry

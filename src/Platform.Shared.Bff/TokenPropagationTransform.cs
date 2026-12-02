@@ -11,6 +11,8 @@ namespace Platform.Shared.Bff;
 /// </summary>
 public sealed class TokenPropagationTransform : RequestTransform
 {
+    /// <inheritdoc/>
+    /// <exception cref="InvalidOperationException">When the proxy step left no access token — a pipeline built wrong.</exception>
     public override ValueTask ApplyAsync(RequestTransformContext context)
     {
         var accessToken = context.HttpContext.GetBffAccessToken()
