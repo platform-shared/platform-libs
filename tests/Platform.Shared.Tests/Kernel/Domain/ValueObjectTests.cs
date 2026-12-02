@@ -24,6 +24,20 @@ public class ValueObjectTests
         }
     }
 
+    /// <summary>Two nulls are equal, as everywhere in .NET: <c>x == null</c> must tell an absent value.</summary>
+    [Test]
+    public void TwoNulls_ShouldBeEqual_AndAValueNoNull()
+    {
+        TestValueObject? none = null;
+        TestValueObject? alsoNone = null;
+        var value = new TestValueObject("hello", 42);
+
+        (none == alsoNone).Should().BeTrue();
+        (none != alsoNone).Should().BeFalse();
+        (value == none).Should().BeFalse();
+        (none == value).Should().BeFalse();
+    }
+
     [Test]
     public void Equal_value_objects_should_be_equal()
     {

@@ -52,7 +52,7 @@ public abstract class ValueObject : IEquatable<ValueObject>
             .Aggregate((x, y) => x ^ y);
 
     public static bool operator ==(ValueObject? left, ValueObject? right) =>
-        left is not null && right is not null && left.Equals(right);
+        left is null ? right is null : left.Equals(right);
 
     public static bool operator !=(ValueObject? left, ValueObject? right) =>
         !(left == right);

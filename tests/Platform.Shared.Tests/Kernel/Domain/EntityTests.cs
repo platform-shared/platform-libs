@@ -39,4 +39,18 @@ public class EntityTests
         var entity = new TestEntity(new TestId(GuidV7.NewGuid()));
         entity.Equals(null).Should().BeFalse();
     }
+
+    /// <summary>Two nulls are equal, as everywhere in .NET: <c>x == null</c> must tell an absent entity.</summary>
+    [Test]
+    public void TwoNulls_ShouldBeEqual_AndAnEntityNoNull()
+    {
+        TestEntity? none = null;
+        TestEntity? alsoNone = null;
+        var entity = new TestEntity(new TestId(GuidV7.NewGuid()));
+
+        (none == alsoNone).Should().BeTrue();
+        (none != alsoNone).Should().BeFalse();
+        (entity == none).Should().BeFalse();
+        (none == entity).Should().BeFalse();
+    }
 }

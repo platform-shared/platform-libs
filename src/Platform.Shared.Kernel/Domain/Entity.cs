@@ -60,7 +60,7 @@ public abstract class Entity<TId> : IEquatable<Entity<TId>>
     public override int GetHashCode() => Id.GetHashCode();
 
     public static bool operator ==(Entity<TId>? left, Entity<TId>? right) =>
-        left is not null && right is not null && left.Equals(right);
+        left is null ? right is null : left.Equals(right);
 
     public static bool operator !=(Entity<TId>? left, Entity<TId>? right) =>
         !(left == right);

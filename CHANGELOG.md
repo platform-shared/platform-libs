@@ -40,6 +40,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Fixed
 
+- **Two nulls are equal under `==`** (`Entity<TId>`, `ValueObject`): the operator answered false whenever either side
+  was null, so `x == null` was false for an absent `x` and a check for "none" silently failed; now two nulls are equal
+  and `!=` follows, as everywhere in .NET.
 - **A key the client made up is never named in a binding error** (`BindingErrors`, the HTTP error handler): past a
   dictionary in the request's body its JSON path went on with the client's own keys (`labels['made-up key']`), which the
   error answer named and the rejection's log line wrote; the field now stops at the property that holds them
