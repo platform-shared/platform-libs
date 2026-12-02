@@ -1,20 +1,20 @@
 namespace Platform.Shared.Contracts;
 
 /// <summary>
-/// Base record for all integration events published to RabbitMQ.
-/// Every event carries a mandatory envelope for idempotency, tracing, and correlation.
+/// An event a service publishes to the others through the bus. Its envelope — the four properties here — is filled by
+/// the platform as the event leaves the save that raised it; a service sets none of it.
 /// </summary>
 public abstract record IntegrationEvent
 {
-    /// <summary>Unique event identifier. Consumers use this for idempotency (deduplication).</summary>
+    /// <summary>The event's own id (a UUIDv7); a consumer that sees it again knows a redelivery.</summary>
     public Guid EventId { get; init; }
 
-    /// <summary>UTC timestamp when the domain event occurred.</summary>
+    /// <summary>When the change that raised it was saved (UTC).</summary>
     public DateTime OccurredAtUtc { get; init; }
 
-    /// <summary>W3C Trace Context identifier for distributed tracing.</summary>
+    /// <summary>The trace the change ran in — 32 lowercase hex digits, the W3C trace id; empty when it ran in none.</summary>
     public string TraceId { get; init; } = string.Empty;
 
-    /// <summary>Correlation identifier, typically the source aggregate ID.</summary>
+    /// <summary>The id of the aggregate that raised it.</summary>
     public Guid CorrelationId { get; init; }
 }
