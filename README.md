@@ -54,6 +54,11 @@ and the value, a failure the problem above. The answer is typed (`Results<NoCont
 
 An enum in a query is declared `EnumName<T>`: only a member's exact name binds, and the OpenAPI document lists the names. A rejection (4xx) is one Warning without a stack; a 5xx keeps its stack.
 
+One JSON policy on every channel — HTTP, the bus, SignalR, the cache (`PlatformJson`; `AddPlatformJson`,
+`AddPlatformJsonProtocol`): camelCase, case-insensitive reads, nulls written, an enum by its name only and a number
+only as a number — set over each framework's own defaults, so a number in quotes is a 400 `Request.InvalidJson` under
+its field and the API document types a number `integer` alone.
+
 ### The API document
 
 `AddPlatformOpenApi` generates the process's OpenAPI document (ASP.NET Core's own) and names every answer of a route:
@@ -122,13 +127,28 @@ Both read `ConnectionStrings:redis` (a missing or empty one stops the start) and
 
 `AddPlatformSecurity(configuration)` (an expired token is refused past 30 seconds, `PlatformAuthOptions.ClockSkew` — not JwtBearer's five minutes, which would double how long a revoked access gets through), `IUserContext` (`RequireUserId()` — the caller's account id from the token's subject, or a 401 when the token names none), `ClaimsPrincipal.HasScope` (the one reading of a token's scopes), `PlatformPolicies.Admin` (a signed-in caller refused an admin route leaves a Warning naming the route). Every route requires a signed-in caller unless it declares `.AllowAnonymous()`: `AddPlatformAuthorization` (which `AddPlatformSecurity` calls) sets the fallback policy, so a route that forgets its access is closed, not open; a host with a scheme of its own sets its own fallback after it. A public address — `Auth:Authority` here, a BFF's or the identity provider's own — is https, or plain http only when it is local (`localhost`, `*.localhost`, a loopback address): `PublicAddress` (Kernel) states the rule, and the address's scheme decides whether https is required, with no flag beside it.
 
+### A backend-for-frontend
+
+`AddPlatformBff(configuration, BffApplication)`, `UsePlatformBff()`, `MapPlatformBffSignIn()`, `MapPlatformBffProxy()`.
+The application's definition names its Redis prefix and its cookie and says whether it requires an admin
+(`RequiresAdmin`) and signs in anew each time (`SignsInAnewEachTime`: `/login` asks the identity provider for
+`prompt=login` and keeps the sign-in's start in its state, and `/signin-oidc` refuses an identity token whose
+`auth_time` is older — an OIDC client checks neither by itself). A session's idle time (`Bff:SessionSlidingExpiration`)
+is renewed only by a person's request — not by one the app marks as its own (`X-Background: 1`,
+`BffRequests.BackgroundHeader`), a hub's connection or a token's refresh; a cap from the sign-in
+(`Bff:SessionAbsoluteExpiration`, none by default) ends it however it is used, and with a cap a proxied connection is
+aborted once its session is gone, checked every `Bff:SessionCheckInterval`. The proxy attaches the session's access
+token — refreshed within `Bff:RefreshWindow` of its expiry, one refresh per session in flight — and never forwards the
+browser's `Cookie`, the session's secret among them. `BffAccountSessions.EndAllAsync` ends every session of an account
+at once.
+
 ### Logging
 
 `UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); a Seq sink so named needs an absolute http or https `Serilog:WriteTo:Seq:Args:serverUrl` — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning, a refusal through the `Result` it returns a Warning naming its codes; a request that throws ends there with a Debug line, as what hosts it writes the failure once (the HTTP error handler: a rejection as a Warning naming its code, a fault as an Error with its stack). The request log (`UsePlatformRequestLogging`) writes a request at Information, a slow one as a Warning, a 5xx as an Error and a probe that answers (`/health`, `/ready`) at Debug — each only at a level `Logging:LogLevel` lets through for its category, `LoggingExtensions.RequestLogCategory` (`Serilog.AspNetCore.RequestLoggingMiddleware`), as for any other: at the default of Information no probe that answers is written, and the category at Warning keeps only the slow and the failed.
 
 ### Scheduled jobs
 
-`AddPlatformScheduler(configuration).AddJob<TJob>(name)` on Quartz.NET: cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`ConnectionStrings:Default`, `qrtz_*`), clustered.
+`AddPlatformScheduler(configuration).AddJob<TJob>(name)` on Quartz.NET: the scheduler's name `Scheduler:Name` (required — a missing one stops the start, naming the key), cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`ConnectionStrings:Default`, `qrtz_*`), clustered.
 
 ### Testing
 
