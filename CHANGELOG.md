@@ -22,6 +22,10 @@ All packages in this repository are versioned in lockstep (same version number).
 - **The API document's check takes a success of any media type as a body** (`ApiDocumentChecks.ProblemsOf`): a JSON body
   must still be a named type, a body of another type (an image) is its own type; before, it read the JSON body only and
   called an image "a success that names no body".
+- **EF Core's lines of a failed command and a failed save come at Debug** (`UsePlatformNpgsql`: `CommandError`,
+  `SaveChangesFailed`): a failure is an exception the work's host writes once, with its stack — the HTTP error handler,
+  the bus, the scheduler — so EF Core's own Error lines only repeated a fault, and called a write a unique index refuses
+  (a race the platform answers as a conflict, 409) an error.
 - **Every run of a scheduled job is a trace of its own** (`AddPlatformScheduler`): Quartz's activity source, which starts
   a span around each run, is registered with OpenTelemetry — without a listener it started none, so a run's lines carried
   no trace id and an event it published began a trace unrelated to the run. It covers every job on the scheduler, a
@@ -33,6 +37,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Upgrade notes
 
+- A database failure no longer writes EF Core's `CommandError` and `SaveChangesFailed` lines at Error — the host's line
+  of the failure, with its stack, is the one to look for; a log query that counted those events counts the host's line.
 - **An API request without a client address is an error** (`AddPlatformRateLimiting`): an anonymous request to `/api`
   was counted under one key every such request shared, so they used each other's budget up; now its limit is kept per
   client network or it fails, as a lockout per network does. A host on Kestrel always has an address; a test host whose
