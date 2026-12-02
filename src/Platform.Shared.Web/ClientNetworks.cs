@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.AspNetCore.Http;
 
 namespace Platform.Shared.Web;
 
@@ -33,6 +34,17 @@ public static class ClientNetworks
             ? new IPNetwork(PrefixOf(address), IPv6PrefixLength).ToString()
             : address.ToString();
     }
+
+    /// <summary>The network of the client that sent <paramref name="http"/>'s request.</summary>
+    /// <exception cref="InvalidOperationException">
+    /// When the connection names no client address — a host without a network connection, as a test server may be: a limit
+    /// or a lock kept per client network would have nothing to count by, and one key shared by every such request would let
+    /// them use each other's budget up or lock each other out.
+    /// </exception>
+    public static string OfRequest(HttpContext http) =>
+        Of(http.Connection.RemoteIpAddress)
+        ?? throw new InvalidOperationException(
+            "The request names no client address: its limits and locks are kept per client network.");
 
     /// <summary>The address with every bit past the /64 cleared — the network's own address, as <see cref="IPNetwork"/> takes it.</summary>
     private static IPAddress PrefixOf(IPAddress address)

@@ -210,8 +210,26 @@ public class RateLimitingTests
         }
     }
 
+    /// <summary>
+    /// A request that names no client address has no network to be counted by: an error, as a lockout per client network
+    /// has it, never one budget every such request shares — they would use it up for each other (a host on Kestrel always
+    /// has an address; a test server may not).
+    /// </summary>
+    [Test]
+    public async Task ARequestWithoutAClientAddress_ShouldBeAnError_NeverABudgetItShares()
+    {
+        await using var app = BuildApp();
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        (await WriteFromAsync(client, NoAddress)).Should().Be(HttpStatusCode.InternalServerError);
+    }
+
     /// <summary>The header naming the address a test request comes from.</summary>
     private const string AddressHeader = "X-Test-Address";
+
+    /// <summary>The header's value for a request that names no address.</summary>
+    private const string NoAddress = "none";
 
     private static async Task<HttpStatusCode> WriteFromAsync(HttpClient client, string address)
     {
@@ -231,7 +249,7 @@ public class RateLimitingTests
             {
                 if (context.Request.Headers.TryGetValue(AddressHeader, out var address))
                 {
-                    context.Connection.RemoteIpAddress = IPAddress.Parse(address.ToString());
+                    context.Connection.RemoteIpAddress = address == NoAddress ? null : IPAddress.Parse(address.ToString());
                 }
 
                 return nextMiddleware(context);

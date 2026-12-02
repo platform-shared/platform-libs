@@ -11,6 +11,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- **`ClientNetworks.OfRequest(HttpContext)`**: the network of a request's client, an error when the connection names no
+  address — the one rule of every limit and lock kept per client network, which a service kept a copy of.
 - **`ApiDocumentChecks.MissingAnswers(document, expected)`** (`Platform.Shared.Testing`): the answers each operation —
   named by its method and path as the document writes them — was expected to declare and does not, one line each
   (`PUT /items/{id}: no 409`); a service's test of the refusals its domain may answer, which each service kept a copy of.
@@ -31,6 +33,10 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Upgrade notes
 
+- **An API request without a client address is an error** (`AddPlatformRateLimiting`): an anonymous request to `/api`
+  was counted under one key every such request shared, so they used each other's budget up; now its limit is kept per
+  client network or it fails, as a lockout per network does. A host on Kestrel always has an address; a test host whose
+  anonymous requests reach `/api` sets one (`AddPlatformTestRemoteAddress`), or they answer 500.
 - `ApiDocumentChecks.ProblemsOf` no longer names a success whose body is not JSON: a test that kept such a line as a
   known exception — or asserted it was there — fails until it drops it. A test's own copy of "the statuses an operation
   answers" goes for `MissingAnswers`.
