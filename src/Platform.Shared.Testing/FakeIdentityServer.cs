@@ -4,13 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Platform.Shared.Testing;
 
@@ -22,7 +16,7 @@ namespace Platform.Shared.Testing;
 /// real exchange. Tests choose how the authorization and token endpoints answer and read what reached them. It plays the authority only; the identity provider as a proxied
 /// downstream is a stand-in of its own.
 /// </summary>
-public sealed class FakeIdentityServer : IAsyncDisposable
+public sealed class FakeIdentityServer : FakeServer
 {
     public const string SignedInAccessToken = "access-signed-in";
     public const string SignedInRefreshToken = "refresh-signed-in";
@@ -33,14 +27,13 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     private const string DefaultSubject = "fake-subject";
     private static readonly TimeSpan DefaultAccessTokenLifetime = TimeSpan.FromHours(1);
 
-    private readonly WebApplication _app;
     private readonly RSA _signingKey = RSA.Create(2048);
     private readonly ConcurrentDictionary<string, AuthorizationGrant> _grants = new();
 
-    private FakeIdentityServer(WebApplication app) => _app = app;
-
-    /// <summary>The server's base address, e.g. <c>http://127.0.0.1:51234/</c>.</summary>
-    public Uri BaseAddress { get; private set; } = null!;
+    private FakeIdentityServer(WebApplication app)
+        : base(app)
+    {
+    }
 
     /// <summary>The account that signs in at the authorization endpoint (the identity token's <c>sub</c>).</summary>
     public string Subject { get; set; } = DefaultSubject;
@@ -90,22 +83,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
     /// <summary>The requests that reached the end session endpoint, in their order.</summary>
     public ConcurrentQueue<EndSessionRequest> EndSessionRequests { get; } = new();
 
-    public static async Task<FakeIdentityServer> StartAsync()
-    {
-        var builder = WebApplication.CreateSlimBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-
-        var app = builder.Build();
-        var server = new FakeIdentityServer(app);
-        server.MapEndpoints();
-
-        await app.StartAsync();
-        var address = app.Services.GetRequiredService<IServer>().Features
-            .GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
-        server.BaseAddress = new Uri(address + "/");
-        return server;
-    }
+    public static Task<FakeIdentityServer> StartAsync() => StartAsync(app => new FakeIdentityServer(app));
 
     /// <summary>Back to answering every refresh for the default account, with the default tokens and nothing recorded.</summary>
     public void Reset()
@@ -126,15 +104,15 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         _grants.Clear();
     }
 
-    public async ValueTask DisposeAsync()
+    protected override async ValueTask DisposeAsyncCore()
     {
-        await _app.DisposeAsync();
+        await base.DisposeAsyncCore();
         _signingKey.Dispose();
     }
 
-    private void MapEndpoints()
+    protected override void MapEndpoints()
     {
-        _app.MapGet("/.well-known/openid-configuration", () => Results.Json(new Dictionary<string, object>
+        App.MapGet("/.well-known/openid-configuration", () => Results.Json(new Dictionary<string, object>
         {
             ["issuer"] = BaseAddress.AbsoluteUri,
             ["authorization_endpoint"] = new Uri(BaseAddress, "connect/authorize").AbsoluteUri,
@@ -168,10 +146,10 @@ public sealed class FakeIdentityServer : IAsyncDisposable
                 }
             }
         };
-        _app.MapGet("/.well-known/jwks", () => Results.Json(jwks));
+        App.MapGet("/.well-known/jwks", () => Results.Json(jwks));
 
         // The account has already signed in: the code goes straight back to the client — or the error a test chose.
-        _app.MapGet("/connect/authorize", (HttpRequest request) =>
+        App.MapGet("/connect/authorize", (HttpRequest request) =>
         {
             var state = Uri.EscapeDataString(request.Query["state"].ToString());
             AuthorizationPrompts.Enqueue(request.Query["prompt"].ToString());
@@ -187,7 +165,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
             return Results.Redirect($"{request.Query["redirect_uri"]}?code={code}&state={state}");
         });
 
-        _app.MapPost("/connect/token", async (HttpRequest request) =>
+        App.MapPost("/connect/token", async (HttpRequest request) =>
         {
             var form = await request.ReadFormAsync();
             if (form["grant_type"] == "authorization_code")
@@ -206,7 +184,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
         });
 
         // The sign-in ends here, and the browser goes back where the client asked, with its state.
-        _app.MapGet("/connect/endsession", (HttpRequest request) =>
+        App.MapGet("/connect/endsession", (HttpRequest request) =>
         {
             var ended = new EndSessionRequest(
                 request.Query["client_id"].ToString(),
@@ -219,7 +197,7 @@ public sealed class FakeIdentityServer : IAsyncDisposable
                 : Results.Redirect($"{ended.PostLogoutRedirectUri}?state={Uri.EscapeDataString(ended.State)}");
         });
 
-        _app.MapPost("/connect/revoke", async (HttpRequest request) =>
+        App.MapPost("/connect/revoke", async (HttpRequest request) =>
         {
             var form = await request.ReadFormAsync();
             RevokedTokens.Enqueue(form["token"].ToString());

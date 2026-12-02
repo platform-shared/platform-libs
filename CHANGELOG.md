@@ -11,6 +11,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- **`FakeServer`** (`Platform.Shared.Testing`): a test's stand-in for a server on a free port of the loopback, logging
+  nothing of its own — a subclass maps its routes, `StartAsync` builds, maps, starts it and reads its address, which a
+  test's stand-ins each repeated; `FakeIdentityServer` is one.
 - **`ClientNetworks.OfRequest(HttpContext)`**: the network of a request's client, an error when the connection names no
   address — the one rule of every limit and lock kept per client network, which a service kept a copy of.
 - **`ApiDocumentChecks.MissingAnswers(document, expected)`** (`Platform.Shared.Testing`): the answers each operation —
