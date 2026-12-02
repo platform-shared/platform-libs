@@ -21,6 +21,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
+- **`GuidV7` says what its order is:** keys of a later millisecond sort later; keys made within one millisecond are in
+  no order (random bits follow the time), so a test that needs an order gives each key its own time. One of the
+  libraries' own tests relied on such an order and could fail by chance.
 - **The client factory's lines start at Warning** (`UsePlatformSerilog`): `System.Net.Http.HttpClient` wrote four lines at
   Information for every outgoing request — a BFF's to its identity provider, a service's to its email provider — the
   address among them. Unless `Logging:LogLevel` names it, it starts at Warning, as `Microsoft.AspNetCore` and

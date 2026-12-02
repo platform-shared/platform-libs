@@ -1,8 +1,9 @@
 namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
-/// UUIDv7 (RFC 9562): its first 48 bits are the Unix time in milliseconds, so a key made later sorts later and an
-/// index of keys grows at its end.
+/// UUIDv7 (RFC 9562): its first 48 bits are the Unix time in milliseconds, so a key made in a later millisecond sorts
+/// later and an index of keys grows at its end; the keys of one millisecond are in no order (random bits follow the
+/// time) — a test that needs an order gives each key its own time (<see cref="NewGuid(DateTimeOffset)"/>).
 /// </summary>
 public static class GuidV7
 {
