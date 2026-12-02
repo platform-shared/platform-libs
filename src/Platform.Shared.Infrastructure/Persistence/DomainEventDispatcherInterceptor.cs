@@ -6,21 +6,15 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Extracts domain events from aggregate roots, maps them to integration events via
-/// <see cref="IDomainEventMapper"/>, fills the mandatory envelope, and publishes them
-/// through MassTransit <see cref="IPublishEndpoint"/>.
-/// Because the MassTransit EF Bus Outbox is configured (<c>UseBusOutbox</c>), these
-/// <c>Publish</c> calls write into the OutboxMessage table within the same transaction
-/// instead of going directly to RabbitMQ. The background <c>BusOutboxDeliveryService</c>
-/// delivers them after commit.
-/// <see cref="IPublishEndpoint"/> is resolved lazily (not in the constructor) to avoid a
-/// circular dependency: the Bus Outbox's scoped publish endpoint depends on the DbContext,
-/// which in turn is configured with this interceptor.
+/// Takes the domain events the saved aggregates raised, maps each through the service's <see cref="IDomainEventMapper"/>,
+/// fills the envelope of each integration event and publishes it — into the outbox, in the save's transaction (the bus
+/// outbox), from which the bus delivers it after the commit. The publish endpoint is resolved at the save, not in the
+/// constructor: the outbox's endpoint depends on the context this interceptor is part of.
 /// </summary>
 public sealed class DomainEventDispatcherInterceptor(
     IServiceProvider serviceProvider, IDomainEventMapper mapper, TimeProvider time) : SaveChangesInterceptor
 {
-
+    /// <inheritdoc/>
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,

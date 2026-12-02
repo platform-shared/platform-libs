@@ -7,18 +7,15 @@ using Platform.Shared.Kernel.Diagnostics;
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
-/// Cross-cutting logging pipeline behavior: the entry, the exit and the duration of every MediatR request (Command/Query).
-/// Handlers keep only business-event logs. Registered before ValidationBehavior so validation short-circuits are seen too.
+/// The log of every MediatR request, so a handler writes only its business lines; it runs before the validation, so a
+/// request the validation refuses is logged too.
 /// <list type="bullet">
-/// <item>The entry is Debug. The exit of a command is Information — it is what happened in the system; the exit of a query
-/// is Debug — the request log already has a line for it under the same trace id.</item>
-/// <item>A request slower than <see cref="SlowRequestOptions.Threshold"/> is a Warning, naming the handler (a consumer has
-/// no request log, so this is where its slowness shows).</item>
-/// <item>A request refused through the <see cref="Result"/> it returns is a Warning naming its error codes: nothing else
-/// writes such a refusal.</item>
-/// <item>A request that throws ends here with a Debug line only. What hosts it writes the failure — the HTTP error handler
-/// (a rejection as one Warning, a fault as one Error with its stack), the bus (a fault with its stack), the scheduler —
-/// so a line here would be a second one of the same failure, with a second stack.</item>
+/// <item>The entry at Debug; the end of a command at Information, of a query at Debug (the request log has its line).</item>
+/// <item>Slower than <see cref="SlowRequestOptions.Threshold"/> — a Warning naming the request: a consumer has no request
+/// log, so its slowness shows only here.</item>
+/// <item>Refused through the <see cref="Result"/> it returns — a Warning naming the error codes.</item>
+/// <item>A throw — a Debug line only: the request's host (the HTTP error handler, the bus, the scheduler) writes the
+/// failure once, with its stack.</item>
 /// </list>
 /// </summary>
 public sealed class LoggingBehavior<TRequest, TResponse>(
@@ -30,6 +27,7 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
     private static readonly bool IsCommand = typeof(TRequest).GetInterfaces()
         .Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICommand<>));
 
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
@@ -77,7 +75,6 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
     }
 }
 
-/// <summary>The lines <see cref="LoggingBehavior{TRequest,TResponse}"/> writes.</summary>
 internal static partial class RequestLog
 {
     [LoggerMessage(Level = LogLevel.Debug, Message = "Handling {RequestName}")]

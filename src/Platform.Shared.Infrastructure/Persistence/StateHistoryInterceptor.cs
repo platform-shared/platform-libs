@@ -12,11 +12,13 @@ public sealed class StateHistoryInterceptor : SaveChangesInterceptor
 {
     private readonly IStateHistoryWriter? _writer;
 
+    /// <summary>The interceptor of a service with a state journal, or — <paramref name="writer"/> null — of one without.</summary>
     public StateHistoryInterceptor(IStateHistoryWriter? writer = null)
     {
         _writer = writer;
     }
 
+    /// <inheritdoc/>
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
@@ -44,8 +46,8 @@ public sealed class StateHistoryInterceptor : SaveChangesInterceptor
 }
 
 /// <summary>
-/// Service-specific hook for writing state transitions to journal tables.
-/// Each service implements this to map its IStatefulEntity types to concrete journal entities.
+/// A service's writer of its state journal: it turns a stateful entity's change into the journal row it adds, in the same
+/// save. Registered by the service; the platform's interceptor calls it.
 /// </summary>
 public interface IStateHistoryWriter
 {

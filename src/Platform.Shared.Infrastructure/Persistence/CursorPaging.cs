@@ -17,6 +17,10 @@ public sealed class ListSpec<TEntity> where TEntity : class
 {
     private readonly Dictionary<string, (LambdaExpression Key, Func<TEntity, object?> Read)> _keys = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// A list in the orders <paramref name="sorts"/> allows, its rows told apart by <paramref name="id"/>; each other
+    /// field is mapped with <see cref="SortBy{TKey}"/>.
+    /// </summary>
     public ListSpec(ListSortSpec sorts, Expression<Func<TEntity, Guid>> id)
     {
         Sorts = sorts;
@@ -25,13 +29,18 @@ public sealed class ListSpec<TEntity> where TEntity : class
         Add(ListSort.Id, id);
     }
 
+    /// <summary>The orders the list allows.</summary>
     public ListSortSpec Sorts { get; }
 
+    /// <summary>The entity's id, which closes every order.</summary>
     public Expression<Func<TEntity, Guid>> Id { get; }
 
     internal Func<TEntity, Guid> ReadId { get; }
 
-    /// <summary>Maps the declared sort field <paramref name="field"/> to the member <paramref name="key"/>.</summary>
+    /// <summary>
+    /// The entity member a declared field of <see cref="Sorts"/> sorts by. A field left unmapped fails only when a request
+    /// sorts by it — the list's test of each order finds it.
+    /// </summary>
     public ListSpec<TEntity> SortBy<TKey>(string field, Expression<Func<TEntity, TKey>> key)
     {
         Add(field, key);

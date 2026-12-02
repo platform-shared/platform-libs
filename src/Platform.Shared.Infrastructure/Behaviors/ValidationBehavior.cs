@@ -5,15 +5,15 @@ using MediatR;
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
-/// Input-validation pipeline behavior: runs every FluentValidation validator registered for the request
-/// and throws ONE <see cref="ValidationException"/> carrying all their failures — before the handler and
-/// before any persistence. The web layer turns it into a 400 problem whose <c>errors</c> name each field
-/// (camelCase path, stable code, params). A request with no validator passes straight through.
+/// Runs every FluentValidation validator registered for the request before its handler and throws one
+/// <see cref="ValidationException"/> with all their failures, which the web layer answers as a 400 naming each field
+/// (its camelCase path, code and params). A request with no validator passes straight through.
 /// </summary>
 public sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : notnull
 {
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,

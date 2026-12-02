@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Converts entity deletion into a soft delete for entities implementing ISoftDeletable.
-/// Instead of deleting the row, sets IsDeleted = true and DeletedAtUtc.
+/// Turns the removal of an <see cref="ISoftDeletable"/> entity into a change at the save: its row stays, marked deleted at
+/// the registered clock's time.
 /// </summary>
 public sealed class SoftDeleteInterceptor(TimeProvider time) : SaveChangesInterceptor
 {
+    /// <inheritdoc/>
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,

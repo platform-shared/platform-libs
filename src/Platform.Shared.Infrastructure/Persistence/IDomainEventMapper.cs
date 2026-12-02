@@ -3,22 +3,19 @@ using Platform.Shared.Contracts;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Maps a domain event to its integration event shape. Each service registers its
-/// own implementation. The returned event carries only the business payload — the
-/// envelope (EventId, OccurredAtUtc, TraceId, CorrelationId) is filled by the
-/// <see cref="DomainEventDispatcherInterceptor"/>, never by the mapper.
-/// Return <c>null</c> when a domain event has no integration counterpart.
+/// A service's map from its domain events to the integration events it publishes, registered after
+/// <c>AddPlatformInfrastructure</c>. The platform fills each event's envelope at the save; a mapper sets only its
+/// payload.
 /// </summary>
 public interface IDomainEventMapper
 {
+    /// <summary>The integration event of <paramref name="domainEvent"/>, its envelope left empty; null when it has none.</summary>
     IntegrationEvent? Map(IDomainEvent domainEvent);
 }
 
-/// <summary>
-/// No-op default mapper registered by <c>AddPlatformInfrastructure</c>. Services
-/// that publish integration events override it with their own implementation.
-/// </summary>
+/// <summary>The mapper of a service that publishes nothing: <c>AddPlatformInfrastructure</c> registers it.</summary>
 public sealed class NullDomainEventMapper : IDomainEventMapper
 {
+    /// <inheritdoc/>
     public IntegrationEvent? Map(IDomainEvent domainEvent) => null;
 }

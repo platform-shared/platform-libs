@@ -15,8 +15,7 @@ namespace Platform.Shared.Infrastructure.Scheduling;
 /// <item>a job never runs twice at once — neither on two instances nor when its run is late — while different jobs run in
 /// parallel;</item>
 /// <item>a run missed while the service was down runs once when it is back;</item>
-/// <item>every run is a trace of its own — the first step of its work, as a request or a message is — so every line it
-/// writes and every event it publishes carries one trace id;</item>
+/// <item>every run is a trace of its own, so every line it writes and every event it publishes carries one trace id;</item>
 /// <item>every run is logged: its end and its duration at Information, its start at Debug, a failure with its exception;
 /// the next run stays scheduled.</item>
 /// </list>
@@ -76,7 +75,7 @@ public static class SchedulingExtensions
     }
 }
 
-/// <summary>Adds the jobs of a service's scheduler.</summary>
+/// <summary>What <see cref="SchedulingExtensions.AddPlatformScheduler"/> returns: the service adds its jobs to it.</summary>
 public sealed class SchedulerBuilder
 {
     private readonly IQuartzBuilder _quartz;

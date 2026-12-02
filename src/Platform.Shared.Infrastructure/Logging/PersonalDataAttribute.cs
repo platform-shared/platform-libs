@@ -5,7 +5,7 @@ namespace Platform.Shared.Infrastructure.Logging;
 /// <summary>The platform's classes of data that must never reach a log line as they are.</summary>
 public static class PlatformDataClassifications
 {
-    /// <summary>The name of the platform's taxonomy.</summary>
+    /// <summary>The taxonomy of the platform's classifications (<see cref="DataClassification.TaxonomyName"/>).</summary>
     public const string TaxonomyName = "Platform";
 
     /// <summary>Data that identifies a person: an e-mail address, say.</summary>

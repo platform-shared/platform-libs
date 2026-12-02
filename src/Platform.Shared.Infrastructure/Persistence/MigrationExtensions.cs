@@ -6,9 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Platform.Shared.Infrastructure.Persistence;
 
-/// <summary>
-/// Extension methods for safe database migration with PostgreSQL advisory lock.
-/// </summary>
+/// <summary>A service's migrations at its start.</summary>
 public static class MigrationExtensions
 {
     /// <summary>
@@ -37,8 +35,7 @@ public static class MigrationExtensions
             try
             {
                 // Npgsql learns whether the history table exists by reading it (its Exists() is always true) and catches
-                // the missing table's error — after EF has logged the failed command as an Error. On an empty database,
-                // every install until the data are live, that was a false error at every start; the table made first,
+                // the missing table's error — after EF has logged the failed command as an Error. The table made first,
                 // as Migrate itself makes it, leaves that read nothing to fail on.
                 database.GetService<IHistoryRepository>().CreateIfNotExists();
                 database.Migrate();
@@ -55,8 +52,10 @@ public static class MigrationExtensions
     }
 
     /// <summary>
-    /// Convenience extension to apply migrations on app startup.
+    /// Migrates the database of <typeparamref name="TContext"/> at the app's start, as
+    /// <see cref="MigrateWithAdvisoryLock"/> does — waiting while another instance migrates.
     /// </summary>
+    /// <exception cref="InvalidOperationException">When the database is not the platform's (<see cref="PlatformDatabase"/>).</exception>
     public static IApplicationBuilder ApplyMigrations<TContext>(this IApplicationBuilder app)
         where TContext : DbContext
     {

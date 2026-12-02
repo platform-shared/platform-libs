@@ -8,6 +8,7 @@ namespace Platform.Shared.Infrastructure.Scheduling;
 /// </summary>
 public sealed class SchedulerOptions
 {
+    /// <summary>The configuration section: <c>Scheduler</c>.</summary>
     public const string SectionName = "Scheduler";
 
     /// <summary>
@@ -20,7 +21,7 @@ public sealed class SchedulerOptions
     public Dictionary<string, JobScheduleOptions> Jobs { get; init; } = [];
 }
 
-/// <summary>A job's schedule.</summary>
+/// <summary>A job's schedule, under the job's name in <c>Scheduler:Jobs</c>.</summary>
 public sealed class JobScheduleOptions
 {
     /// <summary>A Quartz cron expression, seconds first, read in UTC: <c>0 0 3 * * ?</c> is every day at 03:00 UTC.</summary>

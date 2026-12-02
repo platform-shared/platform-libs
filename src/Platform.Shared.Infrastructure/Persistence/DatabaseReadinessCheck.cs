@@ -10,6 +10,7 @@ namespace Platform.Shared.Infrastructure.Persistence;
 /// </summary>
 public sealed class DatabaseReadinessCheck(string connectionString) : IHealthCheck
 {
+    /// <inheritdoc/>
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         await ProbeQuery.ScalarAsync(connectionString, "SELECT 1", cancellationToken);
@@ -17,7 +18,7 @@ public sealed class DatabaseReadinessCheck(string connectionString) : IHealthChe
     }
 }
 
-/// <summary>Registration of the database readiness check.</summary>
+/// <summary>The readiness check of a service's database, as <c>/ready</c> names it.</summary>
 public static class DatabaseReadinessCheckExtensions
 {
     /// <summary>The name of the database readiness check in <c>/ready</c>.</summary>

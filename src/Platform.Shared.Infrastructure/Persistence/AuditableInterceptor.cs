@@ -4,13 +4,13 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Automatically sets audit fields (CreatedAtUtc, CreatedBy, UpdatedAtUtc, UpdatedBy)
-/// on entities implementing IAuditable during SaveChanges. Each is set through the entity's entry, so the save
-/// writes it even when EF does not look for changes again (a command's save looks once, before it).
+/// Stamps an <see cref="IAuditable"/> entity at each save: a new one's making and change, a changed one's change — the
+/// time by the registered clock, the caller by <see cref="ICurrentUserProvider"/>. Each is set through the entity's
+/// entry, so the save writes it even when EF does not look for changes again (a command's save looks once, before it).
 /// </summary>
 public sealed class AuditableInterceptor(ICurrentUserProvider currentUser, TimeProvider time) : SaveChangesInterceptor
 {
-
+    /// <inheritdoc/>
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,

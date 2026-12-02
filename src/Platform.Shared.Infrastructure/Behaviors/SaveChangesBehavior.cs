@@ -5,19 +5,12 @@ using Microsoft.Extensions.Logging;
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
-/// Persistence pipeline behavior: runs a command as one unit of work and calls SaveChangesAsync exactly once at
-/// its end. Guarantees that all SaveChangesInterceptors (Audit, Outbox, StateHistory, SoftDelete) fire inside
-/// that call — audit stamps, outbox messages and state-history rows are committed atomically with the business
-/// change.
-/// <list type="bullet">
-/// <item>The command runs in one database transaction: a store that saves on its own inside a handler (ASP.NET
-/// Identity's <c>UserManager</c>) commits together with the rest, or not at all if the command throws. When a
-/// transaction is already open (a consumer runs inside the transactional outbox), the command joins it and the
-/// owner of that transaction commits.</item>
-/// <item>An aggregate that raised a domain event counts as a change even if none of its fields changed: the event
-/// reaches the outbox only through SaveChangesAsync.</item>
-/// </list>
-/// Constrained to <see cref="ICommand{TResponse}"/> so queries never trigger persistence.
+/// A command as one unit of work, so a handler never saves: one database transaction around it — a store that saves by
+/// itself inside it (ASP.NET Identity's <c>UserManager</c>) commits with the rest or not at all — and one
+/// <c>SaveChangesAsync</c> at its end, in which the platform's interceptors stamp the audit fields and write the outbox
+/// and the state history. Inside a transaction already open (a consumer's, in the transactional outbox) the command
+/// joins it, and its owner commits. An aggregate that raised a domain event is saved though no field of it changed: the
+/// event reaches the outbox only through the save. Commands only.
 /// </summary>
 public sealed class SaveChangesBehavior<TRequest, TResponse>(
     DbContext dbContext,
@@ -25,6 +18,7 @@ public sealed class SaveChangesBehavior<TRequest, TResponse>(
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ICommand<TResponse>
 {
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
@@ -79,7 +73,6 @@ public sealed class SaveChangesBehavior<TRequest, TResponse>(
     }
 }
 
-/// <summary>The line <see cref="SaveChangesBehavior{TRequest,TResponse}"/> writes.</summary>
 internal static partial class PersistenceLog
 {
     [LoggerMessage(Level = LogLevel.Debug, Message = "Persisted {ChangedEntries} change(s) for {RequestName}")]

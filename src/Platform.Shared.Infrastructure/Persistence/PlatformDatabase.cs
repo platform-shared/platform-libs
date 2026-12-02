@@ -15,8 +15,13 @@ namespace Platform.Shared.Infrastructure.Persistence;
 /// </summary>
 public static class PlatformDatabase
 {
+    /// <summary>The database's encoding, as PostgreSQL names it.</summary>
     public const string Encoding = "UTF8";
+
+    /// <summary>The collation provider: PostgreSQL's own, independent of the C library.</summary>
     public const string LocaleProvider = "builtin";
+
+    /// <summary>The collation: code-point order, Unicode case.</summary>
     public const string Locale = "C.UTF-8";
 
     /// <summary>The oldest PostgreSQL with the built-in provider (<c>server_version_num</c>).</summary>

@@ -5,14 +5,10 @@ using Platform.Shared.Caching;
 namespace Platform.Shared.Infrastructure.Behaviors;
 
 /// <summary>
-/// Flushes the cache-eviction keys a command collected, once it has committed — the collectors of the request's scope:
-/// one in a service with a cache, none in one without, where the step does nothing.
-/// Registered OUTSIDE <see cref="SaveChangesBehavior{TRequest,TResponse}"/> so this
-/// post-handler step runs after SaveChanges — evicting before the commit would let a
-/// concurrent reader re-cache the stale, pre-commit value. Constrained to
-/// <see cref="ICommand{TResponse}"/> so queries never flush.
-/// Flushing is best-effort: a Redis blip must not fail a command that already committed
-/// (the stale entry expires by TTL regardless), so flush failures are logged, not thrown.
+/// Evicts the cache entries a command collected (<see cref="ICacheEvictionCollector"/>) once it has committed: it runs
+/// outside <see cref="SaveChangesBehavior{TRequest,TResponse}"/>, since an eviction before the commit would let a reader
+/// cache the old value again. Commands only; a service without a cache has no collector, and the step does nothing. A
+/// failed eviction is logged, not thrown — the command has committed, and the entry expires by its lifetime.
 /// </summary>
 public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     IEnumerable<ICacheEvictionCollector> collectors,
@@ -20,6 +16,7 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ICommand<TResponse>
 {
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
@@ -43,7 +40,6 @@ public sealed class CacheInvalidationBehavior<TRequest, TResponse>(
     }
 }
 
-/// <summary>The line <see cref="CacheInvalidationBehavior{TRequest,TResponse}"/> writes.</summary>
 internal static partial class EvictionLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "Cache eviction failed after {RequestName}; affected entries will expire by TTL")]

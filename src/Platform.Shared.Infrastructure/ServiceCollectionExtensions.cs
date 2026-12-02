@@ -10,19 +10,15 @@ using Platform.Shared.Kernel.Diagnostics;
 
 namespace Platform.Shared.Infrastructure;
 
-/// <summary>
-/// Registration helpers for Platform.Shared.Infrastructure services.
-/// </summary>
+/// <summary>The registrations of the platform's persistence and MediatR pipeline in a service.</summary>
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the standard platform interceptors as scoped: Auditable, SoftDelete,
-    /// StateHistory, plus the default no-op <see cref="IDomainEventMapper"/>.
-    /// <see cref="DomainEventDispatcherInterceptor"/> is registered by
-    /// <c>AddPlatformMassTransit</c> (it depends on MassTransit's <c>IPublishEndpoint</c>).
-    /// Interceptors are scoped because they depend on scoped services
-    /// (<c>ICurrentUserProvider</c>, <c>IPublishEndpoint</c>); registering them as
-    /// singletons would create a captive dependency.
+    /// The platform's save interceptors — audit, soft delete, state history; scoped, as they read the request's caller —
+    /// the clock they stamp by (a registered <see cref="TimeProvider"/>, else the system's) and a mapper that publishes no
+    /// event, which a service's own, registered after it, replaces. Called before
+    /// <see cref="AddPlatformDbContext{TContext}"/>; the domain events' dispatcher comes with the bus
+    /// (<c>AddPlatformMassTransit</c>).
     /// </summary>
     public static IServiceCollection AddPlatformInfrastructure(
         this IServiceCollection services)
@@ -38,16 +34,10 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the standard platform MediatR pipeline behaviors:
-    /// LoggingBehavior (entry/exit/duration of every request), ValidationBehavior (the request's
-    /// FluentValidation validators — the service registers them with <c>AddValidatorsFromAssembly</c>),
-    /// CacheInvalidationBehavior (the cache keys a command collected flushed after its commit — in a service with a cache,
-    /// whose registration adds the collector; nothing in one without), and
-    /// SaveChangesBehavior (single SaveChangesAsync at the end of a command).
-    /// Registration order matters: Logging → Validation → CacheInvalidation → SaveChanges → Handler.
-    /// Validation runs before anything else is touched, and its rejection is still logged. CacheInvalidation
-    /// sits OUTSIDE SaveChanges so it flushes keys only after the commit succeeds. SaveChangesBehavior is constrained to
-    /// <see cref="Platform.Shared.Kernel.Abstractions.ICommand{TResponse}"/> so queries never trigger persistence.
+    /// The platform's MediatR pipeline, outermost first — <see cref="LoggingBehavior{TRequest,TResponse}"/>,
+    /// <see cref="ValidationBehavior{TRequest,TResponse}"/> (the validators the service registers),
+    /// <see cref="CacheInvalidationBehavior{TRequest,TResponse}"/>, <see cref="SaveChangesBehavior{TRequest,TResponse}"/>:
+    /// the order each of them relies on — and the <c>SlowRequests</c> section.
     /// </summary>
     public static IServiceCollection AddPlatformBehaviors(this IServiceCollection services)
     {
@@ -61,14 +51,10 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Single entry point for registering a service DbContext with PostgreSQL and all
-    /// standard platform interceptors. Services must never call bare
-    /// <c>UseNpgsql</c> — this method applies the platform database configuration
-    /// (<see cref="PlatformNpgsqlExtensions.UsePlatformNpgsql(DbContextOptionsBuilder, string)"/>: snake_case names,
-    /// the migrations history table), wires Audit, SoftDelete and StateHistory
-    /// interceptors, plus the domain-event dispatcher when MassTransit is configured, and the
-    /// database's readiness check (<c>/ready</c>). The service's design-time factory applies the same
-    /// configuration, so its migrations match. The database is the one <c>ConnectionStrings:Default</c> names.
+    /// A service's context on the database <c>ConnectionStrings:Default</c> names, configured as
+    /// <see cref="PlatformNpgsqlExtensions.UsePlatformNpgsql(DbContextOptionsBuilder, string)"/> says, with the platform's
+    /// interceptors — the domain events' dispatcher too where the bus is registered — and the database's readiness check.
+    /// The service's design-time factory applies the same configuration, so its migrations match.
     /// </summary>
     /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:Default</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformDbContext<TContext>(
