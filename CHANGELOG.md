@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-02
+
+A caller's account id is read by one rule wherever the libraries need it, the slow requests' threshold is checked by one
+rule, the HTTP client factory's lines start at Warning, and a process's keys sort in the order it made them — within one
+millisecond too. Not breaking: the upgrade notes say what a caller may notice.
+
 ### Added
 
 - **`TokenSubject.Of(principal)`** (`Platform.Shared.Kernel`): the one reading of a caller's account id — its token's
@@ -977,7 +983,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...HEAD
+[1.36.0]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...v1.34.0
 [1.33.1]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...v1.33.1
