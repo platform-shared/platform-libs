@@ -6,7 +6,7 @@ namespace Platform.Shared.Storage;
 /// </summary>
 public sealed class ObjectStorageOptions
 {
-    /// <summary>The configuration section the storage settings are read from.</summary>
+    /// <summary>The configuration section: <c>ObjectStorage</c>.</summary>
     public const string SectionName = "ObjectStorage";
 
     /// <summary>The storage's address (<c>http://storage:3900</c> inside a Docker network).</summary>
@@ -15,9 +15,9 @@ public sealed class ObjectStorageOptions
     /// <summary>The region the requests are signed for: the one the storage is configured with.</summary>
     public string Region { get; set; } = string.Empty;
 
-    /// <summary>The access key.</summary>
+    /// <summary>The key's id the requests are signed with — the deployment's environment, never committed.</summary>
     public string AccessKey { get; set; } = string.Empty;
 
-    /// <summary>The secret key.</summary>
+    /// <summary>The key's secret — a secret of the deployment's environment.</summary>
     public string SecretKey { get; set; } = string.Empty;
 }

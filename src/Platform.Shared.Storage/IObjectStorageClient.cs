@@ -23,6 +23,6 @@ public interface IObjectStorageClient
     /// <summary>Removes every object whose key starts with <paramref name="prefix"/>; returns how many were removed.</summary>
     Task<int> DeletePrefixAsync(string bucket, string prefix, CancellationToken ct = default);
 
-    /// <summary>Whether an object exists.</summary>
+    /// <summary>Whether an object is stored under <paramref name="key"/> — read from its metadata, without its content.</summary>
     Task<bool> ObjectExistsAsync(string bucket, string key, CancellationToken ct = default);
 }

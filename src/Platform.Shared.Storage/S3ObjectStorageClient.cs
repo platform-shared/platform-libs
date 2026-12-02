@@ -10,6 +10,7 @@ namespace Platform.Shared.Storage;
 /// </summary>
 public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
 {
+    /// <inheritdoc/>
     public async Task EnsureBucketAsync(string bucket, CancellationToken ct = default)
     {
         try
@@ -29,6 +30,7 @@ public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
         }
     }
 
+    /// <inheritdoc/>
     public async Task PutObjectAsync(string bucket, string key, Stream content, string contentType, CancellationToken ct = default)
     {
         var request = new PutObjectRequest
@@ -41,6 +43,7 @@ public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
         await s3.PutObjectAsync(request, ct);
     }
 
+    /// <inheritdoc/>
     public async Task<StoredObject?> GetObjectAsync(string bucket, string key, CancellationToken ct = default)
     {
         try
@@ -55,9 +58,11 @@ public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
         }
     }
 
+    /// <inheritdoc/>
     public async Task DeleteObjectAsync(string bucket, string key, CancellationToken ct = default) =>
         await s3.DeleteObjectAsync(bucket, key, ct);
 
+    /// <inheritdoc/>
     public async Task<int> DeletePrefixAsync(string bucket, string prefix, CancellationToken ct = default)
     {
         var removed = 0;
@@ -80,6 +85,7 @@ public sealed class S3ObjectStorageClient(IAmazonS3 s3) : IObjectStorageClient
         return removed;
     }
 
+    /// <inheritdoc/>
     public async Task<bool> ObjectExistsAsync(string bucket, string key, CancellationToken ct = default)
     {
         try

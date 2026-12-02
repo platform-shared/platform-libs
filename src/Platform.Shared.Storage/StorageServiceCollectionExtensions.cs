@@ -6,9 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace Platform.Shared.Storage;
 
-/// <summary>
-/// Registration helpers for Platform.Shared.Storage services.
-/// </summary>
+/// <summary>The object storage of a service.</summary>
 public static class StorageServiceCollectionExtensions
 {
     /// <summary>
