@@ -50,10 +50,13 @@ public sealed class CursorPagingTests
     public async Task FirstItemsCursor_ShouldReadWhatArrivedLater_InTheListOrder()
     {
         TestLog.Arrange("the latest page of a feed; then three rows arrive");
+        // The rows that arrive are a millisecond later: ids made in one millisecond are in no order, so one of them could
+        // otherwise sort before the cursor.
         var group = Guid.CreateVersion7();
-        await AddAsync(group, 4);
+        var now = DateTimeOffset.UtcNow;
+        await AddAsync(group, 4, now);
         var latest = await ReadAsync(group, new CursorPageRequest(10));
-        var arrived = await AddAsync(group, 3);
+        var arrived = await AddAsync(group, 3, now.AddMilliseconds(1));
 
         TestLog.Act("read after the first item's cursor");
         var newer = await ReadAsync(group, new CursorPageRequest(10, After: latest.PreviousCursor));
@@ -102,10 +105,11 @@ public sealed class CursorPagingTests
         return await db.FeedItems.Where(f => f.Group == group).ToCursorPageAsync(Feed, request);
     }
 
-    private static async Task<List<FeedItem>> AddAsync(Guid group, int count)
+    private static async Task<List<FeedItem>> AddAsync(Guid group, int count, DateTimeOffset? at = null)
     {
         var items = Enumerable.Range(0, count)
-            .Select(_ => new FeedItem(Guid.CreateVersion7(), group, $"n-{Random.Shared.Next(1000):D4}"))
+            .Select(_ => new FeedItem(
+                at is { } time ? Guid.CreateVersion7(time) : Guid.CreateVersion7(), group, $"n-{Random.Shared.Next(1000):D4}"))
             .ToList();
         await using var db = TestDb.Create(IntegrationTestFixture.ConnectionString);
         db.FeedItems.AddRange(items);
