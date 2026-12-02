@@ -5,9 +5,9 @@ namespace Platform.Shared.Security;
 
 /// <summary>
 /// The caller of the current request, read from its claims: <see cref="IUserContext"/>, and the audit's
-/// <see cref="Platform.Shared.Kernel.Abstractions.ICurrentUserProvider"/>.
+/// <see cref="ICurrentUserProvider"/>.
 /// </summary>
-public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstractions.ICurrentUserProvider
+public sealed class UserContext : IUserContext, ICurrentUserProvider
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
@@ -22,12 +22,8 @@ public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstracti
     /// <inheritdoc/>
     public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 
-    // A token's subject comes under one of two names: a handler that maps inbound claims (JwtSecurityTokenHandler's
-    // default map) renames "sub" to ClaimTypes.NameIdentifier; one that does not (OpenIddict's own local validation, a
-    // JsonWebTokenHandler with the mapping off) keeps "sub". Both are read, or such a caller would have no id.
     /// <inheritdoc/>
-    public string? UserId =>
-        User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub");
+    public string? UserId => TokenSubject.Of(User);
 
     /// <summary>The error code of a caller refused by <see cref="RequireUserId"/> — the platform's code of a 401.</summary>
     public const string UnauthenticatedErrorCode = "General.Unauthorized";
@@ -43,7 +39,7 @@ public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstracti
     public string? UserName =>
         User?.FindFirstValue(ClaimTypes.Name) ?? User?.FindFirstValue("name");
 
-    string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
+    string? ICurrentUserProvider.CurrentUserId => UserId;
 
     /// <inheritdoc/>
     public bool HasScope(string scope) => User?.HasScope(scope) == true;

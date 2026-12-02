@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Client.AspNetCore;
+using Platform.Shared.Kernel.Abstractions;
 using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Security;
 
@@ -143,9 +144,7 @@ public static class BffEndpoints
             return Refused(logger, OpenIddictConstants.Errors.MissingToken);
         }
 
-        var userId = result.Principal.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? result.Principal.FindFirstValue(OpenIddictConstants.Claims.Subject)
-            ?? string.Empty;
+        var userId = TokenSubject.Of(result.Principal) ?? string.Empty;
 
         var secret = SessionSecret.Create();
         var session = new BffSession

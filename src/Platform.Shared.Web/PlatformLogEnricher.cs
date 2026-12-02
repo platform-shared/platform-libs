@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Serilog.Core;
 using Serilog.Events;
@@ -31,10 +30,7 @@ public sealed class PlatformLogEnricher : ILogEventEnricher
             logEvent.AddPropertyIfAbsent(propertyFactory.CreateProperty("SpanId", activity.SpanId.ToHexString()));
         }
 
-        var user = _httpContextAccessor.HttpContext?.User;
-        // See Platform.Shared.Security.UserContext.UserId for why both the legacy
-        // ClaimTypes URI and the raw OAuth "sub" claim must be checked.
-        var userId = user?.FindFirstValue(ClaimTypes.NameIdentifier) ?? user?.FindFirstValue("sub");
+        var userId = TokenSubject.Of(_httpContextAccessor.HttpContext?.User);
         if (!string.IsNullOrEmpty(userId))
         {
             logEvent.AddPropertyIfAbsent(propertyFactory.CreateProperty("UserId", userId));

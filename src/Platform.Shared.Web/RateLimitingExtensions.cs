@@ -60,13 +60,8 @@ public static class RateLimitingExtensions
                 }
 
                 // Partition by user id when authenticated, else by the client's network (an IPv6 client by its /64; a
-                // request naming no address is an error, never a key every such request shares). Check both the legacy
-                // ClaimTypes URI and the raw OAuth "sub" claim — see Platform.Shared.Security.UserContext.UserId for why
-                // both are needed.
-                var userId = context.User.Identity?.IsAuthenticated == true
-                    ? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                        ?? context.User.FindFirst("sub")?.Value
-                    : null;
+                // request naming no address is an error, never a key every such request shares).
+                var userId = context.User.Identity?.IsAuthenticated == true ? TokenSubject.Of(context.User) : null;
                 var key = userId ?? ClientNetworks.OfRequest(context);
 
                 return ApiRateLimit.IsWrite(method)
