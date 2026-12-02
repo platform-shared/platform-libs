@@ -5,10 +5,12 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Platform.Shared.Web;
 
-/// <summary>
-/// Immutable build/version metadata for a running service. Computed once at startup
-/// (version metadata never changes for the lifetime of a process) and served as-is.
-/// </summary>
+/// <summary>A running process's build, as <c>GET /version</c> answers it.</summary>
+/// <param name="Service">The process's name.</param>
+/// <param name="Version">Its version, the commit cut off.</param>
+/// <param name="Commit">The commit it was built from; null when its build stamped none.</param>
+/// <param name="BuildTimeUtc">When it was built — its assembly file's time; null when that cannot be read.</param>
+/// <param name="Environment">The name of the environment it runs in.</param>
 public sealed record PlatformVersionInfo(
     string Service,
     string Version,

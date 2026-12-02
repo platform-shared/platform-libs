@@ -12,29 +12,29 @@ using Platform.Shared.Kernel.Diagnostics;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Registration helpers: AddPlatformWeb registers the error pipeline (IExceptionHandler, ProblemDetails,
-/// binding failures as exceptions). UsePlatformWeb adds its middleware and maps the health checks.
+/// A platform process's web half: <see cref="AddPlatformWeb"/> registers it, <see cref="UsePlatformWeb"/> puts it in
+/// the pipeline.
 /// </summary>
 public static class WebServiceCollectionExtensions
 {
-    // Kestrel's own configuration of its limits, as its documentation names it.
     private const string KestrelLimitsSection = "Kestrel:Limits";
 
     /// <summary>
-    /// Registers standard platform web services: ProblemDetails, the ExceptionHandler and the health check
-    /// service behind <c>/ready</c> (the platform registrations — database, Redis, bus — add their checks).
+    /// The platform's web services: the error answers (<see cref="GlobalExceptionHandler"/>, problem details, a request
+    /// that cannot be bound thrown in every environment), the probes behind <c>/ready</c> (each platform registration adds
+    /// its check), a request body of at most <see cref="RequestLimits.DefaultBodyBytes"/> unless a route declares more or
+    /// <c>Kestrel:Limits</c> says otherwise, the client's address taken from the trusted proxies alone
+    /// (<see cref="TrustedProxiesOptions"/>), and the <c>SlowRequests</c> and <c>Diagnostics</c> sections.
     /// </summary>
     public static IServiceCollection AddPlatformWeb(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
 
-        // How long a request may take before the request log writes it as a Warning (UsePlatformRequestLogging).
         services.AddOptions<SlowRequestOptions>()
             .BindConfiguration(SlowRequestOptions.SectionName)
             .Validate(options => options.Threshold > TimeSpan.Zero, "SlowRequests:Threshold must be positive.")
             .ValidateOnStart();
 
-        // What the process shows of itself to a developer: the deployment's to turn on, off without it.
         services.AddOptions<DiagnosticsOptions>()
             .BindConfiguration(DiagnosticsOptions.SectionName)
             .ValidateOnStart();
@@ -43,9 +43,9 @@ public static class WebServiceCollectionExtensions
         services.AddSingleton<IExceptionHandler, GlobalExceptionHandler>();
         services.AddPlatformHealthChecks();
 
-        // Minimal APIs throw BadHttpRequestException for a request they cannot bind in EVERY environment.
-        // The framework default does so only in Development and otherwise answers an empty 400, so a
-        // malformed body would never reach GlobalExceptionHandler and its problem shape.
+        // Minimal APIs throw BadHttpRequestException for a request they cannot bind in every environment: the
+        // framework's default does so only in Development and otherwise answers an empty 400, so a malformed body
+        // would never reach GlobalExceptionHandler and its problem shape.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         // Kestrel's own default is about 28.6 MB a body - far beyond any command of the platform; a route that takes
@@ -85,7 +85,7 @@ public static class WebServiceCollectionExtensions
                 options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
             }
 
-            // Empty lists do NOT mean "trust nobody": the middleware then takes the headers from ANY caller. With no
+            // Empty lists do not mean "trust nobody": the middleware then takes the headers from any caller. With no
             // proxy configured the headers are switched off instead.
             options.ForwardedHeaders = options.KnownProxies.Count + options.KnownIPNetworks.Count > 0
                 ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
@@ -98,11 +98,10 @@ public static class WebServiceCollectionExtensions
     public const string ForwardedHeadersSection = TrustedProxiesOptions.SectionName;
 
     /// <summary>
-    /// Adds the platform error middleware and maps the probes (<c>/health</c>, <c>/ready</c>). Call it FIRST after
-    /// <c>Build()</c> — right after <c>UsePlatformRequestLogging</c>, so the request log records the final
-    /// status — and before authentication, the rate limiter and the proxy: the error middleware only
-    /// covers what runs after it, so anything earlier would fail as an empty 500 and answer a bare
-    /// 401/403/429 without a body.
+    /// The forwarded headers, the error answers and the probes (<c>/health</c>, <c>/ready</c>). Called first after
+    /// <c>Build()</c> — right after <c>UsePlatformRequestLogging</c>, so the request log records the final status — and
+    /// before authentication, the limiter and the proxy: the error answers cover only what runs after them, and anything
+    /// earlier would fail as an empty 500 or answer a bare 401, 403 or 429.
     /// </summary>
     public static WebApplication UsePlatformWeb(this WebApplication app)
     {

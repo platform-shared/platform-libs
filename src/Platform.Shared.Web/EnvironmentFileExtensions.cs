@@ -23,10 +23,9 @@ public static class EnvironmentFileExtensions
         => builder.UsePlatformEnvironmentFile(DefaultPath);
 
     /// <summary>
-    /// Reads the environment file at <paramref name="path"/>, when it exists — whatever the environment's name: a
-    /// deployment's environment is whatever its configuration holds, and one without the keys it needs stops at the first
-    /// of them, named by its settings' check. It is read once: a changed value takes a restart, as a changed secret takes
-    /// a new container. A file that is not valid JSON stops the start.
+    /// Reads the environment file at <paramref name="path"/> when it exists, in any environment: a deployment without it
+    /// stops at the first key its settings' check misses. It is read once — a changed value takes a restart; a file that
+    /// is not valid JSON stops the start.
     /// </summary>
     public static TBuilder UsePlatformEnvironmentFile<TBuilder>(this TBuilder builder, string path)
         where TBuilder : IHostApplicationBuilder

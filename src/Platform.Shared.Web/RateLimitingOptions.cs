@@ -7,7 +7,7 @@ namespace Platform.Shared.Web;
 /// </summary>
 public sealed class RateLimitingOptions
 {
-    /// <summary>The configuration section the limits are read from.</summary>
+    /// <summary>The configuration section: <c>RateLimiting</c>.</summary>
     public const string SectionName = "RateLimiting";
 
     /// <summary>Writes (POST, PUT, PATCH, DELETE) one user — or one client address when anonymous — may make per window.</summary>

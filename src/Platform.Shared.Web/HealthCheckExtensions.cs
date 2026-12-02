@@ -15,8 +15,7 @@ namespace Platform.Shared.Web;
 /// <see cref="CheckTimeout"/>, so a hung dependency cannot hang the probe. A hard dependency that fails
 /// (Unhealthy) makes the process unready; a soft one (Degraded — the broker, behind the outbox) is reported but
 /// keeps it ready. Both are anonymous: the orchestrator probes them without credentials, even where a default
-/// policy requires a user. They are not published to the outside world (the public edge routes only client
-/// paths).
+/// policy requires a user.
 /// </summary>
 public static class HealthCheckExtensions
 {

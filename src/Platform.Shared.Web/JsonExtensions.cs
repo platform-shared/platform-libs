@@ -6,19 +6,14 @@ using Platform.Shared.Kernel.Serialization;
 
 namespace Platform.Shared.Web;
 
-/// <summary>
-/// Wires the platform's single JSON policy into a service. One canonical policy is the source of
-/// truth for every channel; this is where an application configures it, centrally, in one place.
-/// </summary>
+/// <summary>The platform's JSON policy in a service — the one place an application changes it.</summary>
 public static class JsonExtensions
 {
     /// <summary>
-    /// Registers the platform JSON policy. Builds one <see cref="JsonSerializerOptions"/> from the
-    /// canonical defaults plus the optional central <paramref name="configure"/> override, registers
-    /// it as a singleton (inject it anywhere — the Redis cache, a service's own components, ...), and applies
-    /// the same policy to ASP.NET Minimal API JSON. The message bus (<c>AddPlatformMassTransit</c>) and
-    /// SignalR (<c>AddPlatformJsonProtocol</c>) pick up the SAME policy via the registered
-    /// <see cref="PlatformJsonPolicy"/>. Call once at startup, before those.
+    /// The platform's JSON policy, changed by <paramref name="configure"/> when given: one
+    /// <see cref="JsonSerializerOptions"/> registered for any component to inject (the cache, a service's own), the HTTP
+    /// endpoints' JSON, and the <see cref="PlatformJsonPolicy"/> the bus (<c>AddPlatformMassTransit</c>) and SignalR
+    /// (<see cref="AddPlatformJsonProtocol"/>) apply. Called once, before those.
     /// </summary>
     public static IServiceCollection AddPlatformJson(
         this IServiceCollection services,

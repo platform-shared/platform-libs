@@ -13,11 +13,7 @@ using Serilog.Extensions.Logging;
 
 namespace Platform.Shared.Web;
 
-/// <summary>
-/// Standard Serilog bootstrap + host configuration. Keeps Program.cs thin: services
-/// call <c>ConfigurePlatformBootstrapLogger()</c> and <c>UsePlatformSerilog()</c>
-/// instead of inlining the bootstrap logger and <c>UseSerilog</c> wiring.
-/// </summary>
+/// <summary>A platform process's logs: the logger of its start, Serilog as its logging's provider, the request log.</summary>
 public static class LoggingExtensions
 {
     /// <summary>
@@ -36,15 +32,12 @@ public static class LoggingExtensions
     public const string RequestLogCategory = "Serilog.AspNetCore.RequestLoggingMiddleware";
 
     /// <summary>
-    /// Creates the bootstrap logger (used before the host is built). Call this once
-    /// at the top of Program.cs, before <c>WebApplication.CreateBuilder</c>.
+    /// The logger of the start, before the host is built: the console alone, from Information — it catches the earliest
+    /// failures. Called once, first in Program.cs, before <c>WebApplication.CreateBuilder</c>.
     /// </summary>
     public static void ConfigurePlatformBootstrapLogger()
     {
-        // The bootstrap logger runs before the host is built: no DI, no Seq sink, no
-        // builder.Environment. It only writes to Console and captures the earliest
-        // startup failures. The application name is taken from the entry assembly
-        // (static, no DI needed).
+        // Before the host is built there is no environment to name the application: the entry assembly does.
         var applicationName = Assembly.GetEntryAssembly()?.GetName().Name ?? "unknown";
 
         Log.Logger = new LoggerConfiguration()
@@ -59,20 +52,16 @@ public static class LoggingExtensions
     }
 
     /// <summary>
-    /// Registers Serilog on the host, reading configuration and services, and masks classified data in every log line.
+    /// Serilog as the provider of the process's logging, reading the configuration and the services.
     /// <list type="bullet">
-    /// <item>A <c>[LoggerMessage]</c> parameter marked with a data classification (<c>[PersonalData]</c>, from
-    /// <c>Platform.Shared.Infrastructure</c>) reaches the logs as <see cref="MaskingRedactor.Mask"/>, in the message and
-    /// in the property alike. Only such parameters are masked: a plain <c>LogInformation("… {Email}", email)</c> is not.</item>
-    /// <item>Serilog is the provider of the Microsoft.Extensions.Logging factory, not the factory itself: only that factory
-    /// redacts — with Serilog as the factory, the redacting factory would hand Serilog nothing at all.</item>
-    /// <item>The levels are the standard <c>Logging:LogLevel</c> section's, and only its: Serilog passes every level it is
-    /// handed and decides where and how lines are written (sinks, template, enrichers). Unless the section names them, the
-    /// framework's chatty categories — <c>Microsoft.AspNetCore</c>, <c>Microsoft.EntityFrameworkCore</c> (every SQL
-    /// command at Information) — start at Warning.</item>
-    /// <item>Where the lines go is the configuration's: the logs go to Seq when it names the sink (<c>Serilog:WriteTo:Seq</c>,
-    /// a deployment's environment adds it), and then the sink's address (<see cref="SeqServerUrlKey"/>) must be an absolute
-    /// http or https one.</item>
+    /// <item>The levels are <c>Logging:LogLevel</c>'s alone; Serilog writes what it is handed (sinks, template, enrichers).
+    /// Unless the section names them, <c>Microsoft.AspNetCore</c> and <c>Microsoft.EntityFrameworkCore</c> (every SQL
+    /// command at Information) start at Warning.</item>
+    /// <item>A <c>[LoggerMessage]</c> parameter marked with a data classification (<c>[PersonalData]</c>) is written as
+    /// <see cref="MaskingRedactor.Mask"/>, in the message and the property alike; a plain parameter is not. Only the
+    /// logging factory redacts, which is why Serilog is its provider, not the factory.</item>
+    /// <item>The logs go to Seq where the configuration names the sink (<c>Serilog:WriteTo:Seq</c> — a deployment's
+    /// environment adds it), at an absolute http or https address (<see cref="SeqServerUrlKey"/>).</item>
     /// </list>
     /// </summary>
     /// <exception cref="InvalidOperationException">When the configuration names the Seq sink without an absolute http or https address.</exception>
@@ -85,9 +74,8 @@ public static class LoggingExtensions
                 $"{SeqServerUrlKey} must be the absolute http or https address of the Seq server that collects the logs, as {SeqSinkSection} names the sink.");
         }
 
-        // Builds the logger from configuration and services, freezes the bootstrap logger, and registers the
-        // diagnostic context request logging writes to. Verbose comes AFTER ReadFrom.Configuration, so a leftover
-        // Serilog:MinimumLevel cannot filter a second time what Logging:LogLevel already let through.
+        // Verbose comes after ReadFrom.Configuration, so a leftover Serilog:MinimumLevel cannot filter a second time what
+        // Logging:LogLevel already let through.
         builder.Host.UseSerilog((ctx, services, cfg) => cfg
             .ReadFrom.Configuration(ctx.Configuration)
             .ReadFrom.Services(services)
@@ -122,22 +110,18 @@ public static class LoggingExtensions
         && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>
-    /// Adds Serilog request logging (method, path, status, elapsed, client IP) with
-    /// the trace correlation properties from <see cref="PlatformLogEnricher"/>: one line per request — Information, a
-    /// Warning when it took longer than <c>SlowRequests:Threshold</c>, an Error for a 5xx or an exception; a probe of the
-    /// platform's (<c>/health</c>, <c>/ready</c>) that answers is Debug. A line is written only at a level
-    /// <c>Logging:LogLevel</c> lets through for <see cref="RequestLogCategory"/> (its own name, else the default) — at the
-    /// default of Information, no probe that answers.
-    /// Call after <c>UsePlatformSerilog</c> and before endpoint mapping.
+    /// One line per request — its method, path, status, time and the client's address: Information; slower than
+    /// <c>SlowRequests:Threshold</c>, a Warning; a 5xx or an exception, an Error; a platform probe that answers, Debug. A
+    /// line is written only at a level <c>Logging:LogLevel</c> lets through for <see cref="RequestLogCategory"/> (its own
+    /// name, else the default). Called after <c>UsePlatformSerilog</c>, before the endpoints are mapped.
     /// </summary>
     public static WebApplication UsePlatformRequestLogging(this WebApplication app)
     {
         var slow = app.Services.GetRequiredService<IOptions<SlowRequestOptions>>().Value.Threshold.TotalMilliseconds;
 
-        // The request log writes to a Serilog logger, past the logger factory whose filter is Logging:LogLevel; this one
-        // lets through only the levels the factory has on for the request log's category. The application's logger
-        // receives them, not the static one: the static Log.Logger is the application's only after a bootstrap logger
-        // was reloaded — Serilog is a provider here, not the factory that used to set it.
+        // The request log writes to a Serilog logger, past the logging factory whose filter is Logging:LogLevel; this one
+        // lets through only the levels the factory has on for the request log's category. It writes to the application's
+        // logger, not the static Log.Logger, which is the application's only after a bootstrap logger is reloaded.
         var category = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(RequestLogCategory);
         var requestLog = new LoggerConfiguration()
             .MinimumLevel.Verbose()

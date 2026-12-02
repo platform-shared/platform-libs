@@ -7,7 +7,7 @@ namespace Platform.Shared.Web;
 /// </summary>
 public sealed class TrustedProxiesOptions
 {
-    /// <summary>The configuration section the trusted proxies are read from.</summary>
+    /// <summary>The configuration section: <c>ForwardedHeaders</c>.</summary>
     public const string SectionName = "ForwardedHeaders";
 
     /// <summary>The proxies' addresses (<c>10.0.0.5</c>).</summary>

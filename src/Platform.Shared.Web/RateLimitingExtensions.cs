@@ -10,10 +10,9 @@ using Microsoft.Extensions.Options;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Rate limiting of the API. A global limiter applies a fixed window to the /api paths, keyed by the
-/// authenticated user id (the client IP for anonymous calls): writes (POST/PUT/PATCH/DELETE) and reads (GET/HEAD) each
-/// have their own limit and are counted apart, so a burst of searches never eats the writes' budget. A rejection is a
-/// 429 problem with Retry-After. Limits come from configuration, never from code.
+/// Rate limiting of the API: a fixed window on the <c>/api</c> paths, kept per signed-in account, else per client
+/// network; writes (POST, PUT, PATCH, DELETE) and reads (GET, HEAD) each have a limit of their own, counted apart, so a
+/// burst of searches never eats the writes' budget. A refusal is a 429 problem with <c>Retry-After</c>.
 /// </summary>
 public static class RateLimitingExtensions
 {
@@ -70,7 +69,6 @@ public static class RateLimitingExtensions
                     : null;
                 var key = userId ?? ClientNetworks.OfRequest(context);
 
-                // Reads and writes in partitions of their own: each budget is counted apart.
                 return ApiRateLimit.IsWrite(method)
                     ? RateLimitPartition.GetFixedWindowLimiter(
                         "write:" + key,
@@ -96,7 +94,10 @@ public static class RateLimitingExtensions
 
     private static string MustBePositive(string key) => $"{RateLimitingOptions.SectionName}:{key} must be positive.";
 
-    /// <summary>Enables the rate limiter middleware.</summary>
+    /// <summary>
+    /// The limiter in the pipeline — after authentication, which names the caller a limit is kept for, and before the
+    /// endpoints.
+    /// </summary>
     public static IApplicationBuilder UsePlatformRateLimiting(this IApplicationBuilder app)
         => app.UseRateLimiter();
 }

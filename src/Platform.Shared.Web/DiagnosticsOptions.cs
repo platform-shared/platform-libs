@@ -6,7 +6,7 @@ namespace Platform.Shared.Web;
 /// </summary>
 public sealed class DiagnosticsOptions
 {
-    /// <summary>The configuration section.</summary>
+    /// <summary>The configuration section: <c>Diagnostics</c>.</summary>
     public const string SectionName = "Diagnostics";
 
     /// <summary>The process publishes its API document (<c>/openapi/v1.json</c>) and the page that reads it, anonymous.</summary>

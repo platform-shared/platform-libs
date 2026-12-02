@@ -5,23 +5,18 @@ using Microsoft.AspNetCore.Mvc;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Single place that builds RFC 7807 ProblemDetails for every error path — the centralized
-/// <see cref="GlobalExceptionHandler"/> and the <see cref="ResultExtensions">Result→HTTP mapper</see> —
-/// so the client always sees one error shape: <c>errorCode</c> + <c>traceId</c> + optional
-/// <c>params</c> + optional <c>errors</c> (a list of <see cref="ProblemError"/>).
+/// The problem details of every error answer — the exception handler's and a <see cref="ResultExtensions">result's</see>:
+/// <c>errorCode</c>, <c>traceId</c>, and <c>params</c> and <c>errors</c> when there are any.
 /// </summary>
 internal static class PlatformProblem
 {
     /// <summary>
-    /// The W3C trace id of the current <see cref="Activity"/> — the SAME value
-    /// <see cref="PlatformLogEnricher"/> writes to logs as <c>TraceId</c> — so a traceId returned to
-    /// the client can be found directly in Seq. Falls back to the connection-level request id when no
-    /// activity is running (e.g. outside a traced request).
+    /// The W3C trace id of the current activity — the <c>TraceId</c> its log lines carry, so a client's
+    /// <c>traceId</c> is found in the log; the connection's request id when no activity runs.
     /// </summary>
     public static string TraceId(HttpContext http)
         => Activity.Current?.TraceId.ToHexString() ?? http.TraceIdentifier;
 
-    /// <summary>Maps a domain error kind to its HTTP status code.</summary>
     public static int StatusFor(DomainErrorKind kind) => kind switch
     {
         DomainErrorKind.NotFound => StatusCodes.Status404NotFound,

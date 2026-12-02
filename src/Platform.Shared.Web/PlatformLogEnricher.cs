@@ -7,21 +7,20 @@ using Serilog.Events;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Enriches every log event with distributed-tracing correlation properties:
-/// <c>TraceId</c> and <c>SpanId</c> from the current <see cref="Activity"/>, and
-/// <c>UserId</c> from the current authenticated principal (via
-/// <see cref="IHttpContextAccessor"/>). This makes a single user action traversing
-/// multiple services viewable as one coherent stream in Seq.
+/// Adds to every log event <c>TraceId</c> and <c>SpanId</c> of the current activity and <c>UserId</c>, the caller's
+/// account — so one action through several services reads as one trace in the log.
 /// </summary>
 public sealed class PlatformLogEnricher : ILogEventEnricher
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
+    /// <summary>The enricher, reading the caller from the current request.</summary>
     public PlatformLogEnricher(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
     }
 
+    /// <inheritdoc/>
     public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
     {
         var activity = Activity.Current;

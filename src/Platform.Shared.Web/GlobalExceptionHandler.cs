@@ -11,9 +11,9 @@ using Microsoft.Extensions.Options;
 namespace Platform.Shared.Web;
 
 /// <summary>
-/// Centralized exception handler. Maps known exceptions to RFC 7807 ProblemDetails responses.
-/// No try/catch in endpoints — all errors flow through this single handler.
-/// An answer carries the exception's stack only where the deployment says so (<see cref="DiagnosticsOptions.StackTraces"/>).
+/// The platform's one answer to an exception: an RFC 9457 problem (<see cref="PlatformProblemDetails"/>), as
+/// <see cref="TryHandleAsync"/> maps it. An answer carries the exception's stack only where the deployment says so
+/// (<see cref="DiagnosticsOptions.StackTraces"/>).
 /// </summary>
 public sealed class GlobalExceptionHandler(
     IOptions<DiagnosticsOptions> diagnostics,
@@ -29,7 +29,8 @@ public sealed class GlobalExceptionHandler(
     /// DbUpdateConcurrencyException→409, DomainException→its DomainErrorKind (404/403/409/422),
     /// UnauthorizedAccessException→403, UpstreamException→502, a temporarily unavailable dependency (a transient
     /// database failure, a timeout, a failure a registered <see cref="ITransientFailureClassifier"/> recognises)→503
-    /// with <c>Retry-After</c>, all others→500. A request the client aborted gets no body and logs no error.
+    /// with <c>Retry-After</c>, all others→500. A failure of ours (5xx) is logged as an Error with its stack, a refusal
+    /// (4xx) as a Warning naming its code; a request the client aborted gets no body and logs no error.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -47,9 +48,6 @@ public sealed class GlobalExceptionHandler(
 
         switch (exception)
         {
-            // FluentValidation is what the Application ValidationBehavior throws (not the
-            // DataAnnotations type) — this is the common 400 path for request validation. Each failure
-            // becomes a ProblemError: camelCase field path, stable code, placeholder params.
             case FluentValidation.ValidationException fvex:
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
                 errors = ValidationErrors.From(fvex.Errors);
@@ -58,10 +56,6 @@ public sealed class GlobalExceptionHandler(
                 statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
                 errors = ValidationErrors.From(vex.ValidationResult);
                 break;
-            // A request the framework could not bind: malformed JSON, a value of the wrong type, an unknown
-            // enum member, a missing body, an oversized body, a wrong content type. AddPlatformWeb makes
-            // Minimal APIs throw this in every environment, so it never leaves as an empty 400 (or, in
-            // Development, as a 500). The exception carries the status (400/413/415).
             case BadHttpRequestException bhex:
                 statusCode = bhex.StatusCode; title = ReasonPhrases.GetReasonPhrase(statusCode);
                 errorCode = PlatformProblem.CodeForStatus(statusCode);
@@ -71,17 +65,14 @@ public sealed class GlobalExceptionHandler(
                 errors = BindingErrors.From(
                     bhex, endpoint?.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.RequestType);
                 break;
-            // Optimistic concurrency (xmin) lost-update → 409.
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
                 statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
                 break;
-            // Two writes raced for one unique key → 409, not 500: the state the client wanted exists already (or is
-            // taken), and reading again shows it. The unique index is the guarantee; this only names the outcome.
+            // Two writes raced for one unique key: the state the client wanted exists already (or is taken), and
+            // reading again shows it — a conflict, not a failure of ours.
             case Exception when UniqueViolations.IsUniqueViolation(exception):
                 statusCode = 409; title = "Conflict"; errorCode = "General.Conflict";
                 break;
-            // A DomainException carries its own DomainErrorKind, mapped to a status in one place —
-            // the same mapping ResultExtensions uses for a typed Result/Error. No code-string parsing.
             case DomainException dex:
                 statusCode = PlatformProblem.StatusFor(dex.Kind);
                 title = dex.Message; errorCode = dex.ErrorCode; parameters = dex.Parameters;
@@ -89,8 +80,6 @@ public sealed class GlobalExceptionHandler(
             case UnauthorizedAccessException:
                 statusCode = 403; title = "Forbidden"; errorCode = "General.Forbidden";
                 break;
-            // An external dependency failed (an email provider, an object store). Only its name reaches the
-            // client; its own message, which can carry provider internals, stays in the error log below.
             case UpstreamException uex:
                 statusCode = 502; title = "Bad Gateway"; errorCode = "General.UpstreamFailure";
                 parameters = new Dictionary<string, object> { ["dependency"] = uex.Dependency };
@@ -105,8 +94,8 @@ public sealed class GlobalExceptionHandler(
                 break;
         }
 
-        // Log what happened so it is observable (not just masked in the response). A stack is for a failure of
-        // ours; a rejection (4xx) is the code working as designed, and its code and reason tell the whole story.
+        // A stack is for a failure of ours; a rejection (4xx) is the code working as designed, and its code and reason
+        // tell the whole story.
         if (statusCode >= 500)
         {
             ExceptionLog.Unhandled(logger, exception, httpContext.Request.Method, httpContext.Request.Path);
@@ -143,7 +132,6 @@ public sealed class GlobalExceptionHandler(
     }
 }
 
-/// <summary>The lines <see cref="GlobalExceptionHandler"/> writes.</summary>
 internal static partial class ExceptionLog
 {
     [LoggerMessage(Level = LogLevel.Debug, Message = "The client aborted {Method} {Path}")]
