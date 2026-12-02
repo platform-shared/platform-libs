@@ -50,6 +50,8 @@ public sealed class LogLevelTests
         {
             Log(app, "Microsoft.EntityFrameworkCore.Database.Command", "Executed a command");
             Log(app, "Microsoft.AspNetCore.Routing", "Matched an endpoint");
+            // The client factory's lines: four for each outgoing request, its address among them.
+            Log(app, "System.Net.Http.HttpClient.Default.LogicalHandler", "Sent a request");
         }
 
         var named = new CapturingSink();
@@ -58,7 +60,7 @@ public sealed class LogLevelTests
             Log(app, "Microsoft.EntityFrameworkCore.Database.Command", "Executed a command");
         }
 
-        Rendered(quiet).Should().NotContain(["Executed a command", "Matched an endpoint"]);
+        Rendered(quiet).Should().NotContain(["Executed a command", "Matched an endpoint", "Sent a request"]);
         Rendered(named).Should().Contain("Executed a command");
 
         static void Log(WebApplication app, string category, string message)

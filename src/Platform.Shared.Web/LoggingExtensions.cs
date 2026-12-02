@@ -55,8 +55,9 @@ public static class LoggingExtensions
     /// Serilog as the provider of the process's logging, reading the configuration and the services.
     /// <list type="bullet">
     /// <item>The levels are <c>Logging:LogLevel</c>'s alone; Serilog writes what it is handed (sinks, template, enrichers).
-    /// Unless the section names them, <c>Microsoft.AspNetCore</c> and <c>Microsoft.EntityFrameworkCore</c> (every SQL
-    /// command at Information) start at Warning.</item>
+    /// Unless the section names them, <c>Microsoft.AspNetCore</c>, <c>Microsoft.EntityFrameworkCore</c> (every SQL
+    /// command at Information) and <c>System.Net.Http.HttpClient</c> (four lines for each outgoing request, its address
+    /// among them) start at Warning.</item>
     /// <item>A <c>[LoggerMessage]</c> parameter marked with a data classification (<c>[PersonalData]</c>) is written as
     /// <see cref="MaskingRedactor.Mask"/>, in the message and the property alike; a plain parameter is not. Only the
     /// logging factory redacts, which is why Serilog is its provider, not the factory.</item>
@@ -103,7 +104,8 @@ public static class LoggingExtensions
     }
 
     /// <summary>The framework categories that start at Warning unless <c>Logging:LogLevel</c> names them.</summary>
-    private static readonly string[] ChattyCategories = ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore"];
+    private static readonly string[] ChattyCategories =
+        ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "System.Net.Http.HttpClient"];
 
     private static bool IsHttpAddress(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var address)
