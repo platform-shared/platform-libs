@@ -8,24 +8,17 @@ using StackExchange.Redis;
 
 namespace Platform.Shared.Caching;
 
-/// <summary>
-/// DI wiring for the platform's Redis usage. Registers one shared connection reused
-/// by every Redis consumer in the process (sessions, the distributed cache and any
-/// other key/value use), so a service never opens Redis twice.
-/// </summary>
+/// <summary>Redis in a service: one connection for every use of it in the process.</summary>
 public static class RedisCachingExtensions
 {
     /// <summary>The name of Redis's connection string, under <c>ConnectionStrings</c>.</summary>
     public const string ConnectionStringName = "redis";
 
     /// <summary>
-    /// Registers a single pooled <see cref="IConnectionMultiplexer"/>, an
-    /// <see cref="Microsoft.Extensions.Caching.Distributed.IDistributedCache"/> backed
-    /// by that same connection, the typed <see cref="IPlatformCache"/> helper, Redis's
-    /// readiness check (<c>/ready</c>) and the recognition of a Redis connection failure as temporary (a request
-    /// failing on it is answered 503). For a process that cannot serve without Redis (a BFF keeps its sessions
-    /// there): a failing Redis makes it unready. The connection string is <c>ConnectionStrings:redis</c> — the name the
-    /// local orchestration (Aspire) gives it too; a missing or empty one stops the start, naming the key.
+    /// Redis for a process that cannot serve without it (a BFF keeps its sessions there): one shared
+    /// <see cref="IConnectionMultiplexer"/>, the distributed cache and <see cref="IPlatformCache"/> on it, its readiness
+    /// check — a failing Redis makes the process unready — and a Redis connection failure answered as temporary (503).
+    /// The connection string is <c>ConnectionStrings:redis</c>, the name the local orchestration gives it too.
     /// </summary>
     /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:redis</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformRedis(this IServiceCollection services, IConfiguration configuration)

@@ -10,30 +10,19 @@ using StackExchange.Redis;
 namespace Platform.Shared.Caching;
 
 /// <summary>
-/// <see cref="IPlatformCache"/> backed by the shared Redis connection. Values are serialized with the
-/// injected platform JSON policy (the one <see cref="JsonSerializerOptions"/> registered by
-/// <c>AddPlatformJson</c>), so cached shapes match every other channel.
+/// <see cref="IPlatformCache"/> on the shared Redis connection, in the platform's JSON policy; an entry carries the shape
+/// of the type it was written as (<see cref="CacheShape"/>).
 /// <para>
-/// Each entry carries the shape of the type it was written as (<see cref="CacheShape"/>): a reader of another shape —
-/// a newer or older version of the service, on the same Redis while a deployment rolls — takes it as a miss and goes to
-/// its source, so a changed type never reads an entry of the one before, and no version is raised by hand. An entry
-/// that cannot be read is a miss too.
+/// How a read-through never puts back a value a write replaced: every write moves the key's generation on
+/// (<see cref="GenerationKey"/>, kept <see cref="GenerationLifetime"/> after the last write), a read notes the
+/// generation with its miss, and its fill caches the source's answer only while the generation is still the one it
+/// noted — one script, so nothing comes between the check and the write. The scripts touch two keys, so Redis is a
+/// single node, as the platform's is.
 /// </para>
 /// <para>
-/// A read-through never puts back a value that a write — a removal or a set of the key — replaced while it read: every
-/// write moves the key's generation on, a read notes the generation with its miss, and caches what its source answered
-/// only if the generation is still the one it noted (one script, so nothing comes between the check and the write).
-/// Without it, a reader that asked its source before a write committed would cache the old value after the write's
-/// eviction, for the whole lifetime of the entry. The generation lives under the platform's own leading segment
-/// (<see cref="GenerationKey"/>) for <see cref="GenerationLifetime"/> after the last write; the scripts touch two keys,
-/// so the Redis is a single node, as the platform's is.
-/// </para>
-/// <para>
-/// A cache never fails its caller: when Redis is down or hangs, a read is a miss (the caller goes to its source)
-/// and a write or removal is skipped, each logged. Every Redis call is bounded by <see cref="OperationTimeout"/>,
-/// and after repeated failures Redis is not called at all for <see cref="BreakDuration"/> — so a hung Redis does
-/// not make every request wait for its timeout. A cancelled caller still gets its
-/// <see cref="OperationCanceledException"/>.
+/// Every Redis call is bounded by <see cref="OperationTimeout"/>, and after repeated failures Redis is not called for
+/// <see cref="BreakDuration"/>, so a hung Redis does not make each request wait for its timeout. A cancelled caller still
+/// gets its <see cref="OperationCanceledException"/>.
 /// </para>
 /// </summary>
 public sealed class RedisPlatformCache(
@@ -53,7 +42,6 @@ public sealed class RedisPlatformCache(
     /// </summary>
     public static readonly TimeSpan GenerationLifetime = TimeSpan.FromHours(1);
 
-    // The names of a stored entry's two parts: the shape it was written in and the value.
     private const string EntryShape = "shape";
     private const string EntryValue = "value";
 
@@ -121,18 +109,21 @@ public sealed class RedisPlatformCache(
 
     private IDatabase Db => connection.GetDatabase();
 
+    /// <inheritdoc/>
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
         var stored = await RunAsync("read", key, db => db.StringGetAsync(key), RedisValue.Null, ct);
         return FromStored<T>(key, stored);
     }
 
+    /// <inheritdoc/>
     public async Task SetAsync<T>(string key, T value, TimeSpan? ttl = null, CancellationToken ct = default)
     {
         RedisValue[] arguments = [Serialize(value), Milliseconds(ttl), Milliseconds(GenerationLifetime)];
         await RunAsync("write", key, db => RunScriptAsync(db, WriteScript, key, arguments), false, ct);
     }
 
+    /// <inheritdoc/>
     public async Task<T> GetOrSetAsync<T>(
         string key,
         Func<CancellationToken, Task<T>> factory,
@@ -194,9 +185,8 @@ public sealed class RedisPlatformCache(
     private string ShapeOf<T>() => _shapes.GetOrAdd(typeof(T), type => CacheShape.Of(type, serializerOptions));
 
     /// <summary>
-    /// Reads an entry written in the shape of <typeparamref name="T"/>. An entry of another shape — written by another
-    /// version of the type, or before entries carried their shape — or one that cannot be read is a miss: the caller
-    /// goes to its source and writes the entry anew.
+    /// Reads an entry written in the shape of <typeparamref name="T"/>. An entry of another shape (another version of the
+    /// type) or one that cannot be read is a miss: the caller goes to its source and writes the entry anew.
     /// </summary>
     private bool TryRead<T>(string key, string payload, out T? value)
     {
@@ -225,6 +215,7 @@ public sealed class RedisPlatformCache(
         }
     }
 
+    /// <inheritdoc/>
     public async Task RemoveAsync(string key, CancellationToken ct = default)
     {
         RedisValue[] arguments = [Milliseconds(GenerationLifetime)];
@@ -262,7 +253,6 @@ public sealed class RedisPlatformCache(
         [property: JsonPropertyName(EntryValue)] T Value);
 }
 
-/// <summary>The lines <see cref="RedisPlatformCache"/> writes.</summary>
 internal static partial class CacheLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "Redis is unavailable; the cache is bypassed for {BreakDuration}")]

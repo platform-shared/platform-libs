@@ -12,6 +12,7 @@ public sealed class RedisReadinessCheck(IConnectionMultiplexer redis) : IHealthC
     /// <summary>The name of the Redis readiness check in <c>/ready</c>.</summary>
     public const string Name = "redis";
 
+    /// <inheritdoc/>
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
         await redis.GetDatabase().PingAsync().WaitAsync(cancellationToken);

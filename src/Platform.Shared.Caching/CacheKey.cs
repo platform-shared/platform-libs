@@ -1,12 +1,9 @@
 namespace Platform.Shared.Caching;
 
 /// <summary>
-/// Builds colon-delimited cache keys so every key in a Redis instance is consistently
-/// namespaced and collision-free. The convention is <c>{service}:{entity}:…</c> — the
-/// first segment is normally the owning service. This helper is product-agnostic: a
-/// product that shares one Redis across several products simply passes its own leading
-/// segment. Services wrap this in their own type-safe key factories (e.g. an
-/// <c>OrderCacheKeys</c> class) rather than composing raw strings at call sites.
+/// A cache key as <c>{service}:{entity}:…</c> — its first segment the owning service, so the services sharing a Redis
+/// never collide. A service wraps it in a key factory of its own (<c>OrderCacheKeys</c>) instead of writing keys at
+/// call sites.
 /// </summary>
 public static class CacheKey
 {
