@@ -8,4 +8,5 @@
   <Project Path="Sample.Application/Sample.Application.csproj" />
   <Project Path="Sample.Infrastructure/Sample.Infrastructure.csproj" />
   <Project Path="Sample.Tests/Sample.Tests.csproj" />
+  <Project Path="PublicApi/PublicApi.csproj" />
 </Solution>

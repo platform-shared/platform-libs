@@ -2,8 +2,10 @@
   <!-- The repository's own first: the platform's shared checks. -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-  <!-- Every package of the libraries carries the libraries' icon: an IDE's package manager shows it beside the name. -->
+  <!-- Every library ships as a package: its public API is described whole. Every package carries the libraries' icon:
+       an IDE's package manager shows it beside the name. -->
   <PropertyGroup>
+    <PlatformPublicApi>true</PlatformPublicApi>
     <PackageIcon>package-icon.png</PackageIcon>
   </PropertyGroup>
   <ItemGroup>

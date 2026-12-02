@@ -162,7 +162,9 @@ analyzers at their recommended set and code style in the build, every warning an
 (`BannedSymbols.txt` — code, not tests; `BannedSymbols.Layers.txt` — a project named `*.Domain` or `*.Application`); a
 check of its references (`PSB0001` a package the platform does not use, `PSB0002` a layer reaching past the dependency
 rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
-included. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
+included. A project that ships as a package says so — `<PlatformPublicApi>true</PlatformPublicApi>` — and every public
+type and member of it is then described: an undescribed one is an error (CS1591); in any other project a missing
+description is none. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
 underscores. The secret scanner's rules are `gitleaks/platform.toml` of the package (its path — the property
 `PlatformGitleaksConfig`): gitleaks runs once from the repository's root with it, and it extends the repository's own
 `.gitleaks.toml` (gitleaks' defaults and the repository's exceptions); a line holding such text on purpose ends with

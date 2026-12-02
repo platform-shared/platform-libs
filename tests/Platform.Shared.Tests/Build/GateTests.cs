@@ -20,7 +20,7 @@ public sealed partial class GateTests
     private static readonly string[] Fixtures =
     [
         "Clean", "BannedApi", "Analyzers", "References", "Leaky.Domain", "Sample.Domain", "Sample.Application",
-        "Sample.Infrastructure", "Sample.Tests",
+        "Sample.Infrastructure", "Sample.Tests", "PublicApi",
     ];
     private string _fixtures = null!;
     private string[] _errors = null!;
@@ -58,6 +58,11 @@ public sealed partial class GateTests
         _errors.Where(l => !Fixtures.Any(project => LinesOf(project).Contains(l))).Should().BeEmpty(
             "the fixtures' build stops only on the rules they break, but it wrote:{0}{1}",
             Environment.NewLine, string.Join(Environment.NewLine, _errors));
+
+    [Test]
+    public void PackagesUndescribedPublicMember_ShouldBeAnError() =>
+        // Clean has one too and builds: only a project that ships as a package describes its public API whole.
+        LinesOf("PublicApi").Should().ContainSingle().Which.Should().Contain("CS1591").And.Contain("Catalog.Undescribed");
 
     [Test]
     public void ForbiddenAndUnpinnedPackages_ShouldBeErrors()

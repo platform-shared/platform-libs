@@ -19,6 +19,9 @@ All packages in this repository are versioned in lockstep (same version number).
 - **`ApiDocumentChecks.MissingAnswers(document, expected)`** (`Platform.Shared.Testing`): the answers each operation —
   named by its method and path as the document writes them — was expected to declare and does not, one line each
   (`PUT /items/{id}: no 409`); a service's test of the refusals its domain may answer, which each service kept a copy of.
+- **A package's public API described whole** (`Platform.Shared.Build`): a project that ships as a package says so —
+  `<PlatformPublicApi>true</PlatformPublicApi>` — and an undescribed public type or member of it is then an error
+  (CS1591); in any other project a missing description stays none. Every library sets it.
 
 ### Changed
 
@@ -63,6 +66,9 @@ All packages in this repository are versioned in lockstep (same version number).
 - The bound of an auditable entity's "who" moved to the interface that defines it: `IAuditable.ActorMaxLength` (it was
   `PlatformMapping.AuditActorMaxLength`, now gone); the value is the same, 100.
 - `WebServiceCollectionExtensions.ForwardedHeadersSection` is gone: `TrustedProxiesOptions.SectionName` names the section.
+- A repository whose project ships as a package sets `<PlatformPublicApi>true</PlatformPublicApi>` in it and describes
+  its public API: the build then refuses an undescribed public type or member. A project that does not set it builds as
+  before.
 - A database failure no longer writes EF Core's `CommandError` and `SaveChangesFailed` lines at Error — the host's line
   of the failure, with its stack, is the one to look for; a log query that counted those events counts the host's line.
 - **An API request without a client address is an error** (`AddPlatformRateLimiting`): an anonymous request to `/api`
