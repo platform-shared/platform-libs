@@ -11,4 +11,13 @@ public sealed class SlowRequestOptions
 
     /// <summary>A request that takes longer is logged as a Warning. Half a second unless configured; it must be positive.</summary>
     public TimeSpan Threshold { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// Whether the settings hold: a positive <see cref="Threshold"/>. Every registration of the section checks it at start,
+    /// stopping with <see cref="ThresholdNotPositive"/> otherwise.
+    /// </summary>
+    public bool IsValid => Threshold > TimeSpan.Zero;
+
+    /// <summary>The failure a start stops with when <see cref="IsValid"/> does not hold — it names the key.</summary>
+    public const string ThresholdNotPositive = "SlowRequests:Threshold must be positive.";
 }

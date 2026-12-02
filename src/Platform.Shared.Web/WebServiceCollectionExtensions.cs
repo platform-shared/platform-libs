@@ -32,7 +32,7 @@ public static class WebServiceCollectionExtensions
 
         services.AddOptions<SlowRequestOptions>()
             .BindConfiguration(SlowRequestOptions.SectionName)
-            .Validate(options => options.Threshold > TimeSpan.Zero, "SlowRequests:Threshold must be positive.")
+            .Validate(options => options.IsValid, SlowRequestOptions.ThresholdNotPositive)
             .ValidateOnStart();
 
         services.AddOptions<DiagnosticsOptions>()
