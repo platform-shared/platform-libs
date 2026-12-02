@@ -13,6 +13,6 @@ public sealed class PlatformJsonPolicy(Action<JsonSerializerOptions> apply)
     /// <summary>The platform default policy, with no application override (a safe fallback).</summary>
     public static PlatformJsonPolicy Default { get; } = new(PlatformJson.ApplyDefaults);
 
-    /// <summary>Applies the policy to the given options instance, in place.</summary>
+    /// <summary>Applies the policy to a framework's own options (a bus's, SignalR's), in place.</summary>
     public void Apply(JsonSerializerOptions options) => apply(options);
 }

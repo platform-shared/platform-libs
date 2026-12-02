@@ -4,11 +4,9 @@ using System.Text.Json.Serialization;
 namespace Platform.Shared.Kernel.Serialization;
 
 /// <summary>
-/// The platform's single, canonical JSON policy. Every place that (de)serializes JSON — HTTP
-/// (Minimal API), the message bus (MassTransit), SignalR, the Redis cache and a service's own components —
-/// applies THIS policy, so a payload written on one channel always reads back identically on another.
-/// These settings are the DEFAULT; an application overrides them centrally, in one place, via
-/// <c>AddPlatformJson(configure)</c>. No component bakes its own ad-hoc options.
+/// The platform's JSON policy, the same on every channel — HTTP, the bus, SignalR, the cache, a service's own components
+/// — so a payload written on one reads back alike on another; an application changes it in one place,
+/// <c>AddPlatformJson(configure)</c>.
 /// </summary>
 public static class PlatformJson
 {
@@ -25,8 +23,8 @@ public static class PlatformJson
         // match the schemas generated from the C# contracts (`T | null`, required). Set explicitly
         // because the policy is stamped onto framework-owned options whose own default may differ.
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
-        // A number travels as a number only. ASP.NET's own options read one from a string too ("5"), which the bus
-        // and the cache would refuse, and which made the API document type every number "integer or string".
+        // A number travels as a number only: ASP.NET's own options also read one from a string ("5"), which the bus and
+        // the cache refuse, and the API document then types every number "integer or string".
         options.NumberHandling = JsonNumberHandling.Strict;
         // An enum travels by name only, as the responses and the OpenAPI document spell it: with numbers
         // allowed, 1 would read as a member under a spelling no contract names, and 9 as a value of none.

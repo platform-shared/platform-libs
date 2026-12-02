@@ -10,9 +10,10 @@ namespace Platform.Shared.Kernel.Primitives;
 /// <param name="dependency">A stable, non-secret name of the dependency (e.g. <c>email-provider</c>), safe
 /// to show a client.</param>
 /// <param name="message">What failed, for the log only.</param>
-/// <param name="innerException">The dependency's own error, if any.</param>
+/// <param name="innerException">The dependency's own error, for the log only.</param>
 public sealed class UpstreamException(string dependency, string message, Exception? innerException = null)
     : Exception(message, innerException)
 {
+    /// <summary>The dependency's name, which the error answer names (<c>email-provider</c>).</summary>
     public string Dependency { get; } = dependency;
 }

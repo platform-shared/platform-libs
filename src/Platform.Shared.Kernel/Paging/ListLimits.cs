@@ -1,6 +1,6 @@
 namespace Platform.Shared.Kernel.Paging;
 
-/// <summary>The bounds every list request is held to (one place, so every list answers the same way).</summary>
+/// <summary>The bounds every list request is held to.</summary>
 public static class ListLimits
 {
     /// <summary>The most items one page of a feed or a registry may carry.</summary>
@@ -25,7 +25,7 @@ public static class ListLimits
     /// </summary>
     public const int MinSearchLength = 3;
 
-    /// <summary>The longest text search (<c>q</c>).</summary>
+    /// <summary>The longest text search (<c>q</c>), in characters.</summary>
     public const int MaxSearchLength = 100;
 }
 

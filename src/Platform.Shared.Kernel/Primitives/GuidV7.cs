@@ -1,19 +1,14 @@
 namespace Platform.Shared.Kernel.Primitives;
 
 /// <summary>
-/// Centralized GUID factory. Generates UUIDv7 (RFC 9562) for all entity primary keys.
-/// UUIDv7 is timestamp-ordered (first 48 bits = Unix ms) to prevent B-tree index fragmentation in PostgreSQL.
-/// Never use Guid.NewGuid() (UUIDv4) for database keys.
+/// UUIDv7 (RFC 9562): its first 48 bits are the Unix time in milliseconds, so a key made later sorts later and an
+/// index of keys grows at its end.
 /// </summary>
 public static class GuidV7
 {
-    /// <summary>
-    /// Creates a new UUIDv7. Uses .NET 9's native Guid.CreateVersion7().
-    /// </summary>
+    /// <summary>A UUIDv7 of the current time: every entity's primary key is made by it.</summary>
     public static Guid NewGuid() => Guid.CreateVersion7();
 
-    /// <summary>
-    /// Creates a new UUIDv7 from a specific timestamp (for testing/backfill).
-    /// </summary>
+    /// <summary>A UUIDv7 of <paramref name="timestamp"/> — a key whose order a test knows.</summary>
     public static Guid NewGuid(DateTimeOffset timestamp) => Guid.CreateVersion7(timestamp);
 }

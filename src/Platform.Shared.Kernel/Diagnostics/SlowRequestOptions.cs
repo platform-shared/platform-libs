@@ -6,6 +6,7 @@ namespace Platform.Shared.Kernel.Diagnostics;
 /// </summary>
 public sealed class SlowRequestOptions
 {
+    /// <summary>The configuration section: <c>SlowRequests</c>.</summary>
     public const string SectionName = "SlowRequests";
 
     /// <summary>A request that takes longer is logged as a Warning. Half a second unless configured; it must be positive.</summary>

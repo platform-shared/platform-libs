@@ -2,7 +2,9 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Platform.Shared.Kernel.Paging;
 
-/// <summary>One field of a list's order.</summary>
+/// <summary>A field of a list's order.</summary>
+/// <param name="Name">The field as a client writes it in <c>sort</c>.</param>
+/// <param name="Descending">Whether the list runs from the greatest value down (<c>-</c> before the name).</param>
 public sealed record SortField(string Name, bool Descending);
 
 /// <summary>

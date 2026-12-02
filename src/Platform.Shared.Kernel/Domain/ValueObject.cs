@@ -1,8 +1,6 @@
 namespace Platform.Shared.Kernel.Domain;
 
-/// <summary>
-/// Base class for value objects. Value objects are immutable and compared by their attributes.
-/// </summary>
+/// <summary>A value without an identity: equal to another of its type whose equality components are equal.</summary>
 public abstract class ValueObject : IEquatable<ValueObject>
 {
     /// <summary>
@@ -11,6 +9,7 @@ public abstract class ValueObject : IEquatable<ValueObject>
     /// </summary>
     protected abstract IEnumerable<object> GetEqualityComponents();
 
+    /// <inheritdoc/>
     public bool Equals(ValueObject? other)
     {
         if (other is null)
@@ -26,6 +25,7 @@ public abstract class ValueObject : IEquatable<ValueObject>
         return GetEqualityComponents().SequenceEqual(other.GetEqualityComponents());
     }
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj)
     {
         if (obj is null)
@@ -46,14 +46,17 @@ public abstract class ValueObject : IEquatable<ValueObject>
         return Equals((ValueObject)obj);
     }
 
+    /// <inheritdoc/>
     public override int GetHashCode() =>
         GetEqualityComponents()
             .Select(x => x?.GetHashCode() ?? 0)
             .Aggregate((x, y) => x ^ y);
 
+    /// <summary>Equal as <see cref="Equals(ValueObject)"/> says; two nulls are equal.</summary>
     public static bool operator ==(ValueObject? left, ValueObject? right) =>
         left is null ? right is null : left.Equals(right);
 
+    /// <summary>Not equal as <see cref="Equals(ValueObject)"/> says; two nulls are equal.</summary>
     public static bool operator !=(ValueObject? left, ValueObject? right) =>
         !(left == right);
 }

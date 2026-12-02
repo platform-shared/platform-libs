@@ -1,19 +1,18 @@
 namespace Platform.Shared.Kernel.Primitives;
 
-/// <summary>
-/// Base exception for domain-level errors. Carries a typed error code, optional parameters for frontend
-/// localization, and a <see cref="DomainErrorKind"/> that the web layer maps to an HTTP status.
-/// Parameters use ICU MessageFormat keys (e.g. { "orderId": "guid" } → "Order {orderId} was cancelled").
-/// The message is an English developer/log fallback; the UI renders <see cref="ErrorCode"/> +
-/// <see cref="Parameters"/> through its own dictionary, so the backend stays language-agnostic.
-/// Thrown from aggregate methods when a business rule is violated.
-/// </summary>
+/// <summary>A business rule refused, thrown; its parts mean what an <see cref="Error"/>'s do.</summary>
 public class DomainException : Exception
 {
+    /// <inheritdoc cref="Error.Code"/>
     public string ErrorCode { get; }
+
+    /// <inheritdoc cref="Error.Parameters"/>
     public IReadOnlyDictionary<string, object>? Parameters { get; }
+
+    /// <inheritdoc cref="Error.Kind"/>
     public DomainErrorKind Kind { get; }
 
+    /// <summary>A refusal by its code, its English message and the parameters the client's message takes.</summary>
     public DomainException(
         string errorCode,
         string message,
@@ -26,6 +25,7 @@ public class DomainException : Exception
         Kind = kind;
     }
 
+    /// <summary>A refusal caused by another exception, which the log keeps beside it.</summary>
     public DomainException(
         string errorCode,
         string message,

@@ -12,7 +12,10 @@ namespace Platform.Shared.Kernel.Paging;
 /// </summary>
 public sealed record PageCursor(string Sort, IReadOnlyList<JsonElement> Keys, Guid Id)
 {
-    /// <summary>The cursor of the item with these sort key <paramref name="keys"/> and <paramref name="id"/>.</summary>
+    /// <summary>
+    /// The cursor at a page's boundary item: its values of the sort's fields before the id (<paramref name="keys"/>, in
+    /// the sort's order) and its <paramref name="id"/>.
+    /// </summary>
     public static PageCursor Of(ListSort sort, IReadOnlyList<object?> keys, Guid id)
         => new(sort.Signature, [.. keys.Select(key => JsonSerializer.SerializeToElement(key))], id);
 

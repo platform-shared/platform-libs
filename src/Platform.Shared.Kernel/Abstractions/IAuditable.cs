@@ -9,11 +9,13 @@ public interface IAuditable
     /// <summary>The longest "who" a row records (<see cref="CreatedBy"/>, <see cref="UpdatedBy"/>): an account's id.</summary>
     const int ActorMaxLength = 100;
 
+    /// <summary>When the row was made (UTC), by the registered clock.</summary>
     DateTime CreatedAtUtc { get; set; }
 
     /// <summary>The account that made the row; null with no caller (a consumer, a job).</summary>
     string? CreatedBy { get; set; }
 
+    /// <summary>When the row was last changed (UTC) — at its making, the same as <see cref="CreatedAtUtc"/>.</summary>
     DateTime UpdatedAtUtc { get; set; }
 
     /// <summary>The account that changed the row last; null with no caller (a consumer, a job).</summary>
