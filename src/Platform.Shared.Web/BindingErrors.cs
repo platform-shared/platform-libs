@@ -1,4 +1,9 @@
+using System.Collections;
+using System.Reflection;
+using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 
@@ -30,13 +35,19 @@ internal static class BindingErrors
     private static readonly Regex UnboundParameter = new(
         "^Failed to bind parameter \"[^\"]* (?<name>[^ \"]+)\" from \"", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-    public static IReadOnlyList<ProblemError>? From(BadHttpRequestException exception)
+    // A field path's segments: a name, an index, a key the serializer quoted (one with characters a name cannot hold).
+    private static readonly Regex Segment = new(
+        @"\[(?<index>\d+)\]|\['(?<key>(?:[^']|'')*)'\]|(?<name>[^.\[\]']+)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <param name="exception">What the framework could not bind.</param>
+    /// <param name="bodyType">The body's type the endpoint accepts, which the field path is kept within; null keeps it whole.</param>
+    public static IReadOnlyList<ProblemError>? From(BadHttpRequestException exception, Type? bodyType)
     {
         for (var inner = exception.InnerException; inner is not null; inner = inner.InnerException)
         {
             if (inner is JsonException json)
             {
-                return [new ProblemError(FieldPath(json.Path), InvalidJsonCode, InvalidJsonMessage)];
+                return [new ProblemError(Within(FieldPath(json.Path), bodyType), InvalidJsonCode, InvalidJsonMessage)];
             }
         }
 
@@ -68,4 +79,70 @@ internal static class BindingErrors
 
         return jsonPath.StartsWith('$') ? jsonPath[1..] : jsonPath;
     }
+
+    /// <summary>
+    /// A field path kept only as far as the body's type defines it: past a dictionary or a free JSON value its segments are
+    /// keys the client made up, which the error would name and the log would write, so the path stops at the property that
+    /// holds them (<c>labels['made-up key']</c> → <c>labels</c>); a segment the type does not know stops it too.
+    /// </summary>
+    public static string? Within(string? fieldPath, Type? bodyType)
+    {
+        if (fieldPath is null || bodyType is null)
+        {
+            return fieldPath;
+        }
+
+        var kept = new StringBuilder();
+        var type = bodyType;
+        foreach (Match segment in Segment.Matches(fieldPath))
+        {
+            if (HoldsKeysOfTheClients(type))
+            {
+                break;
+            }
+
+            if (segment.Groups["index"].Success)
+            {
+                if (ElementOf(type) is not { } element)
+                {
+                    break;
+                }
+
+                kept.Append(segment.Value);
+                type = element;
+                continue;
+            }
+
+            var name = segment.Groups["name"].Success ? segment.Groups["name"].Value : segment.Groups["key"].Value;
+            if (PropertyNamed(type, name) is not { } property)
+            {
+                break;
+            }
+
+            kept.Append(kept.Length == 0 ? string.Empty : ".").Append(name);
+            type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        }
+
+        return kept.Length == 0 ? null : kept.ToString();
+    }
+
+    private static bool HoldsKeysOfTheClients(Type type) =>
+        type == typeof(JsonElement) || typeof(JsonNode).IsAssignableFrom(type) || type == typeof(JsonDocument)
+        || typeof(IDictionary).IsAssignableFrom(type)
+        || type.GetInterfaces().Append(type).Any(face => face.IsGenericType
+            && (face.GetGenericTypeDefinition() == typeof(IDictionary<,>)
+                || face.GetGenericTypeDefinition() == typeof(IReadOnlyDictionary<,>)));
+
+    private static Type? ElementOf(Type type) =>
+        type.IsArray ? type.GetElementType()
+        : type == typeof(string) ? null
+        : type.GetInterfaces().Append(type)
+            .FirstOrDefault(face => face.IsGenericType && face.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+            ?.GetGenericArguments()[0];
+
+    // A property by the name the client wrote, as the platform's JSON reads it: its JsonPropertyName, else its camelCase name.
+    private static PropertyInfo? PropertyNamed(Type type, string name) =>
+        type.GetProperties(BindingFlags.Public | BindingFlags.Instance).FirstOrDefault(property => string.Equals(
+            property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? JsonNamingPolicy.CamelCase.ConvertName(property.Name),
+            name, StringComparison.OrdinalIgnoreCase));
 }

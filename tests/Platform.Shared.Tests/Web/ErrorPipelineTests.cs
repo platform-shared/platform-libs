@@ -161,6 +161,20 @@ public class ErrorPipelineTests
         error.GetProperty("message").GetString().Should().NotContain("System.", "server type names never leak");
     }
 
+    /// <summary>
+    /// Past a dictionary or a free JSON value the path's segments are keys the client made up, which the error would name
+    /// and the log would write: the field stops at the property that holds them.
+    /// </summary>
+    [TestCase("""{"count":1,"kind":"Alpha","labels":{"made-up key":"x"}}""", "labels")]
+    [TestCase("""{"count":1,"kind":"Alpha","extra":{"made-up key":1,"other":[1,}}""", "extra")]
+    public async Task AKeyTheClientMadeUp_ShouldNeverBeNamed_TheFieldStoppingAtItsProperty(string json, string field)
+    {
+        var (response, body) = await SendAsync(Request("POST", "/typed", json));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        body.GetProperty("errors").EnumerateArray().Single().GetProperty("field").GetString().Should().Be(field);
+    }
+
     [Test]
     public async Task MissingBody_ShouldReturn400Problem()
     {
@@ -251,7 +265,9 @@ public class ErrorPipelineTests
 
     public sealed record SampleItem(int Row);
 
-    public sealed record TypedRequest(int Count, SampleKind Kind, IReadOnlyList<SampleItem>? Items);
+    public sealed record TypedRequest(
+        int Count, SampleKind Kind, IReadOnlyList<SampleItem>? Items,
+        IReadOnlyDictionary<string, int>? Labels = null, JsonElement? Extra = null);
 
     /// <summary>An authentication scheme that never finds credentials — every protected call is challenged.</summary>
     private sealed class NoCredentialsHandler(

@@ -65,7 +65,11 @@ public sealed class GlobalExceptionHandler(
             case BadHttpRequestException bhex:
                 statusCode = bhex.StatusCode; title = ReasonPhrases.GetReasonPhrase(statusCode);
                 errorCode = PlatformProblem.CodeForStatus(statusCode);
-                errors = BindingErrors.From(bhex);
+                // The endpoint the failure came from: the exception handler clears the request's own before it runs.
+                var endpoint = httpContext.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Endpoint
+                    ?? httpContext.GetEndpoint();
+                errors = BindingErrors.From(
+                    bhex, endpoint?.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.RequestType);
                 break;
             // Optimistic concurrency (xmin) lost-update → 409.
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:

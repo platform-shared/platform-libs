@@ -35,6 +35,13 @@ All packages in this repository are versioned in lockstep (same version number).
   (`JobLoggingMiddleware`) that wraps each run inside its span — a listener is told of a run outside it — so they carry
   the run's trace too.
 
+### Fixed
+
+- **A key the client made up is never named in a binding error** (`BindingErrors`, the HTTP error handler): past a
+  dictionary in the request's body its JSON path went on with the client's own keys (`labels['made-up key']`), which the
+  error answer named and the rejection's log line wrote; the field now stops at the property that holds them
+  (`labels`), the body's type read from the endpoint the failure came from. A free JSON value already stopped there.
+
 ### Upgrade notes
 
 - A database failure no longer writes EF Core's `CommandError` and `SaveChangesFailed` lines at Error — the host's line
