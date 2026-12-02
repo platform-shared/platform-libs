@@ -15,14 +15,16 @@ namespace Platform.Shared.Testing;
 /// </summary>
 public abstract class FakeServer : IAsyncDisposable
 {
+    /// <summary>A server on <paramref name="app"/>, which <see cref="StartAsync{TServer}"/> builds and hands over.</summary>
     protected FakeServer(WebApplication app) => App = app;
 
     /// <summary>The server's base address, e.g. <c>http://127.0.0.1:51234/</c>.</summary>
     public Uri BaseAddress { get; private set; } = null!;
 
-    /// <summary>The app the routes are mapped on.</summary>
+    /// <summary>The server's app — not started yet when <see cref="MapEndpoints"/> maps the routes on it.</summary>
     protected WebApplication App { get; }
 
+    /// <summary>Stops the server and releases what it holds (<see cref="DisposeAsyncCore"/>).</summary>
     public async ValueTask DisposeAsync()
     {
         await DisposeAsyncCore();

@@ -10,10 +10,13 @@ namespace Platform.Shared.Testing;
 /// </summary>
 public static class TestLog
 {
+    /// <summary>A step that sets the test up: <c>[Arrange] {step}</c>.</summary>
     public static void Arrange(string step) => Write("Arrange", step);
 
+    /// <summary>The step the test is about: <c>[Act] {step}</c>.</summary>
     public static void Act(string step) => Write("Act", step);
 
+    /// <summary>A step that checks the outcome: <c>[Assert] {step}</c>.</summary>
     public static void Assert(string step) => Write("Assert", step);
 
     private static void Write(string phase, string step) => TestContext.Out.WriteLine($"[{phase}] {step}");

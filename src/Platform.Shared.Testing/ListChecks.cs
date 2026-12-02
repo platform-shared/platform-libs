@@ -8,21 +8,17 @@ namespace Platform.Shared.Testing;
 
 /// <summary>
 /// The shared checks of a list a service's list test runs on a real PostgreSQL: that each filter and sort of its
-/// whitelist can be served by an index, and that walking a feed by cursor reads every row once. What they cannot
-/// prove — selectivity and cost at production volume — is monitoring's job.
+/// whitelist can be served by an index, and that walking a feed by cursor reads every row once.
 /// </summary>
 public static class ListChecks
 {
     /// <summary>
-    /// The query can be served by an index: with sequential scans switched off for this probe (on a tiny test table
-    /// the planner would always scan), <c>EXPLAIN</c> of its SQL names no <c>Seq Scan</c> on <paramref name="table"/>.
-    /// Raw SQL because EF Core has no form for <c>EXPLAIN</c>; the query itself is the one the service runs.
-    /// With <paramref name="index"/> the plan must also read that index (<see cref="PlanUsesIndex"/>): "no
-    /// <c>Seq Scan</c>" alone passes another index than the one the list is meant for — the full one where a partial
-    /// index should serve. Which of several indexes the planner picks depends on the table's statistics: on a table
-    /// of a few rows any index is cheapest, so a test that names the index gives the table a realistic volume first,
-    /// vacuumed and analyzed as autovacuum keeps a live one (a GIN index holds new rows in a pending list until a
-    /// vacuum, and its cost looks high meanwhile). Returns the plan.
+    /// The query can be served by an index: with sequential scans off for the probe (on a tiny table the planner would
+    /// always scan), <c>EXPLAIN</c> of the very SQL the service runs names no <c>Seq Scan</c> on <paramref name="table"/>.
+    /// With <paramref name="index"/> the plan must read that index too (<see cref="PlanUsesIndex"/>): "no Seq Scan" alone
+    /// passes another index — the full one where a partial one should serve. Which index the planner picks depends on the
+    /// table's statistics, so a test that names the index gives the table a realistic volume first, vacuumed and analyzed
+    /// (a GIN index holds new rows in a pending list until a vacuum, and looks costly meanwhile). Returns the plan.
     /// </summary>
     public static async Task<string> AssertIndexedAsync<T>(DbContext db, IQueryable<T> query, string table, string? index = null)
     {

@@ -20,7 +20,6 @@ public static class ApiDocumentChecks
     private const string ProblemJson = "application/problem+json";
     private const string SchemaReferencePrefix = "#/components/schemas/";
 
-    // The members by which a body is the platform's problem.
     private static readonly string[] ProblemMembers = ["errorCode", "traceId"];
 
     /// <summary>The API document of a started host, from <see cref="Path"/>.</summary>
@@ -74,7 +73,6 @@ public static class ApiDocumentChecks
             .Select(status => $"{operation.Key}: no {status}"))];
     }
 
-    // The statuses an operation answers, found by its method and path.
     private static IEnumerable<string> AnswersOf(JsonElement paths, string operation)
     {
         var separator = operation.IndexOf(' ', StringComparison.Ordinal);
@@ -100,7 +98,6 @@ public static class ApiDocumentChecks
                 : "not the platform's problem";
         }
 
-        // A body promised by a success, or none, as 204 and a redirect say.
         if (status is 204 or >= 300)
         {
             return null;

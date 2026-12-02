@@ -37,7 +37,7 @@ public static class RouteAccess
             .OrderBy(entry => entry.Route, StringComparer.Ordinal)];
 }
 
-/// <summary>A route and the access it declares.</summary>
+/// <summary>One route of a started host, as <c>RouteAccess.Of</c> lists it.</summary>
 /// <param name="Route">The method and the route's pattern as it was mapped: <c>GET /orders/{id:guid}</c>.</param>
 /// <param name="Anonymous">The route allows anonymous callers — anyone may call it.</param>
 /// <param name="Policies">The authorization policies it names; none — the host's default or fallback policy decides.</param>

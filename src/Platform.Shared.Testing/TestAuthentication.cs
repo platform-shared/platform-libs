@@ -13,6 +13,7 @@ namespace Platform.Shared.Testing;
 /// </summary>
 public static class TestAuthentication
 {
+    /// <summary>The scheme's name, the default one of a test host that adds it.</summary>
     public const string SchemeName = "Test";
 
     private const string SubjectHeader = "X-Test-Sub";

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 
 namespace Platform.Shared.Testing;
 
-/// <summary>The start of a service's test host.</summary>
+/// <summary>A service's test host, set up as every service's is.</summary>
 public static class TestHostExtensions
 {
     /// <summary>The identity provider of a service's test host: a local address that is never called.</summary>
@@ -30,7 +30,6 @@ public static class TestHostExtensions
         // name, so plain http is allowed; nothing calls it — a test signs in by request header.
         builder.UseSetting("Auth:Authority", IdentityProviderAddress);
 
-        // The document every route's answers are checked against.
         builder.UseSetting("Diagnostics:ApiDocument", "true");
 
         // With no broker to reach, the bus's connection retries are expected noise.

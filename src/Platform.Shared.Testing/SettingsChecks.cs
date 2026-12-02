@@ -6,10 +6,10 @@ namespace Platform.Shared.Testing;
 public static class SettingsChecks
 {
     /// <summary>
-    /// The keys of a settings file (a service's <c>appsettings.json</c>) that the product's behaviour does not cover, in
-    /// order: whatever is not behaviour is the environment — an address, a connection string, a secret — which belongs to
-    /// the deployment's environment file, never to the repository. A key is covered when <paramref name="behaviour"/> names
-    /// it or a section above it (<c>Messaging</c> covers <c>Messaging:Retry:Intervals:0</c>).
+    /// The keys of a settings file (a service's <c>appsettings.json</c>) the product's behaviour does not cover, in order —
+    /// the environment's (an address, a connection string, a secret), which belong to the deployment's environment file. A
+    /// key is covered when <paramref name="behaviour"/> names it or a section above it (<c>Messaging</c> covers
+    /// <c>Messaging:Retry:Intervals:0</c>).
     /// </summary>
     public static IReadOnlyList<string> EnvironmentKeysIn(string settingsFile, params string[] behaviour)
     {

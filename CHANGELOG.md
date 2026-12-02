@@ -37,6 +37,9 @@ All packages in this repository are versioned in lockstep (same version number).
   ran did not show at all; its start stays at Debug, a failure at Error. The lines come from a job execution middleware
   (`JobLoggingMiddleware`) that wraps each run inside its span — a listener is told of a run outside it — so they carry
   the run's trace too.
+- **Every public type and member of the libraries is described** — what it is for, how it is used, and what its signature
+  does not say (what it throws, what null means, a unit) — in the documentation file each package carries, which an IDE
+  shows; a description that only repeated a name now says what it means, a long one is cut to its facts.
 
 ### Fixed
 
@@ -47,6 +50,8 @@ All packages in this repository are versioned in lockstep (same version number).
   dictionary in the request's body its JSON path went on with the client's own keys (`labels['made-up key']`), which the
   error answer named and the rejection's log line wrote; the field now stops at the property that holds them
   (`labels`), the body's type read from the endpoint the failure came from. A free JSON value already stopped there.
+- **`ISoftDeletable` no longer promises a query filter**: its description said the platform hides a removed row from
+  reads, which the platform never did — the filter is the service's own, in its mapping, as it always was.
 
 ### Upgrade notes
 

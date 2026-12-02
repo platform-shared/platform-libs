@@ -12,6 +12,10 @@ namespace Platform.Shared.Testing;
 /// </summary>
 public static class TestRemoteAddress
 {
+    /// <summary>
+    /// Every request of the test host from <paramref name="address"/> — needed by a host whose anonymous requests reach
+    /// <c>/api</c>, whose limits are kept per client network.
+    /// </summary>
     public static IServiceCollection AddPlatformTestRemoteAddress(this IServiceCollection services, IPAddress address) =>
         services.AddSingleton<IStartupFilter>(new FromAddress(address));
 

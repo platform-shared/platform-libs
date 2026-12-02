@@ -17,6 +17,7 @@ public sealed class TestObjectStorage(IContainer container) : IAsyncDisposable
     /// <summary>The test key: Garage wants an id of "GK" and 32 hex digits, a secret of 64 hex digits.</summary>
     public const string AccessKey = "GK00000000000000000000000000000001";
 
+    /// <summary>The test key's secret.</summary>
     public const string SecretKey = "0000000000000000000000000000000000000000000000000000000000000001";
 
     private const int S3Port = 3900;
@@ -60,5 +61,6 @@ public sealed class TestObjectStorage(IContainer container) : IAsyncDisposable
         .UseSetting("ObjectStorage:AccessKey", AccessKey)
         .UseSetting("ObjectStorage:SecretKey", SecretKey);
 
+    /// <summary>Stops and removes the container, with what was stored.</summary>
     public ValueTask DisposeAsync() => container.DisposeAsync();
 }

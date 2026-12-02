@@ -11,16 +11,22 @@ namespace Platform.Shared.Testing;
 /// <summary>
 /// A stand-in for an identity provider as the OpenID Connect authority of a BFF, on a real port, speaking just enough
 /// of the protocol for an OpenIddict client — discovery, the key set, the authorization code flow with a signed
-/// identity token, the refresh grant, revocation and the end of a sign-in (RP-Initiated Logout). A protocol client is
-/// tested against a protocol-level stand-in, not a fake of its own wrapper: the client's real configuration then meets a
-/// real exchange. Tests choose how the authorization and token endpoints answer and read what reached them. It plays the authority only; the identity provider as a proxied
-/// downstream is a stand-in of its own.
+/// identity token, the refresh grant, revocation and the end of a sign-in (RP-Initiated Logout). A test chooses how the
+/// authorization and token endpoints answer and reads what reached them. It plays the authority only; the identity
+/// provider as a proxied downstream is a stand-in of its own.
 /// </summary>
 public sealed class FakeIdentityServer : FakeServer
 {
+    /// <summary>The access token a sign-in issues unless a test sets <see cref="AccessTokenAtSignIn"/>.</summary>
     public const string SignedInAccessToken = "access-signed-in";
+
+    /// <summary>The refresh token a sign-in issues.</summary>
     public const string SignedInRefreshToken = "refresh-signed-in";
+
+    /// <summary>The access token a refresh issues unless a test sets <see cref="AccessTokenAtRefresh"/>.</summary>
     public const string RefreshedAccessToken = "access-refreshed";
+
+    /// <summary>The refresh token a refresh issues in place of the one presented.</summary>
     public const string RotatedRefreshToken = "refresh-rotated";
 
     private const string SigningKeyId = "fake-identity";
@@ -50,7 +56,7 @@ public sealed class FakeIdentityServer : FakeServer
     /// <summary>When true the token endpoint rejects every refresh token with <c>invalid_grant</c>.</summary>
     public bool RejectRefreshTokens { get; set; }
 
-    /// <summary>When true the token endpoint's answers name no <c>expires_in</c> — the protocol recommends it, no more.</summary>
+    /// <summary>When true the token endpoint's answers name no <c>expires_in</c>, which the protocol does not require.</summary>
     public bool OmitExpiresIn { get; set; }
 
     /// <summary>
@@ -77,12 +83,13 @@ public sealed class FakeIdentityServer : FakeServer
     /// <summary>The refresh tokens the client presented to the token endpoint.</summary>
     public ConcurrentQueue<string> RefreshRequests { get; } = new();
 
-    /// <summary>The tokens the client revoked.</summary>
+    /// <summary>The tokens the client revoked at the revocation endpoint, in their order.</summary>
     public ConcurrentQueue<string> RevokedTokens { get; } = new();
 
     /// <summary>The requests that reached the end session endpoint, in their order.</summary>
     public ConcurrentQueue<EndSessionRequest> EndSessionRequests { get; } = new();
 
+    /// <summary>A stand-in started on a free port, answering as its defaults say until a test changes them.</summary>
     public static Task<FakeIdentityServer> StartAsync() => StartAsync(app => new FakeIdentityServer(app));
 
     /// <summary>Back to answering every refresh for the default account, with the default tokens and nothing recorded.</summary>
@@ -104,12 +111,14 @@ public sealed class FakeIdentityServer : FakeServer
         _grants.Clear();
     }
 
+    /// <inheritdoc/>
     protected override async ValueTask DisposeAsyncCore()
     {
         await base.DisposeAsyncCore();
         _signingKey.Dispose();
     }
 
+    /// <inheritdoc/>
     protected override void MapEndpoints()
     {
         App.MapGet("/.well-known/openid-configuration", () => Results.Json(new Dictionary<string, object>
@@ -183,7 +192,6 @@ public sealed class FakeIdentityServer : FakeServer
             return Refresh();
         });
 
-        // The sign-in ends here, and the browser goes back where the client asked, with its state.
         App.MapGet("/connect/endsession", (HttpRequest request) =>
         {
             var ended = new EndSessionRequest(

@@ -4,14 +4,14 @@ namespace Platform.Shared.Testing;
 
 /// <summary>
 /// The images of the infrastructure every test runs on: the versions the local stack runs, pinned — so a test never
-/// passes on another major version or another C library (sorting, text search) than the platform's. A new version is
-/// taken here and in the stack together.
+/// passes on another major version or another C library (sorting, text search) than the platform's.
 /// </summary>
 public static class TestImages
 {
     /// <summary>PostgreSQL, on the same (Debian) base as the local stack's.</summary>
     public const string Postgres = "postgres:18.3";
 
+    /// <summary>Redis — the cache and a BFF's sessions.</summary>
     public const string Redis = "redis:8.6";
 
     /// <summary>RabbitMQ with its management API (the queue depths some tests read).</summary>
