@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
+using Npgsql;
 using NUnit.Framework;
 using Platform.Shared.Infrastructure.Scheduling;
 using Platform.Shared.Testing;
@@ -58,6 +59,60 @@ public sealed partial class SchedulerTests
         first.Scheduler.SchedulerInstanceId.Should().NotBe(second.Scheduler.SchedulerInstanceId);
         ranEnough.Should().BeTrue();
         probe.MostAtOnce("slow-a").Should().Be(1);
+    }
+
+    /// <summary>
+    /// Quartz makes its tables at the start when they are missing: instances starting together on an empty database must
+    /// all start — a schema half made by one is no failure of another's. Several databases, each a fresh race.
+    /// </summary>
+    [Test]
+    public async Task InstancesStartingTogether_OnAnEmptyDatabase_ShouldAllStart()
+    {
+        TestLog.Arrange("a PostgreSQL of its own, five empty databases");
+        await using var postgres = TestPostgres.Builder().Build();
+        await postgres.StartAsync();
+        var databases = new List<string>();
+        for (var race = 0; race < 5; race++)
+        {
+            databases.Add(await CreateDatabaseAsync(postgres.GetConnectionString(), $"scheduler_race_{race}"));
+        }
+
+        foreach (var database in databases)
+        {
+            TestLog.Act("three instances of one service start at once on an empty database");
+            var name = NewSchedulerName();
+            var probe = new JobProbe();
+            var instances = await Task.WhenAll(Enumerable.Range(0, 3)
+                .Select(_ => StartOnAsync(database, probe, name, null, Slow("slow-a"))));
+
+            TestLog.Assert("every instance started, and the job runs");
+            try
+            {
+                // The hosted service starts its scheduler once the host has started, in the background.
+                (await Eventually.TrueAsync(() => instances.All(instance => instance.Scheduler.Status == SchedulerStatus.Running)))
+                    .Should().BeTrue("every instance's scheduler runs: {0}", string.Join(", ", instances.Select(i => i.Scheduler.Status)));
+                (await Eventually.TrueAsync(() => probe.RunsOf("slow-a") >= 1)).Should().BeTrue();
+            }
+            finally
+            {
+                foreach (var instance in instances)
+                {
+                    await instance.DisposeAsync();
+                }
+            }
+        }
+    }
+
+    private static async Task<string> CreateDatabaseAsync(string serverConnectionString, string database)
+    {
+        await using (var connection = new NpgsqlConnection(serverConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"CREATE DATABASE {database}", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        return new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = database }.ConnectionString;
     }
 
     [Test]
@@ -181,13 +236,18 @@ public sealed partial class SchedulerTests
         JobProbe probe, string schedulerName, params (string Name, Type Type)[] jobs)
         => StartAsync(probe, schedulerName, null, jobs);
 
-    private static async Task<RunningService> StartAsync(
+    private static Task<RunningService> StartAsync(
         JobProbe probe, string schedulerName, TracedLogCollector? lines, params (string Name, Type Type)[] jobs)
+        => StartOnAsync(IntegrationTestFixture.ConnectionString, probe, schedulerName, lines, jobs);
+
+    private static async Task<RunningService> StartOnAsync(
+        string connectionString, JobProbe probe, string schedulerName, TracedLogCollector? lines,
+        params (string Name, Type Type)[] jobs)
     {
         var settings = new Dictionary<string, string?>
         {
             ["Scheduler:Name"] = schedulerName,
-            ["ConnectionStrings:Default"] = IntegrationTestFixture.ConnectionString
+            ["ConnectionStrings:Default"] = connectionString
         };
         foreach (var (job, _) in jobs)
         {
