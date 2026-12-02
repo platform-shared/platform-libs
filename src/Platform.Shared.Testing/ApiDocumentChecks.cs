@@ -5,10 +5,11 @@ using System.Text.Json;
 namespace Platform.Shared.Testing;
 
 /// <summary>
-/// What a process's API document must say of every route, so a client's types come from it whole: a success, its body a
-/// named type (a client's generator names it) unless it has none (204, a redirect), and every error answer the platform's
-/// problem — a body carrying <c>errorCode</c> and <c>traceId</c>. A service's test reads its host's document and asserts
-/// <c>ProblemsOf(document).ShouldBeNone()</c>.
+/// What a process's API document must say of every route, so a client's types come from it whole: a success, its JSON body
+/// a named type (a client's generator names it) — a body of another media type (an image) is its own type — unless it has
+/// none (204, a redirect), and every error answer the platform's problem — a body carrying <c>errorCode</c> and
+/// <c>traceId</c>. A service's test reads its host's document and asserts <c>ProblemsOf(document).ShouldBeNone()</c>, and
+/// the refusals its domain may answer with <c>MissingAnswers</c>.
 /// </summary>
 public static class ApiDocumentChecks
 {
@@ -59,6 +60,33 @@ public static class ApiDocumentChecks
         return problems;
     }
 
+    /// <summary>
+    /// The answers each operation was expected to declare and does not, one line each (<c>PUT /items/{id}: no 409</c>) —
+    /// none when every one is there; an operation is named by its method and its path as the document writes them
+    /// (<c>PUT /items/{id}</c>). For a service's test of the refusals its domain may answer.
+    /// </summary>
+    public static IReadOnlyList<string> MissingAnswers(JsonElement document, IReadOnlyDictionary<string, int[]> expected)
+    {
+        var paths = document.GetProperty("paths");
+        return [.. expected.SelectMany(operation => operation.Value
+            .Select(status => status.ToString(CultureInfo.InvariantCulture))
+            .Except(AnswersOf(paths, operation.Key))
+            .Select(status => $"{operation.Key}: no {status}"))];
+    }
+
+    // The statuses an operation answers, found by its method and path.
+    private static IEnumerable<string> AnswersOf(JsonElement paths, string operation)
+    {
+        var separator = operation.IndexOf(' ', StringComparison.Ordinal);
+        var (method, path) = (operation[..separator], operation[(separator + 1)..]);
+        return paths.TryGetProperty(path, out var item)
+            ? item.EnumerateObject()
+                .Where(member => member.Name.Equals(method, StringComparison.OrdinalIgnoreCase))
+                .SelectMany(member => member.Value.GetProperty("responses").EnumerateObject())
+                .Select(answer => answer.Name)
+            : [];
+    }
+
     private static int Status(JsonProperty answer) =>
         int.TryParse(answer.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var status) ? status : 0;
 
@@ -78,8 +106,14 @@ public static class ApiDocumentChecks
             return null;
         }
 
-        return Schema(answer.Value, Json) is not { } body ? "a success that names no body — 204 says there is none"
-            : !IsNamed(body) ? "a body of no named type"
+        // JSON is a named type; another media type (an image) is a body of its own type, taken as it comes.
+        if (!answer.Value.TryGetProperty("content", out var content) || !content.EnumerateObject().Any())
+        {
+            return "a success that names no body — 204 says there is none";
+        }
+
+        return content.TryGetProperty(Json, out _) && (Schema(answer.Value, Json) is not { } body || !IsNamed(body))
+            ? "a body of no named type"
             : null;
     }
 

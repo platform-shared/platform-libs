@@ -9,8 +9,17 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`ApiDocumentChecks.MissingAnswers(document, expected)`** (`Platform.Shared.Testing`): the answers each operation —
+  named by its method and path as the document writes them — was expected to declare and does not, one line each
+  (`PUT /items/{id}: no 409`); a service's test of the refusals its domain may answer, which each service kept a copy of.
+
 ### Changed
 
+- **The API document's check takes a success of any media type as a body** (`ApiDocumentChecks.ProblemsOf`): a JSON body
+  must still be a named type, a body of another type (an image) is its own type; before, it read the JSON body only and
+  called an image "a success that names no body".
 - **Every run of a scheduled job is a trace of its own** (`AddPlatformScheduler`): Quartz's activity source, which starts
   a span around each run, is registered with OpenTelemetry — without a listener it started none, so a run's lines carried
   no trace id and an event it published began a trace unrelated to the run. It covers every job on the scheduler, a
@@ -22,6 +31,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Upgrade notes
 
+- `ApiDocumentChecks.ProblemsOf` no longer names a success whose body is not JSON: a test that kept such a line as a
+  known exception — or asserted it was there — fails until it drops it. A test's own copy of "the statuses an operation
+  answers" goes for `MissingAnswers`.
 - A service with scheduled jobs writes a line at Information each run (`Job {Job} finished in {ElapsedMs}ms`), under the
   category `Platform.Shared.Infrastructure.Scheduling.JobLoggingMiddleware` (it was `…JobLoggingListener`): a level set
   for the old category in `Logging:LogLevel` names the new one.

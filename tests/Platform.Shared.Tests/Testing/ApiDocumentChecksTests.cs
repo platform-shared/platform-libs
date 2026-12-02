@@ -56,6 +56,36 @@ public sealed class ApiDocumentChecksTests
             "GET /bare-error 503: not the platform's problem");
     }
 
+    /// <summary>A body that is not JSON — an image — is a body of its own type, which a client takes as it comes.</summary>
+    [Test]
+    public void ASuccessOfAnotherMediaType_ShouldBeABody()
+    {
+        var document = Document("""
+            "/items/{id}/picture": { "get": { "responses": { "200": { "content": { "image/webp": { } } } } } }
+            """);
+
+        ApiDocumentChecks.ProblemsOf(document).Should().BeEmpty();
+    }
+
+    [Test]
+    public void TheAnswersAnOperationLacks_ShouldBeNamed_ByItsMethodAndPath()
+    {
+        var document = Document($$"""
+            "/items/{id}": {
+              "put": { "responses": { "204": { "description": "No Content" }, "404": {{Problem}} } },
+              "get": { "responses": { "200": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Item" } } } }, "409": {{Problem}} } } }
+            """);
+        var expected = new Dictionary<string, int[]>
+        {
+            ["PUT /items/{id}"] = [404, 409],
+            ["GET /items/{id}"] = [409],
+            ["DELETE /items/{id}"] = [404]
+        };
+
+        ApiDocumentChecks.MissingAnswers(document, expected).Should().BeEquivalentTo(
+            "PUT /items/{id}: no 409", "DELETE /items/{id}: no 404");
+    }
+
     private static JsonElement Document(string paths) =>
         JsonDocument.Parse($$"""{ "paths": { {{paths}} }, {{Components}} }""").RootElement;
 }
