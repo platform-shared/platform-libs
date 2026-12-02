@@ -9,6 +9,30 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **`TokenSubject.Of(principal)`** (`Platform.Shared.Kernel`): the one reading of a caller's account id — its token's
+  subject, under `sub` or the name a handler that maps inbound claims gives it (`ClaimTypes.NameIdentifier`). The
+  caller's context, the log lines' `UserId`, the limits kept per account and a BFF's sign-in read it there; each kept a
+  copy of the rule.
+- **`SlowRequestOptions.IsValid` and `SlowRequestOptions.ThresholdNotPositive`** (`Platform.Shared.Kernel`): the
+  section's rule — a positive threshold — and the failure a start stops with, which both registrations of the section
+  (the web half, the MediatR pipeline) check; each wrote it apart.
+
+### Changed
+
+- **The client factory's lines start at Warning** (`UsePlatformSerilog`): `System.Net.Http.HttpClient` wrote four lines at
+  Information for every outgoing request — a BFF's to its identity provider, a service's to its email provider — the
+  address among them. Unless `Logging:LogLevel` names it, it starts at Warning, as `Microsoft.AspNetCore` and
+  `Microsoft.EntityFrameworkCore` do.
+
+### Upgrade notes
+
+- A process's outgoing HTTP requests no longer leave the client factory's Information lines; a deployment that wants
+  them names `System.Net.Http.HttpClient` in `Logging:LogLevel`.
+- A process that reads a caller's account id from a principal itself reads it with `TokenSubject.Of`: the platform's rule,
+  either name of the subject.
+
 ## [1.35.0] - 2026-12-02
 
 Every run of a scheduled job is a trace of its own, its end written at Information, so whether a job ran shows in a
