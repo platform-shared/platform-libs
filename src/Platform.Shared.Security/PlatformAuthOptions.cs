@@ -7,7 +7,7 @@ namespace Platform.Shared.Security;
 /// </summary>
 public sealed class PlatformAuthOptions
 {
-    /// <summary>The configuration section the token validation settings are read from.</summary>
+    /// <summary>The configuration section: <c>Auth</c>.</summary>
     public const string SectionName = "Auth";
 
     /// <summary>

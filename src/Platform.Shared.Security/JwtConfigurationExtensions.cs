@@ -8,9 +8,7 @@ using Platform.Shared.Kernel.Hosting;
 
 namespace Platform.Shared.Security;
 
-/// <summary>
-/// Extension methods for JWT Bearer authentication configuration.
-/// </summary>
+/// <summary>The two halves of <c>AddPlatformSecurity</c>, for a host that composes its own.</summary>
 public static class JwtConfigurationExtensions
 {
     /// <summary>

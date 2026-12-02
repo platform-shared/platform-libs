@@ -3,9 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Platform.Shared.Security;
 
-/// <summary>
-/// Registration helpers for Platform.Shared.Security services.
-/// </summary>
+/// <summary>The security of a service that takes the identity provider's tokens.</summary>
 public static class SecurityServiceCollectionExtensions
 {
     /// <summary>

@@ -4,11 +4,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Platform.Shared.Security;
 
-/// <summary>
-/// Requirement for the platform.admin scope — used for admin-only endpoints.
-/// </summary>
+/// <summary>An admin's requirement — the token grants <see cref="RequiredScope"/>; <c>PlatformPolicies.Admin</c> holds it.</summary>
 public sealed class PlatformAdminRequirement : IAuthorizationRequirement
 {
+    /// <summary>The scope an admin's token carries.</summary>
     public const string RequiredScope = "platform.admin";
 }
 
@@ -40,7 +39,6 @@ public sealed class PlatformAdminAuthorizationHandler(ILogger<PlatformAdminAutho
     }
 }
 
-/// <summary>The line <see cref="PlatformAdminAuthorizationHandler"/> writes.</summary>
 internal static partial class AdminAccessLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "An admin route was refused to a caller without the admin scope: {Path}")]

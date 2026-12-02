@@ -4,13 +4,14 @@ using Microsoft.AspNetCore.Http;
 namespace Platform.Shared.Security;
 
 /// <summary>
-/// Default implementation of IUserContext. Reads claims from the current HttpContext.
-/// Also implements ICurrentUserProvider for infrastructure audit interceptor.
+/// The caller of the current request, read from its claims: <see cref="IUserContext"/>, and the audit's
+/// <see cref="Platform.Shared.Kernel.Abstractions.ICurrentUserProvider"/>.
 /// </summary>
 public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstractions.ICurrentUserProvider
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
+    /// <summary>The context of the request <paramref name="httpContextAccessor"/> holds at each read.</summary>
     public UserContext(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
@@ -18,37 +19,36 @@ public sealed class UserContext : IUserContext, Platform.Shared.Kernel.Abstracti
 
     private ClaimsPrincipal? User => _httpContextAccessor.HttpContext?.User;
 
+    /// <inheritdoc/>
     public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 
-    // Claim type resolution must be robust to BOTH claim-naming conventions seen
-    // across the platform:
-    //   - Legacy ClaimTypes URIs, produced when a token handler remaps inbound JWT
-    //     claims (e.g. JwtSecurityTokenHandler's default inbound claim type map).
-    //   - Raw OAuth/OIDC short claim names ("sub", "name"), produced by OpenIddict's
-    //     own local token validation (UseLocalServer, used by an identity provider to
-    //     validate its own tokens) and by modern JsonWebTokenHandler configurations
-    //     that disable inbound claim mapping. Neither of these remaps "sub" to
-    //     ClaimTypes.NameIdentifier, so relying on the legacy URI alone silently
-    //     breaks IUserContext for any such caller.
+    // A token's subject comes under one of two names: a handler that maps inbound claims (JwtSecurityTokenHandler's
+    // default map) renames "sub" to ClaimTypes.NameIdentifier; one that does not (OpenIddict's own local validation, a
+    // JsonWebTokenHandler with the mapping off) keeps "sub". Both are read, or such a caller would have no id.
+    /// <inheritdoc/>
     public string? UserId =>
         User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? User?.FindFirstValue("sub");
 
     /// <summary>The error code of a caller refused by <see cref="RequireUserId"/> — the platform's code of a 401.</summary>
     public const string UnauthenticatedErrorCode = "General.Unauthorized";
 
+    /// <inheritdoc/>
     public Guid RequireUserId() =>
         Guid.TryParse(UserId, out var id) && id != Guid.Empty
             ? id
             : throw new DomainException(
                 UnauthenticatedErrorCode, "The caller's token names no account.", kind: DomainErrorKind.Unauthorized);
 
+    /// <inheritdoc/>
     public string? UserName =>
         User?.FindFirstValue(ClaimTypes.Name) ?? User?.FindFirstValue("name");
 
     string? Platform.Shared.Kernel.Abstractions.ICurrentUserProvider.CurrentUserId => UserId;
 
+    /// <inheritdoc/>
     public bool HasScope(string scope) => User?.HasScope(scope) == true;
 
+    /// <inheritdoc/>
     public bool HasRole(string role)
     {
         return User?.IsInRole(role) ?? false;

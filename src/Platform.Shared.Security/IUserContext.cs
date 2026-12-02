@@ -1,10 +1,11 @@
 namespace Platform.Shared.Security;
 
 /// <summary>
-/// Provides the current authenticated user's identity and permission checks.
+/// The caller of the current request, as its token names it; a route reads its caller with <see cref="RequireUserId"/>.
 /// </summary>
 public interface IUserContext
 {
+    /// <summary>Whether a caller signed in — a token was accepted.</summary>
     bool IsAuthenticated { get; }
 
     /// <summary>
@@ -23,6 +24,13 @@ public interface IUserContext
 
     /// <summary>The token's name claim as it came; null for an anonymous caller or a token naming none.</summary>
     string? UserName { get; }
+
+    /// <summary>
+    /// Whether the token grants <paramref name="scope"/>, read as <see cref="ClaimsPrincipalScopeExtensions.HasScope"/>
+    /// reads it; false for an anonymous caller.
+    /// </summary>
     bool HasScope(string scope);
+
+    /// <summary>Whether the token names the role <paramref name="role"/>; false for an anonymous caller.</summary>
     bool HasRole(string role);
 }
