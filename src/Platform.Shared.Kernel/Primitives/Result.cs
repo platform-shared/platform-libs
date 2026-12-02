@@ -41,6 +41,8 @@ public class Result<T> : Result
 {
     private readonly T? _value;
 
+    /// <summary>The success's value.</summary>
+    /// <exception cref="InvalidOperationException">When the result is a failure: read <see cref="Result.IsSuccess"/> first.</exception>
     public T Value => IsSuccess
         ? _value!
         : throw new InvalidOperationException("Cannot access Value of a failed result.");

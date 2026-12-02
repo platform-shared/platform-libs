@@ -6,6 +6,11 @@ namespace Platform.Shared.Security;
 public interface IUserContext
 {
     bool IsAuthenticated { get; }
+
+    /// <summary>
+    /// The token's subject as it came (<c>sub</c>, or the name identifier claim), not checked to be an account id — null
+    /// for an anonymous caller or a token naming none. A route reads its caller with <see cref="RequireUserId"/>.
+    /// </summary>
     string? UserId { get; }
 
     /// <summary>

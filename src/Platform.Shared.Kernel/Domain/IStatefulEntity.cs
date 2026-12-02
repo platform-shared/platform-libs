@@ -1,9 +1,8 @@
 namespace Platform.Shared.Kernel.Domain;
 
 /// <summary>
-/// Marker interface for stateful entities (state machines).
-/// The infrastructure layer (StateHistoryInterceptor) automatically writes
-/// state transitions to append-only journal tables for entities implementing this interface.
+/// An entity whose state changes (a state machine): a save hands it to the service's state history writer, which journals
+/// the transition — when the service registers one.
 /// </summary>
 public interface IStatefulEntity
 {

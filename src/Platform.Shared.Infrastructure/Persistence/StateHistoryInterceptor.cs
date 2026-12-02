@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
-/// Writes state transitions to append-only journal tables for entities implementing IStatefulEntity.
-/// The actual journal table mapping is defined per-service in its DbContext.
-/// This interceptor provides the hook — services override what to do with changed stateful entities.
+/// Hands every added or changed <see cref="IStatefulEntity"/> of a save to the service's <see cref="IStateHistoryWriter"/>,
+/// which writes its transition to the service's own append-only journal table; with no writer registered, nothing is
+/// written.
 /// </summary>
 public sealed class StateHistoryInterceptor : SaveChangesInterceptor
 {

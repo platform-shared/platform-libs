@@ -5,6 +5,10 @@ namespace Platform.Shared.Kernel.Domain;
 /// </summary>
 public abstract class ValueObject : IEquatable<ValueObject>
 {
+    /// <summary>
+    /// The values the object is compared by, in a fixed order — two objects are equal when the sequences are — and at least
+    /// one: the hash of none throws.
+    /// </summary>
     protected abstract IEnumerable<object> GetEqualityComponents();
 
     public bool Equals(ValueObject? other)

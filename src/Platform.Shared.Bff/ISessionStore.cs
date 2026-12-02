@@ -15,6 +15,7 @@ public interface ISessionStore
     Task<bool> RenewAsync(BffSession session, CancellationToken ct = default);
 
     /// <summary>Creates or replaces a session — a sign-in's — with a sliding expiration and its cap, under its account.</summary>
+    /// <exception cref="InvalidOperationException">When the session is past its cap already.</exception>
     Task SaveAsync(BffSession session, CancellationToken ct = default);
 
     /// <summary>

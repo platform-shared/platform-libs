@@ -58,6 +58,14 @@ public sealed class ListSpec<TEntity> where TEntity : class
 public static class CursorPaging
 {
     /// <summary>The page <paramref name="request"/> asks for, from <paramref name="source"/> (already filtered).</summary>
+    /// <exception cref="ValidationException">
+    /// When a cursor is not one of this list (<see cref="ListErrorCodes.InvalidCursor"/>) — the client's mistake.
+    /// </exception>
+    /// <exception cref="ArgumentException">When the sort is not one the list allows; the request's validator refuses it first.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// When the sort's field has no key (map it with <c>SortBy</c>) or the sort names more than one field and the id — the
+    /// code's mistakes.
+    /// </exception>
     public static async Task<CursorPage<TEntity>> ToCursorPageAsync<TEntity>(
         this IQueryable<TEntity> source, ListSpec<TEntity> spec, CursorPageRequest request, CancellationToken ct = default)
         where TEntity : class
@@ -82,7 +90,8 @@ public static class CursorPaging
     }
 
     /// <summary>
-    /// The query behind <see cref="ToCursorPageAsync{TEntity}"/>, not executed — for the index check of a list test.
+    /// The query behind <see cref="ToCursorPageAsync{TEntity}"/>, not executed — for the index check of a list test; it
+    /// throws as that method does.
     /// </summary>
     public static IQueryable<TEntity> ToCursorQuery<TEntity>(
         this IQueryable<TEntity> source, ListSpec<TEntity> spec, CursorPageRequest request)
