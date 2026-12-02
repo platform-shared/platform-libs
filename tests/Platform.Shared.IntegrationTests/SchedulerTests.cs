@@ -13,12 +13,13 @@ namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
 /// The service's scheduler on a real PostgreSQL database: a job runs on the schedule its configuration names, in a scope of
-/// its own, never twice at once — also across two instances of a service — while different jobs run in parallel; a failing
-/// run is logged with its exception and the next one still comes; a missing or invalid schedule stops the start. Every test
-/// names its own scheduler, so the shared Quartz tables keep the tests apart.
+/// its own, never twice at once — also across two instances of a service — while different jobs run in parallel; every
+/// run is a trace of its own, its end logged at Information under it; a failing run is logged with its exception and the
+/// next one still comes; a missing or invalid schedule stops the start. Every test names its own scheduler, so the shared
+/// Quartz tables keep the tests apart.
 /// </summary>
 [TestFixture]
-public sealed class SchedulerTests
+public sealed partial class SchedulerTests
 {
     private const string EverySecond = "* * * * * ?";
 
@@ -70,10 +71,38 @@ public sealed class SchedulerTests
 
         TestLog.Assert("each failure is an error with the job's name and its exception; the job keeps its schedule");
         ranAgain.Should().BeTrue();
-        var failure = service.Logs.First(r => r.Category == ListenerCategory && r.Level == LogLevel.Error);
+        var failure = service.Logs.First(r => r.Category == RunLogCategory && r.Level == LogLevel.Error);
         Chain(failure.Exception).Select(e => e.Message).Should().Contain(FailingJob.Failure);
         failure.StructuredState.Should().Contain(new KeyValuePair<string, string?>("Job", "failing"));
     }
+
+    /// <summary>
+    /// A run is the first step of its work, as a request or a message is: a trace of its own, the job's lines under it, and
+    /// a line saying it ran at Information — the level a server's log keeps (its start stays at Debug).
+    /// </summary>
+    [Test]
+    public async Task EveryRun_ShouldBeATraceOfItsOwn_ItsEndLoggedAtInformationUnderIt()
+    {
+        var probe = new JobProbe();
+        var lines = new TracedLogCollector();
+        await using var service = await StartAsync(probe, NewSchedulerName(), lines, ("traced", typeof(TracedJob)));
+
+        TestLog.Act("a job due every second, writing a line of its own each run");
+        var ranTwice = await Eventually.TrueAsync(() => EndsOf(lines, "traced").Count >= 2);
+
+        TestLog.Assert("each run's end at Information, under the trace of the job's own line; a new trace each run");
+        ranTwice.Should().BeTrue();
+        var own = lines.Lines.Where(line => line.Message == TracedJob.Line).Select(line => line.TraceId).ToList();
+        own.Should().OnlyContain(traceId => !string.IsNullOrEmpty(traceId), "the job's own lines go under its run's trace");
+        own.Should().OnlyHaveUniqueItems("every run is a trace of its own");
+        var ends = EndsOf(lines, "traced");
+        ends.Should().OnlyContain(end => end.Level == LogLevel.Information);
+        own.Should().Contain(ends.Select(end => end.TraceId), "a run's end is logged under its trace");
+    }
+
+    private static List<TracedLine> EndsOf(TracedLogCollector lines, string job) =>
+        [.. lines.Lines.Where(line => line.Category == RunLogCategory &&
+            line.Message.StartsWith($"Job {job} finished", StringComparison.Ordinal))];
 
     private static IEnumerable<Exception> Chain(Exception? exception)
     {
@@ -142,14 +171,18 @@ public sealed class SchedulerTests
         register.Should().Throw<InvalidOperationException>().WithMessage("Scheduler:Name is required*");
     }
 
-    private const string ListenerCategory = "Platform.Shared.Infrastructure.Scheduling.JobLoggingListener";
+    private const string RunLogCategory = "Platform.Shared.Infrastructure.Scheduling.JobLoggingMiddleware";
 
     private static string NewSchedulerName() => $"test-{Guid.CreateVersion7():N}";
 
     private static (string Name, Type Type) Slow(string name) => (name, typeof(SlowJob));
 
-    private static async Task<RunningService> StartAsync(
+    private static Task<RunningService> StartAsync(
         JobProbe probe, string schedulerName, params (string Name, Type Type)[] jobs)
+        => StartAsync(probe, schedulerName, null, jobs);
+
+    private static async Task<RunningService> StartAsync(
+        JobProbe probe, string schedulerName, TracedLogCollector? lines, params (string Name, Type Type)[] jobs)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -164,18 +197,18 @@ public sealed class SchedulerTests
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Configuration.AddInMemoryCollection(settings);
         builder.Logging.AddFakeLogging().SetMinimumLevel(LogLevel.Debug);
+        if (lines is not null)
+        {
+            builder.Logging.AddProvider(lines);
+        }
+
         builder.Services.AddSingleton(probe).AddScoped<ScopeMark>();
         var scheduler = builder.Services.AddPlatformScheduler(builder.Configuration);
         foreach (var (job, type) in jobs)
         {
-            if (type == typeof(FailingJob))
-            {
-                scheduler.AddJob<FailingJob>(job);
-            }
-            else
-            {
-                scheduler.AddJob<SlowJob>(job);
-            }
+            _ = type == typeof(FailingJob) ? scheduler.AddJob<FailingJob>(job)
+                : type == typeof(TracedJob) ? scheduler.AddJob<TracedJob>(job)
+                : scheduler.AddJob<SlowJob>(job);
         }
 
         var host = builder.Build();
@@ -281,6 +314,23 @@ public sealed class SchedulerTests
                 probe.Finished(job);
             }
         }
+    }
+
+    /// <summary>Writes a line of its own each run, as a job's command does, under whatever trace the run is in.</summary>
+    private sealed partial class TracedJob(JobProbe probe, ScopeMark scope, ILogger<TracedJob> logger) : IJob
+    {
+        public const string Line = "The traced job did its work";
+
+        public ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken)
+        {
+            probe.Started(context.JobDetail.Key.Name, scope.Id);
+            DidItsWork(logger);
+            probe.Finished(context.JobDetail.Key.Name);
+            return ValueTask.CompletedTask;
+        }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = Line)]
+        private static partial void DidItsWork(ILogger logger);
     }
 
     private sealed class FailingJob(JobProbe probe, ScopeMark scope) : IJob

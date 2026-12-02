@@ -9,6 +9,25 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **Every run of a scheduled job is a trace of its own** (`AddPlatformScheduler`): Quartz's activity source, which starts
+  a span around each run, is registered with OpenTelemetry — without a listener it started none, so a run's lines carried
+  no trace id and an event it published began a trace unrelated to the run. It covers every job on the scheduler, a
+  library's too (the token pruning of an identity provider).
+- **A run's end is logged at Information**, with its duration — at Debug it never reached a server's log, so whether a job
+  ran did not show at all; its start stays at Debug, a failure at Error. The lines come from a job execution middleware
+  (`JobLoggingMiddleware`) that wraps each run inside its span — a listener is told of a run outside it — so they carry
+  the run's trace too.
+
+### Upgrade notes
+
+- A service with scheduled jobs writes a line at Information each run (`Job {Job} finished in {ElapsedMs}ms`), under the
+  category `Platform.Shared.Infrastructure.Scheduling.JobLoggingMiddleware` (it was `…JobLoggingListener`): a level set
+  for the old category in `Logging:LogLevel` names the new one.
+- `Platform.Shared.Infrastructure` depends on `OpenTelemetry.Extensions.Hosting` (the version the messaging package
+  already brings), and `AddPlatformScheduler` registers OpenTelemetry's tracing.
+
 ## [1.34.0] - 2026-12-01
 
 An endpoint's answer is typed, and the API document names every answer — the success's type and each error as the

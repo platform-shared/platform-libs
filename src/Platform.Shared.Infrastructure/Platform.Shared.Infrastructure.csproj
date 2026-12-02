@@ -20,8 +20,9 @@
     <PackageReference Include="MassTransit" />
     <PackageReference Include="MassTransit.EntityFrameworkCore" />
     <PackageReference Include="MediatR" />
-    <!-- Scheduled jobs (AddPlatformScheduler). -->
+    <!-- Scheduled jobs (AddPlatformScheduler), each run a trace of its own: Quartz's activity source given a listener. -->
     <PackageReference Include="Quartz" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <!-- ValidationBehavior runs the services' FluentValidation validators in the MediatR pipeline. -->
     <PackageReference Include="FluentValidation" />
     <!-- [PersonalData] and the [LoggerMessage] generator that keeps a classified parameter apart for masking. Its

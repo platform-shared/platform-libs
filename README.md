@@ -16,7 +16,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, ValueObject, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy; the list contract (`Paging`); `ITransientFailureClassifier`, `UpstreamException` | None |
 | `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
 | `Platform.Shared.Validation` | The list rules for an application layer's validators, without ASP.NET | Kernel, FluentValidation |
-| `Platform.Shared.Infrastructure` | EF Core interceptors (audit, soft delete, state history, the domain events' dispatch to the outbox), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, MediatR, FluentValidation, Quartz |
+| `Platform.Shared.Infrastructure` | EF Core interceptors (audit, soft delete, state history, the domain events' dispatch to the outbox), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, MediatR, FluentValidation, Quartz, OpenTelemetry |
 | `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, OpenAPI, `/version` | Kernel, ASP.NET Core, FluentValidation, EF Core, Serilog, Swashbuckle |
 | `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, Contracts, Infrastructure, MassTransit, OpenTelemetry |
@@ -148,7 +148,7 @@ at once.
 
 ### Scheduled jobs
 
-`AddPlatformScheduler(configuration).AddJob<TJob>(name)` on Quartz.NET: the scheduler's name `Scheduler:Name` (required — a missing one stops the start, naming the key), cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`ConnectionStrings:Default`, `qrtz_*`), clustered.
+`AddPlatformScheduler(configuration).AddJob<TJob>(name)` on Quartz.NET: the scheduler's name `Scheduler:Name` (required — a missing one stops the start, naming the key), cron under `Scheduler:Jobs:{name}:Cron`, the store and run history in the service's database (`ConnectionStrings:Default`, `qrtz_*`), clustered. Every run of every job on it — a library's too — is a trace of its own (Quartz's activity source, registered with OpenTelemetry), so the run's lines and the events it publishes carry one trace id; a middleware around each run logs its end with the duration at Information, its start at Debug and a failure at Error with its exception (`JobLoggingMiddleware`), all under that trace.
 
 ### Testing
 

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Shared.Infrastructure.Persistence;
 using Quartz;
+using Quartz.Diagnostics;
 
 namespace Platform.Shared.Infrastructure.Scheduling;
 
@@ -14,8 +15,10 @@ namespace Platform.Shared.Infrastructure.Scheduling;
 /// <item>a job never runs twice at once — neither on two instances nor when its run is late — while different jobs run in
 /// parallel;</item>
 /// <item>a run missed while the service was down runs once when it is back;</item>
-/// <item>every run is logged: its start, its end and its duration, a failure with its exception; the next run stays
-/// scheduled.</item>
+/// <item>every run is a trace of its own — the first step of its work, as a request or a message is — so every line it
+/// writes and every event it publishes carries one trace id;</item>
+/// <item>every run is logged: its end and its duration at Information, its start at Debug, a failure with its exception;
+/// the next run stays scheduled.</item>
 /// </list>
 /// </summary>
 public static class SchedulingExtensions
@@ -51,9 +54,14 @@ public static class SchedulingExtensions
                 store.UseSystemTextJsonSerializer();
                 store.UseClustering();
             });
-            builder.AddJobListener<JobLoggingListener>();
+            builder.AddJobMiddleware<JobLoggingMiddleware>();
         });
         services.AddQuartzHostedService(hosted => hosted.WaitForJobsToComplete = true);
+
+        // Quartz starts a span around every run, a trace root of its own, on its activity source - but a source starts no
+        // activity nobody listens to, and a run would then carry no trace id at all. Registering the source with
+        // OpenTelemetry is that listener (a root is sampled by the default sampler).
+        services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(QuartzInstrumentation.ActivitySourceName));
 
         // The run history in the database: two weeks of runs, a month of failures, and a cap per job, so a job that runs
         // every few seconds cannot crowd out the history of a daily one.
