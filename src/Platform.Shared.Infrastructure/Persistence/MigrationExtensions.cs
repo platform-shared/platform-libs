@@ -12,13 +12,12 @@ namespace Platform.Shared.Infrastructure.Persistence;
 public static class MigrationExtensions
 {
     /// <summary>
-    /// Checks that the database is the platform's (<see cref="PlatformDatabase"/>), then applies pending EF Core
-    /// migrations with an exclusive PostgreSQL advisory lock — the migrations' history table made first, so an empty
-    /// database logs no failed command.
-    /// Prevents race conditions when multiple service instances start simultaneously.
-    /// Uses a session-level advisory lock (released explicitly) so that <c>Migrate()</c>
-    /// can manage its own transactions without nesting inside an outer transaction.
+    /// Checks that the database is the platform's, then applies the pending migrations under an exclusive PostgreSQL
+    /// advisory lock — the history table made first, so an empty database logs no failed command; an instance starting
+    /// at the same time waits until the first has migrated. <paramref name="lockId"/> is unique among the advisory locks
+    /// taken on that database.
     /// </summary>
+    /// <exception cref="InvalidOperationException">When the database is not the platform's (<see cref="PlatformDatabase"/>).</exception>
     public static void MigrateWithAdvisoryLock(this DatabaseFacade database, long lockId = 42_000_001)
     {
         database.EnsurePlatformDatabase();

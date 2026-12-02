@@ -9,6 +9,7 @@ public class Result
     public bool IsFailure => !IsSuccess;
     public IReadOnlyList<Error> Errors { get; }
 
+    /// <exception cref="ArgumentException">When a success carries errors, or a failure none.</exception>
     protected Result(bool isSuccess, IReadOnlyList<Error> errors)
     {
         if (isSuccess && errors.Count > 0)
@@ -29,6 +30,7 @@ public class Result
 
     public static Result Failure(Error error) => new(false, new[] { error });
 
+    /// <exception cref="ArgumentException">When <paramref name="errors"/> is empty: a failure names at least one.</exception>
     public static Result Failure(IReadOnlyList<Error> errors) => new(false, errors);
 
     public static implicit operator Result(Error error) => Failure(error);
@@ -61,6 +63,7 @@ public class Result<T> : Result
 
     public new static Result<T> Failure(Error error) => new(new[] { error });
 
+    /// <exception cref="ArgumentException">When <paramref name="errors"/> is empty: a failure names at least one.</exception>
     public new static Result<T> Failure(IReadOnlyList<Error> errors) => new(errors);
 
     public static implicit operator Result<T>(T value) => Success(value);

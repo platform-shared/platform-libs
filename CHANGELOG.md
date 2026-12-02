@@ -50,6 +50,8 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Upgrade notes
 
+- The bound of an auditable entity's "who" moved to the interface that defines it: `IAuditable.ActorMaxLength` (it was
+  `PlatformMapping.AuditActorMaxLength`, now gone); the value is the same, 100.
 - A database failure no longer writes EF Core's `CommandError` and `SaveChangesFailed` lines at Error — the host's line
   of the failure, with its stack, is the one to look for; a log query that counted those events counts the host's line.
 - **An API request without a client address is an error** (`AddPlatformRateLimiting`): an anonymous request to `/api`

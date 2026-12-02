@@ -1,13 +1,21 @@
 namespace Platform.Shared.Kernel.Abstractions;
 
 /// <summary>
-/// Opt-in interface for entities that require audit tracking.
-/// The infrastructure layer (SaveChangesInterceptor) automatically sets these fields.
+/// An entity whose rows record when and by whom they were made and last changed — set by the platform's auditable
+/// interceptor at every save.
 /// </summary>
 public interface IAuditable
 {
+    /// <summary>The longest "who" a row records (<see cref="CreatedBy"/>, <see cref="UpdatedBy"/>): an account's id.</summary>
+    const int ActorMaxLength = 100;
+
     DateTime CreatedAtUtc { get; set; }
+
+    /// <summary>The account that made the row; null with no caller (a consumer, a job).</summary>
     string? CreatedBy { get; set; }
+
     DateTime UpdatedAtUtc { get; set; }
+
+    /// <summary>The account that changed the row last; null with no caller (a consumer, a job).</summary>
     string? UpdatedBy { get; set; }
 }

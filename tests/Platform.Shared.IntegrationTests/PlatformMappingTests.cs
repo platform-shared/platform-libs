@@ -47,7 +47,7 @@ public sealed class PlatformMappingTests
         await using var ctx = TestDb.Create(Conn);
 
         ctx.Model.FindEntityType(typeof(AuditableThing))!.FindProperty(property)!.GetMaxLength()
-            .Should().Be(PlatformMapping.AuditActorMaxLength);
+            .Should().Be(IAuditable.ActorMaxLength);
     }
 
     [Test]

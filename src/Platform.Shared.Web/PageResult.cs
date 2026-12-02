@@ -6,8 +6,13 @@ namespace Platform.Shared.Web;
 public sealed record PageResult<T>
 {
     public IReadOnlyList<T> Items { get; init; } = [];
+
+    /// <summary>The page's number, from 1.</summary>
     public int Page { get; init; }
+
+    /// <summary>Rows per page, at least 1: <see cref="TotalPages"/> divides by it.</summary>
     public int PageSize { get; init; }
+
     public long TotalItems { get; init; }
     public int TotalPages => (int)Math.Ceiling((double)TotalItems / PageSize);
     public bool HasPrevious => Page > 1;

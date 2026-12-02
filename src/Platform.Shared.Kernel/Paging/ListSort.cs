@@ -69,6 +69,7 @@ public sealed record ListSortSpec(IReadOnlyList<string> Fields, string Default, 
     }
 
     /// <summary>The order of a request its validator already accepted.</summary>
+    /// <exception cref="ArgumentException">When the sort is not one the list allows — what the validator refuses first.</exception>
     public ListSort Parse(string? text)
         => TryParse(text, out var sort) ? sort : throw new ArgumentException($"The sort '{text}' is not allowed.", nameof(text));
 }

@@ -49,5 +49,9 @@ public sealed class StateHistoryInterceptor : SaveChangesInterceptor
 /// </summary>
 public interface IStateHistoryWriter
 {
+    /// <summary>
+    /// Called during a save for every added or modified stateful entity — a change of another property included: a writer
+    /// that journals state changes alone compares the entry's original and current state.
+    /// </summary>
     Task WriteTransitionAsync(DbContext context, Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, CancellationToken ct);
 }

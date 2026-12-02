@@ -14,6 +14,7 @@ public static class CacheKey
     /// Joins the segments with <c>:</c>, e.g. <c>Of("orders", "order", id)</c> →
     /// <c>orders:order:{id}</c>.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">With no segment.</exception>
     public static string Of(params string[] segments)
     {
         ArgumentOutOfRangeException.ThrowIfZero(segments.Length);

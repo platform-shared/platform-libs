@@ -21,6 +21,7 @@ public interface IUserContext
     /// </summary>
     Guid RequireUserId();
 
+    /// <summary>The token's name claim as it came; null for an anonymous caller or a token naming none.</summary>
     string? UserName { get; }
     bool HasScope(string scope);
     bool HasRole(string role);

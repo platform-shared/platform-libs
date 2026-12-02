@@ -14,12 +14,14 @@ public static class BffSessionHttpContextExtensions
     public static void SetBffSession(this HttpContext httpContext, BffSession session)
         => httpContext.Items[SessionKey] = session;
 
+    /// <summary>The session that authenticated the request; null on a route no session authenticated (an anonymous one).</summary>
     public static BffSession? GetBffSession(this HttpContext httpContext)
         => httpContext.Items.TryGetValue(SessionKey, out var session) ? session as BffSession : null;
 
     public static void SetBffAccessToken(this HttpContext httpContext, string accessToken)
         => httpContext.Items[AccessTokenKey] = accessToken;
 
+    /// <summary>The access token the proxy step obtained for the session; null before that step — a proxied route's only.</summary>
     public static string? GetBffAccessToken(this HttpContext httpContext)
         => httpContext.Items.TryGetValue(AccessTokenKey, out var token) ? token as string : null;
 }

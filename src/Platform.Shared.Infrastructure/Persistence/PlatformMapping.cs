@@ -2,7 +2,8 @@ namespace Platform.Shared.Infrastructure.Persistence;
 
 /// <summary>
 /// What the platform maps on every DbContext by itself (<c>UsePlatformNpgsql</c>, an EF Core convention), so no entity's
-/// configuration repeats it: an aggregate root's concurrency token, an auditable entity's "who" bound.
+/// configuration repeats it: an aggregate root's concurrency token, an auditable entity's "who" bound
+/// (<see cref="Platform.Shared.Kernel.Abstractions.IAuditable.ActorMaxLength"/>).
 /// </summary>
 public static class PlatformMapping
 {
@@ -11,7 +12,4 @@ public static class PlatformMapping
     /// id of the transaction that last wrote the row — a save of a row changed since it was read fails.
     /// </summary>
     public const string ConcurrencyToken = "xmin";
-
-    /// <summary>The longest "who" an auditable entity records (<c>CreatedBy</c>, <c>UpdatedBy</c>): an account's id.</summary>
-    public const int AuditActorMaxLength = 100;
 }

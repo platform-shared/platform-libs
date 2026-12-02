@@ -22,8 +22,8 @@ internal sealed class PlatformMappingConvention : IModelFinalizingConvention
         {
             if (typeof(IAuditable).IsAssignableFrom(entityType.ClrType))
             {
-                entityType.FindProperty(nameof(IAuditable.CreatedBy))?.Builder.HasMaxLength(PlatformMapping.AuditActorMaxLength);
-                entityType.FindProperty(nameof(IAuditable.UpdatedBy))?.Builder.HasMaxLength(PlatformMapping.AuditActorMaxLength);
+                entityType.FindProperty(nameof(IAuditable.CreatedBy))?.Builder.HasMaxLength(IAuditable.ActorMaxLength);
+                entityType.FindProperty(nameof(IAuditable.UpdatedBy))?.Builder.HasMaxLength(IAuditable.ActorMaxLength);
             }
 
             if (entityType.BaseType is null && !entityType.IsOwned() && IsAggregateRoot(entityType.ClrType))

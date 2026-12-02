@@ -13,7 +13,10 @@ namespace Platform.Shared.Infrastructure.Persistence;
 /// </summary>
 public static class ProbeQuery
 {
-    /// <summary>Runs <paramref name="sql"/> and returns the first column of its first row.</summary>
+    /// <summary>
+    /// Runs <paramref name="sql"/> and returns the first column of its first row — null when it returns no row,
+    /// <see cref="DBNull"/> for a SQL null.
+    /// </summary>
     public static Task<object?> ScalarAsync(string connectionString, string sql, CancellationToken cancellationToken)
         => RunAsync(connectionString, sql, cancellationToken).WaitAsync(cancellationToken);
 
