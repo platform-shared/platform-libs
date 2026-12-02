@@ -21,9 +21,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Changed
 
-- **`GuidV7` says what its order is:** keys of a later millisecond sort later; keys made within one millisecond are in
-  no order (random bits follow the time), so a test that needs an order gives each key its own time. One of the
-  libraries' own tests relied on such an order and could fail by chance.
+- **`GuidV7.NewGuid()` keeps the order it makes keys in — within one millisecond too:** the 12 bits after the time count
+  the process's keys of that millisecond (RFC 9562's monotonic counter, from a random start), where .NET's
+  `Guid.CreateVersion7()` put random bits, so keys made within one millisecond sorted by chance — a feed read by key
+  ("newest first") and a test that made keys in a row could see them out of order. Keys of two processes made within
+  one millisecond are still in no order between them. `GuidV7.NewGuid(timestamp)` stays .NET's.
 - **The client factory's lines start at Warning** (`UsePlatformSerilog`): `System.Net.Http.HttpClient` wrote four lines at
   Information for every outgoing request — a BFF's to its identity provider, a service's to its email provider — the
   address among them. Unless `Logging:LogLevel` names it, it starts at Warning, as `Microsoft.AspNetCore` and
@@ -35,6 +37,8 @@ All packages in this repository are versioned in lockstep (same version number).
   them names `System.Net.Http.HttpClient` in `Logging:LogLevel`.
 - A process that reads a caller's account id from a principal itself reads it with `TokenSubject.Of`: the platform's rule,
   either name of the subject.
+- Keys made by `GuidV7.NewGuid()` within one millisecond now sort in the order they were made; a key made by .NET's
+  `Guid.CreateVersion7()` keeps random bits there — code that needs the order makes its keys by `GuidV7`.
 
 ## [1.35.0] - 2026-12-02
 
