@@ -12,6 +12,10 @@ namespace Platform.Shared.Validation;
 /// </summary>
 public sealed class CursorPageRules<T> : AbstractValidator<T>
 {
+    /// <summary>
+    /// The rules of the feed request <paramref name="page"/> picks out of the query, in the orders
+    /// <paramref name="sorts"/> allows.
+    /// </summary>
     public CursorPageRules(Expression<Func<T, CursorPageRequest>> page, ListSortSpec sorts)
     {
         var request = page.Compile();
@@ -52,6 +56,10 @@ public sealed class OffsetPageRules<T> : AbstractValidator<T>
     // The placeholder of the deepest row in the message, which a client's localized one takes from the params.
     private const string MaxRowsPlaceholder = "MaxRows";
 
+    /// <summary>
+    /// The rules of the registry request <paramref name="page"/> picks out of the query, in the orders
+    /// <paramref name="sorts"/> allows.
+    /// </summary>
     public OffsetPageRules(Expression<Func<T, OffsetPageRequest>> page, ListSortSpec sorts)
     {
         var request = page.Compile();
@@ -79,7 +87,7 @@ public sealed class OffsetPageRules<T> : AbstractValidator<T>
             Expression.MakeMemberAccess(page.Body, ((MemberExpression)member.Body).Member), page.Parameters);
 }
 
-/// <summary>Rules for a list's text search.</summary>
+/// <summary>The rule of a list's text search, for its validator: <c>RuleFor(q =&gt; q.Search).ValidSearch()</c>.</summary>
 public static class ListSearchRules
 {
     /// <summary><c>q</c>: absent, or <see cref="ListLimits.MinSearchLength"/>..<see cref="ListLimits.MaxSearchLength"/> characters.</summary>
