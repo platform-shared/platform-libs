@@ -9,7 +9,7 @@ namespace Platform.Shared.Messaging;
 /// W3C trace context in the message headers — only when something listens to its activity source; without
 /// a listener a consumer runs with no activity, its logs lose the TraceId and the events it publishes carry
 /// an empty one. Registering the source with OpenTelemetry makes the trace of the publishing request continue
-/// in the consumer. Nothing is exported yet: shipping traces (e.g. OTLP to Seq) is a separate decision.
+/// in the consumer.
 /// </summary>
 internal static class BusTracing
 {

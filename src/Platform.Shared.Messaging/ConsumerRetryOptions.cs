@@ -10,6 +10,7 @@ namespace Platform.Shared.Messaging;
 /// </summary>
 public sealed class ConsumerRetryOptions
 {
+    /// <summary>The configuration section: <c>Messaging:Retry</c>.</summary>
     public const string SectionName = "Messaging:Retry";
 
     /// <summary>The longest single delay accepted: a pending retry holds the message and a consumer slot.</summary>

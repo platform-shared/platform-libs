@@ -6,7 +6,7 @@ namespace Platform.Shared.Messaging;
 /// </summary>
 public sealed class BrokerOptions
 {
-    /// <summary>The configuration section the broker settings are read from.</summary>
+    /// <summary>The configuration section: <c>RabbitMQ</c>.</summary>
     public const string SectionName = "RabbitMQ";
 
     /// <summary>The broker: a host name (<c>rabbitmq</c>) or an AMQP address (<c>amqp://user:password@host:5672</c>).</summary>

@@ -6,6 +6,7 @@ namespace Platform.Shared.Messaging;
 /// </summary>
 public sealed class OutboxReadinessOptions
 {
+    /// <summary>The configuration section: <c>Messaging:Outbox</c>.</summary>
     public const string SectionName = "Messaging:Outbox";
 
     /// <summary>The name of the outbox readiness check in <c>/ready</c>.</summary>

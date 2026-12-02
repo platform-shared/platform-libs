@@ -20,19 +20,12 @@ namespace Platform.Shared.Messaging;
 public static class MassTransitExtensions
 {
     /// <summary>
-    /// Adds MassTransit with RabbitMQ and the EF Core transactional outbox (Bus Outbox).
-    /// The Bus Outbox (<c>UseBusOutbox</c>) replaces the scoped <c>IPublishEndpoint</c>
-    /// with a proxy that writes published messages into the OutboxMessage table within
-    /// the same transaction; the background <c>BusOutboxDeliveryService</c> delivers them
-    /// to RabbitMQ after commit. The service's DbContext must call
-    /// <c>modelBuilder.AddTransactionalOutboxEntities()</c> in OnModelCreating.
-    /// Consumers are registered via <paramref name="configureConsumers"/> and their
-    /// receive endpoints are configured with <c>ConfigureEndpoints</c> (routing by
-    /// message type), each with the consumer retry policy from <c>Messaging:Retry</c> and the consumer outbox
-    /// (inbox de-duplication + publish on commit). Producers need no explicit registration — publishing via
-    /// <c>IPublishEndpoint</c> routes by message type through the exchange. The outbox gets its readiness check
-    /// (<see cref="OutboxReadinessCheck{TContext}"/>, <c>Messaging:Outbox</c>). The broker is the one
-    /// <see cref="BrokerOptions"/> names (the <c>RabbitMQ</c> section; a missing host stops the start).
+    /// The bus of a service that publishes: the broker <see cref="BrokerOptions"/> names, and the transactional outbox — a
+    /// published message is written to it in the save's transaction and delivered after the commit (the context calls
+    /// <c>modelBuilder.AddTransactionalOutboxEntities()</c>) — with its readiness check
+    /// (<see cref="OutboxReadinessCheck{TContext}"/>, <c>Messaging:Outbox</c>). The consumers
+    /// <paramref name="configureConsumers"/> adds each get a queue of their own, the retries of <c>Messaging:Retry</c> and
+    /// the inbox, so a redelivered message is handled once.
     /// </summary>
     public static IServiceCollection AddPlatformMassTransit<TContext>(
         this IServiceCollection services,
@@ -180,12 +173,8 @@ public static class MassTransitExtensions
             return options;
         });
 
-        // Include the namespace in endpoint names so each service gets its own
-        // queue per consumer. Without this, two services consuming the same
-        // message type (e.g. OrderPlaced in Billing + Shipping) would share
-        // one queue and round-robin messages — only one of them would receive
-        // each event. The namespace already contains the service name, so
-        // endpoint names become unique per service automatically.
+        // The namespace — a service's own — in an endpoint's name gives each service a queue of its own per consumer:
+        // without it, two services consuming one message type would share a queue and each get only some of its messages.
         cfg.ConfigureEndpoints(ctx, new DefaultEndpointNameFormatter(includeNamespace: true));
     }
 }
