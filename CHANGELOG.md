@@ -41,6 +41,11 @@ All packages in this repository are versioned in lockstep (same version number).
   does not say (what it throws, what null means, a unit) — in the documentation file each package carries, which an IDE
   shows; a description that only repeated a name now says what it means, a long one is cut to its facts.
 
+### Removed
+
+- **`WebServiceCollectionExtensions.ForwardedHeadersSection`**: an alias of `TrustedProxiesOptions.SectionName` that
+  nothing read.
+
 ### Fixed
 
 - **Two nulls are equal under `==`** (`Entity<TId>`, `ValueObject`): the operator answered false whenever either side
@@ -57,6 +62,7 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - The bound of an auditable entity's "who" moved to the interface that defines it: `IAuditable.ActorMaxLength` (it was
   `PlatformMapping.AuditActorMaxLength`, now gone); the value is the same, 100.
+- `WebServiceCollectionExtensions.ForwardedHeadersSection` is gone: `TrustedProxiesOptions.SectionName` names the section.
 - A database failure no longer writes EF Core's `CommandError` and `SaveChangesFailed` lines at Error — the host's line
   of the failure, with its stack, is the one to look for; a log query that counted those events counts the host's line.
 - **An API request without a client address is an error** (`AddPlatformRateLimiting`): an anonymous request to `/api`

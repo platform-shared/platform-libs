@@ -94,9 +94,6 @@ public static class WebServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>The configuration section naming the trusted proxies (<see cref="TrustedProxiesOptions"/>).</summary>
-    public const string ForwardedHeadersSection = TrustedProxiesOptions.SectionName;
-
     /// <summary>
     /// The forwarded headers, the error answers and the probes (<c>/health</c>, <c>/ready</c>). Called first after
     /// <c>Build()</c> — right after <c>UsePlatformRequestLogging</c>, so the request log records the final status — and
