@@ -9,6 +9,16 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-12-02
+
+Every run of a scheduled job is a trace of its own, its end written at Information, so whether a job ran shows in a
+server's log. Every public type and member of the libraries is described — what it is for and how it is used — and the
+shared checks hold a package to it. A request with no client address is an error rather than a budget every such request
+shares, the API document's check takes an image as a body, a key a client made up is never named in an error, two nulls
+are equal, and a database failure is written once, by the work's host. **Breaking** for a test host whose anonymous
+requests reach `/api` (it sets an address), a test that kept the image's answer as an exception, a log level set for
+the scheduler's old category, and a reader of the two names that are gone: the upgrade notes list each step.
+
 ### Added
 
 - **`FakeServer`** (`Platform.Shared.Testing`): a test's stand-in for a server on a free port of the loopback, logging
@@ -936,7 +946,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...HEAD
+[1.35.0]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...v1.34.0
 [1.33.1]: https://github.com/platform-shared/platform-libs/compare/v1.33.0...v1.33.1
 [1.33.0]: https://github.com/platform-shared/platform-libs/compare/v1.32.0...v1.33.0
