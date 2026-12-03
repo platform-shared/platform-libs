@@ -76,7 +76,7 @@ public static class BffEndpoints
             "The identity provider's return: the session made and its cookie set, then the app; a sign-in refused leads " +
             "to the app with `signInError`.");
         app.MapPost("/logout", Logout).AsANavigation(
-            "SignOut", "Sign out",
+            "SignOut", "End the session and the sign-in",
             "Ends the session, revokes its refresh token and leads the browser to the identity provider's sign-out, which " +
             "returns it to the sign-out's callback; to the app with `signOutError` when the provider cannot be reached.");
 
