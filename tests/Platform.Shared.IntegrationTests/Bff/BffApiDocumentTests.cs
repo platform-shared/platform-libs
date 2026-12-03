@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Platform.Shared.Web;
 
@@ -62,6 +63,18 @@ public sealed class BffApiDocumentTests
             .Where(tag => Text(tag, "name") == PlatformApiTags.SignIn)
             .Select(tag => Text(tag, "description"))
             .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
+
+    [Test]
+    public void ACaller_ShouldProveItselfByTheSessionsCookie_AndTheCsrfHeader()
+    {
+        var proofs = _host.Services.GetServices<PlatformApiSecurity>().ToList();
+
+        proofs.Select(proof => (proof.Scheme.In, proof.Scheme.Name)).Should().BeEquivalentTo(
+        [
+            (Microsoft.OpenApi.ParameterLocation.Cookie, _host.App.SessionCookieName),
+            (Microsoft.OpenApi.ParameterLocation.Header, "X-CSRF")
+        ]);
+    }
 
     private JsonElement Operation(string method, string path) =>
         _document.GetProperty("paths").GetProperty(path).GetProperty(method);

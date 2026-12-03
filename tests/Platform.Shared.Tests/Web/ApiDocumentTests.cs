@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 using NUnit.Framework;
 using Platform.Shared.Kernel.Paging;
 using Platform.Shared.Security;
@@ -55,6 +56,8 @@ public sealed class ApiDocumentTests
     private const string SampleDescription = "The sample host's own API.";
     private const string SampleTag = "Items";
     private const string SampleTagHolds = "The sample's items.";
+    private const string BearerScheme = "Bearer";
+    private const string SampleProof = "SampleProof";
 
     private WebApplication _app = null!;
     private JsonElement _document;
@@ -79,7 +82,10 @@ public sealed class ApiDocumentTests
             SampleTitle, SampleDescription, new Dictionary<string, string> { [SampleTag] = SampleTagHolds }));
         builder.Services.AddPlatformRateLimiting(builder.Configuration);
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
-            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
+            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(BearerScheme, null);
+        builder.Services.AddSingleton(new PlatformApiSecurity(
+            SampleProof, new OpenApiSecurityScheme { Type = SecuritySchemeType.ApiKey, In = ParameterLocation.Header, Name = "X-Sample" }));
         builder.Services.AddPlatformAuthorization();
 
         _app = builder.Build();
@@ -227,6 +233,37 @@ public sealed class ApiDocumentTests
             .Where(tag => Text(tag, "name") == PlatformApiTags.Platform)
             .Select(tag => Text(tag, "description"))
             .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
+
+    [Test]
+    public void TheWaysACallerProvesItself_ShouldBeDeclared_ABearerTokenWhereTheProcessTakesOne()
+    {
+        var schemes = _document.GetProperty("components").GetProperty("securitySchemes");
+
+        Text(schemes.GetProperty(BearerScheme), "type").Should().Be("http");
+        Text(schemes.GetProperty(BearerScheme), "scheme").Should().Be("bearer");
+        Text(schemes.GetProperty(SampleProof), "type").Should().Be("apiKey");
+    }
+
+    [TestCase("get", "/items/{id}", true)]
+    [TestCase("get", "/admin/items", true)]
+    [TestCase("get", "/api/items", false)]
+    [TestCase("get", "/health", false)]
+    public void AnOperation_ShouldAskForEveryProof_OnlyWhereItRequiresACaller(string method, string path, bool requires)
+    {
+        var operation = _document.GetProperty("paths").GetProperty(path).GetProperty(method);
+        var asked = operation.TryGetProperty("security", out var security)
+            ? security.EnumerateArray().SelectMany(requirement => requirement.EnumerateObject().Select(scheme => scheme.Name)).ToList()
+            : [];
+
+        if (requires)
+        {
+            asked.Should().BeEquivalentTo(BearerScheme, SampleProof);
+        }
+        else
+        {
+            asked.Should().BeEmpty();
+        }
+    }
 
     [Test]
     public void TheDocumentsInfo_ShouldNameTheProcess_ItsVersion_AndWhatItServes()

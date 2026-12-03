@@ -120,7 +120,7 @@ internal static class ApiDocumentResponses
 
     // As the authorization middleware decides it: the route's own requirements, else the fallback policy; none for a
     // route anyone may call.
-    private static async Task<AuthorizationPolicy?> PolicyOfAsync(IServiceProvider services, IList<object> metadata)
+    internal static async Task<AuthorizationPolicy?> PolicyOfAsync(IServiceProvider services, IList<object> metadata)
     {
         if (metadata.OfType<IAllowAnonymous>().Any() || services.GetService<IAuthorizationPolicyProvider>() is not { } provider)
         {

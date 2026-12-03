@@ -55,6 +55,7 @@ public static class OpenApiExtensions
         options.AddSchemaTransformer(DescribeEnumName);
         options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
         options.AddOperationTransformer(ApiDocumentNames.ReferToTheEnumAsync);
+        options.AddOperationTransformer(ApiDocumentSecurity.RequireAsync);
         options.AddDocumentTransformer((document, _, _) =>
         {
             ApiDocumentResponses.DropTheFrameworksProblem(document);

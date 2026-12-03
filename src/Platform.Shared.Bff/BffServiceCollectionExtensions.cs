@@ -7,10 +7,12 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.OpenApi;
 using OpenIddict.Client;
 using OpenIddict.Client.AspNetCore;
 using Platform.Shared.Caching;
 using Platform.Shared.Security;
+using Platform.Shared.Web;
 
 namespace Platform.Shared.Bff;
 
@@ -107,6 +109,22 @@ public static class BffServiceCollectionExtensions
 
         // The platform's admin requirement and its handler; the fallback it sets is replaced below.
         services.AddPlatformAuthorization();
+
+        // What the API document asks of a caller: the session's cookie, and on /api the CSRF header.
+        services.AddSingleton(new PlatformApiSecurity(BffSessionAuthenticationHandler.SchemeName, new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.ApiKey,
+            In = ParameterLocation.Cookie,
+            Name = application.SessionCookieName,
+            Description = "The session's cookie, set by the sign-in; the browser sends it by itself."
+        }));
+        services.AddSingleton(new PlatformApiSecurity(CsrfHeaderMiddleware.HeaderName, new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.ApiKey,
+            In = ParameterLocation.Header,
+            Name = CsrfHeaderMiddleware.HeaderName,
+            Description = $"`{CsrfHeaderMiddleware.HeaderName}: 1` on every request to /api — a page of another site cannot send it."
+        }));
 
         var policy = new AuthorizationPolicyBuilder(BffSessionAuthenticationHandler.SchemeName).RequireAuthenticatedUser();
         if (application.RequiresAdmin)

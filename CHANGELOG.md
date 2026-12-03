@@ -38,6 +38,12 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A registry's page names every member required** (`Platform.Shared.Web`): `PageResult<T>` is a positional record —
   the page's counts and flags members of its own, not computed properties — so the document lists each as required, as
   the platform always writes it; a client's type took every one as optional. The JSON is the same.
+- **Who may call an operation, in the API document** (`Platform.Shared.Web`, `Platform.Shared.Bff`): every way a caller
+  proves itself is a security scheme of the document — a bearer token wherever the process registers ASP.NET Core's
+  `Bearer` scheme, a BFF's session cookie and its `X-CSRF` header (`PlatformApiSecurity`, which a package registers for
+  a way of its own) — and an operation that requires a caller, by the policy the authorization middleware applies to
+  it, asks for them; one anyone may call asks for none. Scopes stay unnamed: OpenAPI lists them only for OAuth's
+  schemes — an admin's route shows by its path and its 403.
 - **Scalar reads the API document, not Swagger UI** (`Platform.Shared.Web`): `MapPlatformOpenApi` maps Scalar's page at
   `/scalar/v1` (anonymous, where the deployment publishes the document), its assets served by the process and nothing
   sent outward — its telemetry, on by default, its AI agent, its MCP integration and its button to the vendor's hosted
