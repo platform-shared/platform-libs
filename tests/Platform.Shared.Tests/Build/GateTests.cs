@@ -104,6 +104,7 @@ public sealed partial class GateTests
         var files = AdditionalFiles(output).Select(Path.GetFileName).ToList();
         files.Should().Contain("Platform.Shared.Kernel.xml", "the generator describes the platform's types from it");
         files.Should().NotContain("Microsoft.Extensions.Logging.Abstractions.xml", "only the platform's packages describe a document");
+        files.Should().ContainSingle(file => file == "Platform.Shared.Sample.xml", "a project reference's file the framework gives already");
     }
 
     [Test]

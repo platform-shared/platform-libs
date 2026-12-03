@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The project between ApiDocument and Platform.Shared.Sample. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Shared.Sample\Platform.Shared.Sample.csproj" />
+  </ItemGroup>
+</Project>

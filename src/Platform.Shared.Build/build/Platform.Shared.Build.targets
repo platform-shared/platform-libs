@@ -37,12 +37,15 @@
 
   <!-- The platform's packages describe a process's API document as its own projects do: ASP.NET Core's generator of XML
        comments reads a reference's documentation from AdditionalFiles, and its package puts there only the project
-       references'. Only where the generator runs (its interceptors' namespace) and only the platform's packages. -->
+       references'. Only where the generator runs (its interceptors' namespace) and only the platform's packages — a
+       project reference reached through another carries its project's id as a package's does, and the package's own
+       target gives its file already. -->
   <Target Name="PlatformApiDocumentComments" AfterTargets="ResolveReferences"
           Condition="$(InterceptorsNamespaces.Contains('Microsoft.AspNetCore.OpenApi.Generated'))">
     <ItemGroup>
       <AdditionalFiles Include="@(ReferencePath->'%(RootDir)%(Directory)%(Filename).xml')"
                        Condition="'%(ReferencePath.Extension)' == '.dll'
+                                  and '%(ReferencePath.ReferenceSourceTarget)' != 'ProjectReference'
                                   and $([System.String]::Copy('%(ReferencePath.NuGetPackageId)').StartsWith('Platform.Shared.'))
                                   and Exists('%(ReferencePath.RootDir)%(ReferencePath.Directory)%(ReferencePath.Filename).xml')"
                        KeepMetadata="Identity" />

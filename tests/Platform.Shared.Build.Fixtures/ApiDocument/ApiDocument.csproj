@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- A process with the API document's generator, referencing a platform package and another package: only the
-       platform's package's comments go to the generator. The platform's package stands as a reference carrying its
-       package's id, as a restore gives one; the test names its assembly (PlatformPackageAssembly). Not in the
-       fixtures' solution: GateTests reads its references alone. -->
+       platform's package's comments go to the generator, and a platform's project reached through another
+       (Platform.Shared.Sample) goes once. The platform's package stands as a reference carrying its package's id, as a
+       restore gives one; the test names its assembly (PlatformPackageAssembly). Not in the fixtures' solution:
+       GateTests reads its references alone. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <Reference Include="Platform.Shared.Kernel" HintPath="$(PlatformPackageAssembly)" NuGetPackageId="Platform.Shared.Kernel" />
+    <ProjectReference Include="..\ApiDocument.Model\ApiDocument.Model.csproj" />
   </ItemGroup>
 </Project>

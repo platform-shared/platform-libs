@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A platform's project that ApiDocument reaches only through ApiDocument.Model: a restore names such a reference by
+       its project's id, as it names a package's. -->
+</Project>
