@@ -179,8 +179,9 @@ analyzers at their recommended set and code style in the build, every warning an
 check of its references (`PSB0001` a package the platform does not use, `PSB0002` a layer reaching past the dependency
 rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
 included. A project that ships as a package says so — `<PlatformPublicApi>true</PlatformPublicApi>` — and every public
-type and member of it is then described: an undescribed one is an error (CS1591); in any other project a missing
-description is none. A project with ASP.NET Core's generator of the API document's comments gives it the platform's
+type and member of it is then described: an undescribed one is an error (CS1591), and so is a parameter its member's
+description leaves out (CS1573); in any other project neither is — a handler describes the values of its operation, not
+the services it takes. A project with ASP.NET Core's generator of the API document's comments gives it the platform's
 packages' XML documentation too — the generator reads only its project references' by itself — so the platform's types
 (the problem, a page, the probes' reports) are described in the process's document. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
 underscores. The secret scanner's rules are `gitleaks/platform.toml` of the package (its path — the property

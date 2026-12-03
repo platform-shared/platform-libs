@@ -58,6 +58,11 @@ All packages in this repository are versioned in lockstep (same version number).
   `/scalar/v1` (anonymous, where the deployment publishes the document), its assets served by the process and nothing
   sent outward — its telemetry, on by default, its AI agent, its MCP integration and its button to the vendor's hosted
   client are off. `Swashbuckle.AspNetCore`, used for the page alone, is gone with what it brought (its generator too).
+- **A handler describes its operation's values, not the services it takes** (`Platform.Shared.Build`): a parameter a
+  member's description leaves out (CS1573) is an error only where an undescribed member is — in a project that ships as
+  a package (`PlatformPublicApi`). Elsewhere a description says what the name and the types do not: a handler's names
+  the values a client sends — a route's, a query's, the body — never the `HttpContext`, the sender or the token it takes
+  beside them.
 
 ### Upgrade notes
 

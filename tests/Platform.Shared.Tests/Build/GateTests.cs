@@ -61,9 +61,16 @@ public sealed partial class GateTests
             Environment.NewLine, string.Join(Environment.NewLine, _errors));
 
     [Test]
-    public void PackagesUndescribedPublicMember_ShouldBeAnError() =>
-        // Clean has one too and builds: only a project that ships as a package describes its public API whole.
-        LinesOf("PublicApi").Should().ContainSingle().Which.Should().Contain("CS1591").And.Contain("Catalog.Undescribed");
+    public void APackagesPublicApi_ShouldBeDescribedWhole()
+    {
+        // Clean has both too and builds: only a project that ships as a package describes its public API whole — a
+        // handler of a process describes the values of its operation, not the services it takes.
+        var lines = LinesOf("PublicApi");
+
+        lines.Should().ContainSingle(l => Code(l) == "CS1591" && l.Contains("Catalog.Undescribed"));
+        lines.Should().ContainSingle(l => Code(l) == "CS1573" && l.Contains("percent"));
+        lines.Should().HaveCount(2);
+    }
 
     [Test]
     public void ForbiddenAndUnpinnedPackages_ShouldBeErrors()

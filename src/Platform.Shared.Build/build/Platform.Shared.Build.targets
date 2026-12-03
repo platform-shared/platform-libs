@@ -9,9 +9,10 @@
     <_PlatformLayer Condition="$(MSBuildProjectName.EndsWith('.Infrastructure'))">Infrastructure</_PlatformLayer>
 
     <!-- A project that ships as a package says so (PlatformPublicApi): its public API is described whole, an undescribed
-         public type or member an error. Elsewhere a comment is written where it states what the name and the types do
-         not. Read here, after the project, so the project's own file may say it. -->
-    <NoWarn Condition="'$(PlatformPublicApi)' != 'true'">$(NoWarn);CS1591</NoWarn>
+         public type or member or a parameter left out of its member's description an error. Elsewhere a comment is
+         written where it states what the name and the types do not — a handler describes its operation's values, not the
+         services it takes. Read here, after the project, so the project's own file may say it. -->
+    <NoWarn Condition="'$(PlatformPublicApi)' != 'true'">$(NoWarn);CS1591;CS1573</NoWarn>
 
     <!-- No project references these: a mapper by convention, an in-memory database for tests, a vendor's SDK that sends
          telemetry outward, a storage vendor's own SDK (the object storage is the S3 API). -->
