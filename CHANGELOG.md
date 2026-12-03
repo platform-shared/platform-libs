@@ -79,6 +79,9 @@ All packages in this repository are versioned in lockstep (same version number).
   `see cref` becomes in the document. A process's test of its document holds it to them with the version it moves to.
 - **`MissingAnswers` names the codes a route may answer** (`Platform.Shared.Testing`, **breaking**): an operation's
   expected refusals are its codes under their statuses (`(404, OrderErrors.NotFound)`), where they were statuses alone.
+- **A body of bytes described in the API document** (`Platform.Shared.Web`): the framework names the schema of a stream
+  or a form's file (`Stream`, `IFormFile` — a `string` of format `binary`) as a type of its own, which no comment of the
+  process can describe; the platform describes it, so a process answering a file (an image) keeps the document's form.
 
 ### Upgrade notes
 

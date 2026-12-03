@@ -53,6 +53,7 @@ public static class OpenApiExtensions
         });
         options.CreateSchemaReferenceId = new ApiDocumentNames().SchemaIdOf;
         options.AddSchemaTransformer(DescribeEnumName);
+        options.AddSchemaTransformer(DescribeBytes);
         options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
         options.AddOperationTransformer(ApiDocumentNames.ReferToTheEnumAsync);
         options.AddOperationTransformer(ApiDocumentSecurity.RequireAsync);
@@ -101,6 +102,21 @@ public static class OpenApiExtensions
 
         return Task.CompletedTask;
     }
+
+    // A body of bytes — a stream, a form's file — is a schema of the framework's own (Stream, IFormFile), which no comment
+    // of the process describes.
+    private static Task DescribeBytes(OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (schema.Format == BinaryFormat && string.IsNullOrEmpty(schema.Description))
+        {
+            schema.Description = "Bytes of a file, of the media type the answer or the request names.";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // The format of a string of bytes, as the framework writes a stream's or a file's schema.
+    private const string BinaryFormat = "binary";
 
     /// <summary>
     /// Maps the OpenAPI document (<c>/openapi/v1.json</c>) and the page that reads it (Scalar, <c>/scalar/v1</c>) — where the deployment publishes them

@@ -63,6 +63,7 @@ public sealed class ApiDocumentTests
     private const string SampleTag = "Items";
     private const string SampleTagHolds = "The sample's items.";
     private const string BearerScheme = "Bearer";
+    private const string PictureType = "image/webp";
     private const string SampleProof = "SampleProof";
 
     private WebApplication _app = null!;
@@ -106,6 +107,9 @@ public sealed class ApiDocumentTests
         items.MapGet("/items/{id:guid}", SampleEndpoints.GetSampleItem)
             .WithName(nameof(SampleEndpoints.GetSampleItem))
             .ProducesError(StatusCodes.Status404NotFound, "Sample.NotFound");
+        items.MapGet("/items/{id:guid}/picture", SampleEndpoints.GetSampleItemPicture)
+            .WithName(nameof(SampleEndpoints.GetSampleItemPicture))
+            .Produces<Stream>(StatusCodes.Status200OK, PictureType);
         items.MapPost("/items", SampleEndpoints.AddSampleItem)
             .WithName(nameof(SampleEndpoints.AddSampleItem))
             .ProducesError(StatusCodes.Status409Conflict, SampleEndpoints.NameTaken);
@@ -386,6 +390,17 @@ public sealed class ApiDocumentTests
     }
 
     [Test]
+    public void ABodyOfBytes_ShouldBeDescribed_ThoughNoCommentOfTheProcessCan()
+    {
+        var reference = Responses("get", "/items/{id}/picture").GetProperty("200").GetProperty("content")
+            .GetProperty(PictureType).GetProperty("schema").GetProperty("$ref").GetString()!;
+        var schema = _document.GetProperty("components").GetProperty("schemas").GetProperty(reference.Split('/')[^1]);
+
+        Text(schema, "format").Should().Be("binary");
+        Text(schema, "description").Should().NotBeNullOrEmpty("the framework's type of bytes has no comment to describe it");
+    }
+
+    [Test]
     public async Task TwoTypesOfOneName_ShouldFailTheDocument()
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
@@ -453,6 +468,10 @@ public sealed class ApiDocumentTests
         /// <param name="id">The id of the item to read.</param>
         internal static Results<Ok<SampleItem>, ProblemHttpResult> GetSampleItem(Guid id, HttpContext http) =>
             Result<SampleItem>.Success(new SampleItem(id, "sample")).ToResponse(http);
+
+        /// <summary>Read the picture of an item</summary>
+        /// <param name="id">The id of the item whose picture to read.</param>
+        internal static FileContentHttpResult GetSampleItemPicture(Guid id) => TypedResults.Bytes(id.ToByteArray(), PictureType);
 
         /// <summary>Add an item</summary>
         /// <param name="item">The item to add.</param>
