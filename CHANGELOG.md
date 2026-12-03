@@ -35,6 +35,9 @@ All packages in this repository are versioned in lockstep (same version number).
 - **The document says whose it is** (`Platform.Shared.Web`): `UsePlatformDocument(title, description, tags)` — the
   process's name for a reader and what its API serves (the document's `info`, its version the process's build, where it
   said the assembly's name and 1.0.0), and its own tags, each with what it holds (the platform describes its own).
+- **A registry's page names every member required** (`Platform.Shared.Web`): `PageResult<T>` is a positional record —
+  the page's counts and flags members of its own, not computed properties — so the document lists each as required, as
+  the platform always writes it; a client's type took every one as optional. The JSON is the same.
 
 ### Upgrade notes
 
@@ -50,6 +53,7 @@ All packages in this repository are versioned in lockstep (same version number).
   and ASP.NET Core refuses a second at start.
 - A client's generated types change names with the schemas (`OrderDto` → `Order`); a process whose two
   answered types share a name once the suffix is off (`Item` and `ItemDto`) renames one — its document fails until then.
+- `PageResult<T>` is made by `PageResult<T>.Create` as before; an object initializer of its members no longer compiles.
 
 ## [1.36.0] - 2026-12-02
 

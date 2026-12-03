@@ -99,6 +99,7 @@ public sealed class ApiDocumentTests
         _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem).WithTags(SampleTag);
         _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
             TypedResults.Ok(new CursorPage<SampleThingDto>([], null, false)));
+        _app.MapGet("/registry", () => TypedResults.Ok(PageResult<SampleItem>.Create([], 0, 1, 25)));
 
         await _app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -244,6 +245,19 @@ public sealed class ApiDocumentTests
             .Where(tag => Text(tag, "name") == SampleTag)
             .Select(tag => Text(tag, "description"))
             .Should().ContainSingle().Which.Should().Be(SampleTagHolds);
+
+    [TestCase("CursorPageOfSampleThing", new[] { "previousCursor" })]
+    [TestCase("PageResultOfSampleItem", new string[0])]
+    public void APagesMembers_ShouldBeRequired_ButThoseWithADefault(string schemaName, string[] optional)
+    {
+        var schema = _document.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
+        var members = schema.GetProperty("properties").EnumerateObject().Select(property => property.Name);
+        var required = schema.TryGetProperty("required", out var names)
+            ? names.EnumerateArray().Select(name => name.GetString()!).ToList()
+            : [];
+
+        required.Should().BeEquivalentTo(members.Except(optional), "a client's type takes a member the platform always writes as present");
+    }
 
     [Test]
     public void ASchemasName_ShouldBeItsTypes_WithoutTheDtoSuffix()
