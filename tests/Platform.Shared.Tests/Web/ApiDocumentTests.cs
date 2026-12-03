@@ -51,6 +51,11 @@ public sealed class ApiDocumentTests
     /// <param name="Shape">Its shape.</param>
     public sealed record SampleThingDto(Guid Id, SampleShape Shape);
 
+    private const string SampleTitle = "Sample service";
+    private const string SampleDescription = "The sample host's own API.";
+    private const string SampleTag = "Items";
+    private const string SampleTagHolds = "The sample's items.";
+
     private WebApplication _app = null!;
     private JsonElement _document;
 
@@ -70,7 +75,8 @@ public sealed class ApiDocumentTests
         });
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument(
+            SampleTitle, SampleDescription, new Dictionary<string, string> { [SampleTag] = SampleTagHolds }));
         builder.Services.AddPlatformRateLimiting(builder.Configuration);
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
@@ -90,7 +96,7 @@ public sealed class ApiDocumentTests
         _app.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
             .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"));
         _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
-        _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem);
+        _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem).WithTags(SampleTag);
         _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
             TypedResults.Ok(new CursorPage<SampleThingDto>([], null, false)));
 
@@ -222,6 +228,24 @@ public sealed class ApiDocumentTests
             .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
 
     [Test]
+    public void TheDocumentsInfo_ShouldNameTheProcess_ItsVersion_AndWhatItServes()
+    {
+        var info = _document.GetProperty("info");
+
+        Text(info, "title").Should().Be(SampleTitle);
+        Text(info, "description").Should().Be(SampleDescription);
+        Text(info, "version").Should().Be(
+            PlatformVersionInfo.FromAssembly(System.Reflection.Assembly.GetEntryAssembly()!, null, string.Empty).Version);
+    }
+
+    [Test]
+    public void AProcesssTag_ShouldBeDescribedAsTheProcessSays() =>
+        _document.GetProperty("tags").EnumerateArray()
+            .Where(tag => Text(tag, "name") == SampleTag)
+            .Select(tag => Text(tag, "description"))
+            .Should().ContainSingle().Which.Should().Be(SampleTagHolds);
+
+    [Test]
     public void ASchemasName_ShouldBeItsTypes_WithoutTheDtoSuffix()
     {
         var names = _document.GetProperty("components").GetProperty("schemas").EnumerateObject()
@@ -254,7 +278,8 @@ public sealed class ApiDocumentTests
         });
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument(
+            SampleTitle, SampleDescription, new Dictionary<string, string> { [SampleTag] = SampleTagHolds }));
         await using var app = builder.Build();
         app.UsePlatformWeb();
         app.MapPlatformOpenApi();

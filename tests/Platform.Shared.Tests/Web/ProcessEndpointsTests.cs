@@ -42,7 +42,7 @@ public sealed class ProcessEndpointsTests
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [ApiDocumentKey] = "true" });
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument("Sample service", "A process's own routes."));
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
         builder.Services.AddPlatformAuthorization();
@@ -87,7 +87,7 @@ public sealed class ProcessEndpointsTests
         builder.Logging.AddPlatformTestLogging();
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument("Sample service", "A process's own routes."));
         await using var app = builder.Build();
         app.UsePlatformWeb();
         app.MapPlatformOpenApi();

@@ -7,7 +7,7 @@ namespace Platform.Shared.Web;
 
 /// <summary>
 /// The names of a document's schemas in one form: a type's own name without the <c>Dto</c> suffix a service's answers
-/// carry, a generic's followed by its arguments' (<c>CursorPageOfMessage</c>), as ASP.NET Core names them otherwise; an
+/// carry, a generic's followed by its arguments' (<c>CursorPageOfOrder</c>), as ASP.NET Core names them otherwise; an
 /// <c>EnumName&lt;T&gt;</c> is no schema of its own — its parameter refers to <c>T</c>'s. Two types of one name would
 /// merge into one schema: the document fails instead, naming both.
 /// </summary>

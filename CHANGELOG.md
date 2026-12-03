@@ -32,11 +32,15 @@ All packages in this repository are versioned in lockstep (same version number).
   answers carry (`Order`, `CursorPageOfOrder`), where the documents named `…Dto` beside bare names; a query's
   `EnumName<T>` refers to `T`'s schema, where it was a copy of its own (`EnumNameOfOrderStatus` beside
   `OrderStatus`). Two types of one name would merge into one schema: the document fails instead, naming both.
+- **The document says whose it is** (`Platform.Shared.Web`): `UsePlatformDocument(title, description, tags)` — the
+  process's name for a reader and what its API serves (the document's `info`, its version the process's build, where it
+  said the assembly's name and 1.0.0), and its own tags, each with what it holds (the platform describes its own).
 
 ### Upgrade notes
 
 - A process replaces `builder.Services.AddPlatformOpenApi()` with
-  `builder.Services.AddOpenApi(options => options.UsePlatformDocument())` and references `Microsoft.AspNetCore.OpenApi`
+  `builder.Services.AddOpenApi(options => options.UsePlatformDocument(title, description, tags))` — its name, what its
+  API serves and its tags' descriptions — and references `Microsoft.AspNetCore.OpenApi`
   directly — the package carries the generator, which does not flow through a package's dependencies. The generator
   reads only internal and public members: a handler that is to describe its operation is internal, not private. The
   document's address and its content are otherwise the same.

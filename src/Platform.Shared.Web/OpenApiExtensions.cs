@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.OpenApi;
@@ -22,8 +23,33 @@ public static class OpenApiExtensions
     /// <c>Microsoft.AspNetCore.OpenApi</c> referenced directly, which carries the generator, and the handlers internal or
     /// public: it reads no private method.
     /// </summary>
-    public static OpenApiOptions UsePlatformDocument(this OpenApiOptions options)
+    /// <param name="options">The options of the process's own <c>AddOpenApi</c>.</param>
+    /// <param name="title">The process's name for a reader (<c>Catalog service</c>) — the document's title.</param>
+    /// <param name="description">What the process's API serves, in a sentence or two — the document's description.</param>
+    /// <param name="tags">The process's own tags by name, each with what it holds; the platform describes its own
+    /// (<see cref="PlatformApiTags"/>).</param>
+    public static OpenApiOptions UsePlatformDocument(
+        this OpenApiOptions options, string title, string description, IReadOnlyDictionary<string, string>? tags = null)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        var version = PlatformVersionInfo.FromAssembly(
+            Assembly.GetEntryAssembly() ?? typeof(OpenApiExtensions).Assembly, title, string.Empty).Version;
+        var descriptions = new Dictionary<string, string>(PlatformTags);
+        foreach (var (name, holds) in tags ?? new Dictionary<string, string>())
+        {
+            descriptions[name] = holds;
+        }
+
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Info ??= new OpenApiInfo();
+            document.Info.Title = title;
+            document.Info.Version = version;
+            document.Info.Description = description;
+            DescribeTags(document, descriptions);
+            return Task.CompletedTask;
+        });
         options.CreateSchemaReferenceId = new ApiDocumentNames().SchemaIdOf;
         options.AddSchemaTransformer(DescribeEnumName);
         options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
@@ -31,7 +57,6 @@ public static class OpenApiExtensions
         options.AddDocumentTransformer((document, _, _) =>
         {
             ApiDocumentResponses.DropTheFrameworksProblem(document);
-            DescribeThePlatformsTags(document);
             return Task.CompletedTask;
         });
         return options;
@@ -44,12 +69,12 @@ public static class OpenApiExtensions
             "A person's sign-in to the app and sign-out: the browser's navigations, each answered by a redirect."
     };
 
-    // The framework lists a document's tags by name; the platform's own say what they hold.
-    private static void DescribeThePlatformsTags(OpenApiDocument document)
+    // The framework lists a document's tags by name; each says what it holds.
+    private static void DescribeTags(OpenApiDocument document, Dictionary<string, string> descriptions)
     {
         foreach (var tag in document.Tags ?? Enumerable.Empty<OpenApiTag>())
         {
-            if (tag.Name is { } name && PlatformTags.TryGetValue(name, out var description))
+            if (tag.Name is { } name && descriptions.TryGetValue(name, out var description))
             {
                 tag.Description = description;
             }
