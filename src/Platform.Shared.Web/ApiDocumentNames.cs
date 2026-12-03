@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
@@ -8,7 +9,8 @@ namespace Platform.Shared.Web;
 /// <summary>
 /// The names of a document's schemas in one form: a type's own name without the <c>Dto</c> suffix a service's answers
 /// carry, a generic's followed by its arguments' (<c>CursorPageOfOrder</c>), as ASP.NET Core names them otherwise; an
-/// <c>EnumName&lt;T&gt;</c> is no schema of its own — its parameter refers to <c>T</c>'s. Two types of one name would
+/// <c>EnumName&lt;T&gt;</c> is no schema of its own — its parameter refers to <c>T</c>'s — nor is a <c>JsonElement</c>,
+/// a value of any shape its member describes. Two types of one name would
 /// merge into one schema: the document fails instead, naming both.
 /// </summary>
 internal sealed class ApiDocumentNames
@@ -20,8 +22,9 @@ internal sealed class ApiDocumentNames
     /// <summary>The schema's name of a type, for <c>OpenApiOptions.CreateSchemaReferenceId</c>; null where the framework inlines it.</summary>
     public string? SchemaIdOf(JsonTypeInfo info)
     {
+        // A JSON value of any shape is a schema saying nothing ({}): it stays where its member is, described there.
         var type = Nullable.GetUnderlyingType(info.Type) ?? info.Type;
-        if (IsEnumName(type) || OpenApiOptions.CreateDefaultSchemaReferenceId(info) is null)
+        if (IsEnumName(type) || type == typeof(JsonElement) || OpenApiOptions.CreateDefaultSchemaReferenceId(info) is null)
         {
             return null;
         }

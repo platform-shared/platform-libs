@@ -70,7 +70,10 @@ public sealed class ApiDocumentTests
     /// <param name="Inside">The item in the box; null when the box is empty.</param>
     /// <param name="Shape">The box's shape; null when it has none yet.</param>
     /// <param name="Size">The box's size; null when nobody measured it.</param>
-    public sealed record SampleBox(SampleItem Label, SampleItem? Inside, SampleShape? Shape, SampleSize? Size);
+    /// <param name="Contents">What the box holds, in whatever shape its owner gave it.</param>
+    /// <param name="Note">A note on the box, in any shape; null without one.</param>
+    public sealed record SampleBox(
+        SampleItem Label, SampleItem? Inside, SampleShape? Shape, SampleSize? Size, JsonElement Contents, JsonElement? Note);
 
     private const string SampleTitle = "Sample service";
     private const string SampleDescription = "The sample host's own API.";
@@ -414,6 +417,20 @@ public sealed class ApiDocumentTests
         Text(schema, "description").Should().NotBeNullOrEmpty($"the enum's <summary> describes it; the schema is {JsonSerializer.Serialize(schema)}");
     }
 
+    [Test]
+    public void AJsonValueOfAnyShape_ShouldBeNoSchemaOfItsOwn_ButItsMembersPlace()
+    {
+        var schemas = _document.GetProperty("components").GetProperty("schemas");
+        var members = schemas.GetProperty(nameof(SampleBox)).GetProperty("properties");
+
+        schemas.TryGetProperty(nameof(JsonElement), out _).Should().BeFalse("a value of any shape says nothing a member's place does not");
+        foreach (var member in new[] { "contents", "note" })
+        {
+            Text(members.GetProperty(member), "description").Should().NotBeNullOrEmpty(
+                $"its <param> describes it; the member is {JsonSerializer.Serialize(members.GetProperty(member))}");
+        }
+    }
+
     [TestCase("label")]
     [TestCase("inside")]
     [TestCase("shape")]
@@ -530,7 +547,7 @@ public sealed class ApiDocumentTests
 
         /// <summary>Read one box</summary>
         /// <param name="id">The id of the box to read.</param>
-        internal static Ok<SampleBox> GetSampleBox(Guid id) => TypedResults.Ok(new SampleBox(new SampleItem(id, "label"), null, null, null));
+        internal static Ok<SampleBox> GetSampleBox(Guid id) => TypedResults.Ok(new SampleBox(new SampleItem(id, "label"), null, null, null, default, null));
 
         /// <summary>List the things of a shape</summary>
         /// <param name="shape">The shape of the things to list; things of every shape without it.</param>

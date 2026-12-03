@@ -67,8 +67,9 @@ serves and its own tags each with what it holds (the document's `info`, the vers
 generator of XML comments describes the document only from a call in the project it compiles, and then a handler's
 `<summary>`, `<remarks>` and `<param>` describe its operation, a record's `<summary>` and `<param>` its schema and members
 (the process references `Microsoft.AspNetCore.OpenApi` directly, its handlers internal). A schema is named by its
-type without the `Dto` suffix (`CursorPageOfOrder`), a query's `EnumName<T>` refers to `T`'s schema, and two types of
-one name fail the document; a body of bytes — a stream, a form's file — keeps the framework's schema (`Stream`,
+type without the `Dto` suffix (`CursorPageOfOrder`), a query's `EnumName<T>` refers to `T`'s schema, a JSON value of
+any shape (`JsonElement`) is no schema of its own — its member describes it — and two types of one name fail the
+document; a body of bytes — a stream, a form's file — keeps the framework's schema (`Stream`,
 `IFormFile`), which the platform describes; a member that may be null and is of another schema (a record, an enum) is
 described at the member, as every other member is — the framework puts its comment beside the reference inside the
 choice of null and that schema — and a type met only there (an enum) keeps its own description. The document names every

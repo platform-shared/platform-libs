@@ -14,6 +14,9 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A type met only where it may be null keeps its description in the API document** (`Platform.Shared.Web`): an
   enum the document meets only as a member that may be null the framework builds from `Nullable<T>`, whose comments it
   does not look up — its schema stood undescribed, which the document's checks refuse. It carries `T`'s own description.
+- **A JSON value of any shape stays where its member is** (`Platform.Shared.Web`): a `JsonElement` member the
+  framework made a schema of its own, `JsonElement` — an empty one, saying nothing, and undescribed, which the
+  document's checks refuse. It is no schema of its own now: the member holds it, with the member's description.
 
 ## [1.38.0] - 2026-12-03
 
