@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A member that may be null keeps its description in the API document** (`Platform.Shared.Web`): a member of another
+  schema — a record, an enum — that may be null the framework writes as a choice of null and a reference to that schema,
+  and puts the member's comment beside the reference inside the choice; the member itself stood undescribed, which the
+  document's checks refuse and a client's generator leaves out. The platform describes it at the member, as every other.
+
 ## [1.37.0] - 2026-12-03
 
 A process's API document is described from its own comments and held to one form — every operation named, tagged,

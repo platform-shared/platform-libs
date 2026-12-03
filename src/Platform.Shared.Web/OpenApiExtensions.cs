@@ -71,6 +71,7 @@ public static class OpenApiExtensions
         options.AddDocumentTransformer((document, _, _) =>
         {
             ApiDocumentResponses.DropTheFrameworksProblem(document);
+            DescribeNullableMembers(document);
             return Task.CompletedTask;
         });
         return options;
@@ -123,6 +124,27 @@ public static class OpenApiExtensions
 
     // The format of a string of bytes, as the framework writes a stream's or a file's schema.
     private const string BinaryFormat = "binary";
+
+    // A member that may be null and is of another schema (a record, an enum) the framework writes as a choice of null and a
+    // reference to that schema, the member's comment beside the reference inside the choice; a reader takes a member's
+    // description from the member itself, as it does every other member's.
+    private static void DescribeNullableMembers(OpenApiDocument document)
+    {
+        var members = (document.Components?.Schemas?.Values ?? Enumerable.Empty<IOpenApiSchema>())
+            .SelectMany(schema => schema.Properties?.Values ?? Enumerable.Empty<IOpenApiSchema>())
+            .OfType<OpenApiSchema>();
+        foreach (var member in members)
+        {
+            if (string.IsNullOrEmpty(member.Description)
+                && member.OneOf is { Count: 2 } choice
+                && choice.Any(branch => branch.Type == JsonSchemaType.Null)
+                && choice.OfType<OpenApiSchemaReference>().FirstOrDefault() is { Reference.Description: { Length: > 0 } said } reference)
+            {
+                member.Description = said;
+                reference.Reference.Description = null;
+            }
+        }
+    }
 
     /// <summary>
     /// Maps the OpenAPI document (<c>/openapi/v1.json</c>) and the page that reads it (Scalar, <c>/scalar/v1</c>) — where the deployment publishes them

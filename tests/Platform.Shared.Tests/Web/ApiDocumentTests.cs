@@ -58,6 +58,12 @@ public sealed class ApiDocumentTests
     /// <param name="Shape">Its shape.</param>
     public sealed record SampleThingDto(Guid Id, SampleShape Shape);
 
+    /// <summary>A box of the sample host, its members records of their own.</summary>
+    /// <param name="Label">The item the box is labelled with.</param>
+    /// <param name="Inside">The item in the box; null when the box is empty.</param>
+    /// <param name="Shape">The box's shape; null when it has none yet.</param>
+    public sealed record SampleBox(SampleItem Label, SampleItem? Inside, SampleShape? Shape);
+
     private const string SampleTitle = "Sample service";
     private const string SampleDescription = "The sample host's own API.";
     private const string SampleTag = "Items";
@@ -126,6 +132,8 @@ public sealed class ApiDocumentTests
             .WithName(nameof(SampleEndpoints.GetDescribedItem));
         items.MapGet("/things", SampleEndpoints.ListThings)
             .WithName(nameof(SampleEndpoints.ListThings));
+        items.MapGet("/boxes/{id:guid}", SampleEndpoints.GetSampleBox)
+            .WithName(nameof(SampleEndpoints.GetSampleBox));
         items.MapGet("/registry", () => TypedResults.Ok(PageResult<SampleItem>.Create([], 0, 1, 25)))
             .WithName("ReadTheRegistry")
             .WithSummary("Read the first page of the registry");
@@ -389,6 +397,24 @@ public sealed class ApiDocumentTests
             .Select(schema => schema.Name).Where(name => name.StartsWith("EnumName", StringComparison.Ordinal)).ShouldBeNone();
     }
 
+    [TestCase("label")]
+    [TestCase("inside")]
+    [TestCase("shape")]
+    public void AMemberOfAnotherSchema_ShouldKeepItsDescription_NullOrNot(string member)
+    {
+        var property = _document.GetProperty("components").GetProperty("schemas").GetProperty(nameof(SampleBox))
+            .GetProperty("properties").GetProperty(member);
+
+        var said = Text(property, "description");
+
+        said.Should().NotBeNullOrEmpty($"the record's <param> describes it; the member is {JsonSerializer.Serialize(property)}");
+        if (property.TryGetProperty("oneOf", out var choice))
+        {
+            choice.EnumerateArray().Select(branch => Text(branch, "description")).Should()
+                .NotContain(said, "a member is described once, at the member");
+        }
+    }
+
     [Test]
     public void ABodyOfBytes_ShouldBeDescribed_ThoughNoCommentOfTheProcessCan()
     {
@@ -483,6 +509,10 @@ public sealed class ApiDocumentTests
         /// <remarks>An item that does not exist is answered 404.</remarks>
         /// <param name="id">The item's id.</param>
         internal static Ok<DescribedItem> GetDescribedItem(Guid id) => TypedResults.Ok(new DescribedItem(id, "sample"));
+
+        /// <summary>Read one box</summary>
+        /// <param name="id">The id of the box to read.</param>
+        internal static Ok<SampleBox> GetSampleBox(Guid id) => TypedResults.Ok(new SampleBox(new SampleItem(id, "label"), null, null));
 
         /// <summary>List the things of a shape</summary>
         /// <param name="shape">The shape of the things to list; things of every shape without it.</param>
