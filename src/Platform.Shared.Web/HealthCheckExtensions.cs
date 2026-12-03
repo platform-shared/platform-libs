@@ -93,7 +93,7 @@ public static class HealthCheckExtensions
     public static ReadinessReport ToReadinessReport(this HealthReport report)
     {
         var checks = report.Entries
-            .Select(entry => new ReadinessCheck(entry.Key, entry.Value.Status))
+            .Select(entry => new ReadinessCheck(entry.Key, StatusOf(entry.Value.Status)))
             .OrderBy(check => check.Name, StringComparer.Ordinal)
             .ToList();
         var status = report.Status switch
@@ -105,6 +105,13 @@ public static class HealthCheckExtensions
 
         return new ReadinessReport(status, checks);
     }
+
+    private static ReadinessCheckStatus StatusOf(HealthStatus status) => status switch
+    {
+        HealthStatus.Healthy => ReadinessCheckStatus.Healthy,
+        HealthStatus.Degraded => ReadinessCheckStatus.Degraded,
+        _ => ReadinessCheckStatus.Unhealthy
+    };
 }
 
 /// <summary>The body of <c>/health</c>: the process runs.</summary>
@@ -115,13 +122,36 @@ public sealed record LivenessReport(string Status)
     public static readonly LivenessReport Alive = new("healthy");
 }
 
-/// <summary>The outcome of one readiness check: its name and status (no exception detail).</summary>
-public sealed record ReadinessCheck(string Name, HealthStatus Status);
+/// <summary>The outcome of one readiness check of a process, without an exception's detail.</summary>
+/// <param name="Name">The check's name, as its registration gave it (<c>postgres</c>, <c>redis</c>).</param>
+/// <param name="Status">How the dependency it reads stands.</param>
+public sealed record ReadinessCheck(string Name, ReadinessCheckStatus Status);
 
 /// <summary>
-/// A process's readiness: the body of a ready process's <c>/ready</c> (<see cref="Ready"/> or
-/// <see cref="Degraded"/>); an unready one answers 503 with the checks in its problem body.
+/// How the dependency a readiness check reads stands: <c>Healthy</c> — it serves; <c>Degraded</c> — it fails, and the
+/// process serves without it; <c>Unhealthy</c> — it fails, and the process cannot serve.
 /// </summary>
+public enum ReadinessCheckStatus
+{
+    /// <summary>The dependency fails, and the process cannot serve without it.</summary>
+    Unhealthy,
+
+    /// <summary>The dependency fails; the process serves without it (a soft dependency, as the broker behind the outbox).</summary>
+    Degraded,
+
+    /// <summary>The dependency serves.</summary>
+    Healthy
+}
+
+/// <summary>
+/// A process's readiness, as <c>/ready</c> answers it while the process serves; an unready one answers 503 with its
+/// checks in the problem.
+/// </summary>
+/// <param name="Status">
+/// <c>ready</c> — every check holds; <c>degraded</c> — a soft dependency fails and the process serves; <c>unready</c> — a
+/// hard one fails, said only by a report made elsewhere (an operations overview): <c>/ready</c> answers 503 then.
+/// </param>
+/// <param name="Checks">Every readiness check of the process, ordered by name.</param>
 public sealed record ReadinessReport(string Status, IReadOnlyList<ReadinessCheck> Checks)
 {
     /// <summary>Every check is healthy.</summary>

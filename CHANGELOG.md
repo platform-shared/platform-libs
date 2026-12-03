@@ -63,6 +63,12 @@ All packages in this repository are versioned in lockstep (same version number).
   a package (`PlatformPublicApi`). Elsewhere a description says what the name and the types do not: a handler's names
   the values a client sends — a route's, a query's, the body — never the `HttpContext`, the sender or the token it takes
   beside them.
+- **The platform's types describe every member in a document; a readiness check's status is a type of the platform's**
+  (`Platform.Shared.Kernel`, `Platform.Shared.Web`, **breaking**): a feed's page (`CursorPage<T>` — its items, its
+  cursors and `hasMore`), a registry's (`OffsetPage<T>`), `ReadinessReport` and `ReadinessCheck` describe each member,
+  where a member was named in its type's text and the document wrote it as a C# signature (`string?
+  CursorPage<T>.NextCursor`); `ReadinessCheck.Status` is `ReadinessCheckStatus` (`Healthy`, `Degraded`, `Unhealthy`), not
+  the framework's `HealthStatus`, whose type no document could describe. The JSON is the same.
 
 ### Upgrade notes
 
@@ -84,6 +90,8 @@ All packages in this repository are versioned in lockstep (same version number).
   naming its codes.
 - The document's page moves from `/swagger` to `/scalar/v1`: a process's list of its anonymous routes names
   `/scalar/{documentName}` where it named the document only.
+- Code that makes or reads a `ReadinessCheck` — an operations overview's checks, a test's expected report — names
+  `ReadinessCheckStatus` where it named `HealthStatus`; what a probe writes is the same.
 
 ## [1.36.0] - 2026-12-02
 
