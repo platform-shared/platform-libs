@@ -60,6 +60,7 @@ public static class OpenApiExtensions
         options.CreateSchemaReferenceId = new ApiDocumentNames().SchemaIdOf;
         options.AddSchemaTransformer(DescribeEnumName);
         options.AddSchemaTransformer(DescribeBytes);
+        options.AddSchemaTransformer(DescribeNullableTypeAsync);
         options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
         options.AddOperationTransformer(ApiDocumentNames.ReferToTheEnumAsync);
         options.AddOperationTransformer(ApiDocumentSecurity.RequireAsync);
@@ -124,6 +125,18 @@ public static class OpenApiExtensions
 
     // The format of a string of bytes, as the framework writes a stream's or a file's schema.
     private const string BinaryFormat = "binary";
+
+    // A type the document meets only where it may be null — an enum of members that may be null — the framework builds
+    // from Nullable<T>, whose comments it does not look up; its description is T's, which the framework's own schema of T
+    // carries.
+    private static async Task DescribeNullableTypeAsync(
+        OpenApiSchema schema, OpenApiSchemaTransformerContext context, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(schema.Description) && Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) is { } type)
+        {
+            schema.Description = (await context.GetOrCreateSchemaAsync(type, null, cancellationToken)).Description;
+        }
+    }
 
     // A member that may be null and is of another schema (a record, an enum) the framework writes as a choice of null and a
     // reference to that schema, the member's comment beside the reference inside the choice; a reader takes a member's

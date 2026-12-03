@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A type met only where it may be null keeps its description in the API document** (`Platform.Shared.Web`): an
+  enum the document meets only as a member that may be null the framework builds from `Nullable<T>`, whose comments it
+  does not look up — its schema stood undescribed, which the document's checks refuse. It carries `T`'s own description.
+
 ## [1.38.0] - 2026-12-03
 
 The platform's own error codes are constants, so a route names in its API document the platform's codes it may answer

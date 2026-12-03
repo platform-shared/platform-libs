@@ -58,11 +58,19 @@ public sealed class ApiDocumentTests
     /// <param name="Shape">Its shape.</param>
     public sealed record SampleThingDto(Guid Id, SampleShape Shape);
 
+    /// <summary>A size of a sample box: <c>Small</c> or <c>Large</c>.</summary>
+    public enum SampleSize
+    {
+        Small,
+        Large
+    }
+
     /// <summary>A box of the sample host, its members records of their own.</summary>
     /// <param name="Label">The item the box is labelled with.</param>
     /// <param name="Inside">The item in the box; null when the box is empty.</param>
     /// <param name="Shape">The box's shape; null when it has none yet.</param>
-    public sealed record SampleBox(SampleItem Label, SampleItem? Inside, SampleShape? Shape);
+    /// <param name="Size">The box's size; null when nobody measured it.</param>
+    public sealed record SampleBox(SampleItem Label, SampleItem? Inside, SampleShape? Shape, SampleSize? Size);
 
     private const string SampleTitle = "Sample service";
     private const string SampleDescription = "The sample host's own API.";
@@ -398,9 +406,18 @@ public sealed class ApiDocumentTests
             .Select(schema => schema.Name).Where(name => name.StartsWith("EnumName", StringComparison.Ordinal)).ShouldBeNone();
     }
 
+    [Test]
+    public void ATypeMetOnlyWhereItMayBeNull_ShouldKeepItsDescription()
+    {
+        var schema = _document.GetProperty("components").GetProperty("schemas").GetProperty(nameof(SampleSize));
+
+        Text(schema, "description").Should().NotBeNullOrEmpty($"the enum's <summary> describes it; the schema is {JsonSerializer.Serialize(schema)}");
+    }
+
     [TestCase("label")]
     [TestCase("inside")]
     [TestCase("shape")]
+    [TestCase("size")]
     public void AMemberOfAnotherSchema_ShouldKeepItsDescription_NullOrNot(string member)
     {
         var property = _document.GetProperty("components").GetProperty("schemas").GetProperty(nameof(SampleBox))
@@ -513,7 +530,7 @@ public sealed class ApiDocumentTests
 
         /// <summary>Read one box</summary>
         /// <param name="id">The id of the box to read.</param>
-        internal static Ok<SampleBox> GetSampleBox(Guid id) => TypedResults.Ok(new SampleBox(new SampleItem(id, "label"), null, null));
+        internal static Ok<SampleBox> GetSampleBox(Guid id) => TypedResults.Ok(new SampleBox(new SampleItem(id, "label"), null, null, null));
 
         /// <summary>List the things of a shape</summary>
         /// <param name="shape">The shape of the things to list; things of every shape without it.</param>
