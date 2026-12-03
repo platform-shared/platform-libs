@@ -159,7 +159,7 @@ internal sealed class BffTestHost : IAsyncDisposable
 
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddPlatformOpenApi();
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
         builder.Services.AddPlatformBff(builder.Configuration, options.Application).LoadFromMemory(
             [
                 new RouteConfig { RouteId = "api", ClusterId = "service", Match = new RouteMatch { Path = "/api/{**rest}" } },

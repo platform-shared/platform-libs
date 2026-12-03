@@ -11,24 +11,26 @@ namespace Platform.Shared.Web;
 public static class OpenApiExtensions
 {
     /// <summary>
-    /// Adds the generation of the process's OpenAPI document (ASP.NET Core's own): an <c>EnumName&lt;T&gt;</c> described by
-    /// its names, every error answer by the platform's problem (<see cref="PlatformProblemDetails"/>) — the route's own and
-    /// those the platform gives any route by what it is (400, 401, 403, 413, 415, 429, 503); <see cref="MapPlatformOpenApi"/>
-    /// publishes the document and the page that reads it.
+    /// Makes the process's OpenAPI document the platform's: an <c>EnumName&lt;T&gt;</c> described by its names, every error
+    /// answer by the platform's problem (<see cref="PlatformProblemDetails"/>) — the route's own and those the platform
+    /// gives any route by what it is (400, 401, 403, 413, 415, 429, 503); <see cref="MapPlatformOpenApi"/> publishes the
+    /// document and the page that reads it. The process calls it inside its own
+    /// <c>builder.Services.AddOpenApi(options =&gt; options.UsePlatformDocument())</c>: ASP.NET Core's generator of XML
+    /// comments describes the document only from a call to <c>AddOpenApi</c> in the project it compiles, so a handler's and
+    /// a record's comments reach the document only when the process makes that call itself — with the package
+    /// <c>Microsoft.AspNetCore.OpenApi</c> referenced directly, which carries the generator, and the handlers internal or
+    /// public: it reads no private method.
     /// </summary>
-    public static IServiceCollection AddPlatformOpenApi(this IServiceCollection services)
+    public static OpenApiOptions UsePlatformDocument(this OpenApiOptions options)
     {
-        services.AddOpenApi(options =>
+        options.AddSchemaTransformer(DescribeEnumName);
+        options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
+        options.AddDocumentTransformer((document, _, _) =>
         {
-            options.AddSchemaTransformer(DescribeEnumName);
-            options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                ApiDocumentResponses.DropTheFrameworksProblem(document);
-                return Task.CompletedTask;
-            });
+            ApiDocumentResponses.DropTheFrameworksProblem(document);
+            return Task.CompletedTask;
         });
-        return services;
+        return options;
     }
 
     // An EnumName<T> travels as one of T's names; left alone, the document would describe the struct.

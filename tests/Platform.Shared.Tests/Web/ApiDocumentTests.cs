@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,11 @@ public sealed class ApiDocumentTests
 
     public sealed record NewSampleItem(string Name);
 
+    /// <summary>An item of the sample host, described as a process describes the records it answers.</summary>
+    /// <param name="Id">The item's id.</param>
+    /// <param name="Name">The item's name, as its owner gave it.</param>
+    public sealed record DescribedItem(Guid Id, string Name);
+
     private WebApplication _app = null!;
     private JsonElement _document;
 
@@ -48,7 +54,7 @@ public sealed class ApiDocumentTests
         });
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
-        builder.Services.AddPlatformOpenApi();
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
         builder.Services.AddPlatformRateLimiting(builder.Configuration);
         builder.Services.AddAuthentication(NoCredentialsHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, NoCredentialsHandler>(NoCredentialsHandler.SchemeName, null);
@@ -68,6 +74,7 @@ public sealed class ApiDocumentTests
         _app.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
             .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"));
         _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
+        _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem);
 
         await _app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -145,6 +152,38 @@ public sealed class ApiDocumentTests
     }
 
     [Test]
+    public void AHandlersComments_ShouldDescribeItsOperation()
+    {
+        var operation = _document.GetProperty("paths").GetProperty("/described/{id}").GetProperty("get");
+
+        operation.TryGetProperty("summary", out var summary).Should().BeTrue("the handler's <summary> is the operation's");
+        summary.GetString().Should().Be("Read one described item");
+        operation.GetProperty("description").GetString().Should().Be("An item that does not exist is answered 404.");
+        operation.GetProperty("parameters")[0].GetProperty("description").GetString().Should().Be("The item's id.");
+    }
+
+    [Test]
+    public void ARecordsComments_ShouldDescribeItsSchema()
+    {
+        var schema = _document.GetProperty("components").GetProperty("schemas").GetProperty(nameof(DescribedItem));
+
+        schema.TryGetProperty("description", out var description).Should().BeTrue("the record's <summary> is its schema's");
+        description.GetString().Should().StartWith("An item of the sample host");
+        schema.GetProperty("properties").GetProperty("name").GetProperty("description").GetString()
+            .Should().Be("The item's name, as its owner gave it.");
+    }
+
+    [Test]
+    public void ThePlatformsTypes_ShouldKeepTheirDescriptions()
+    {
+        var schemas = _document.GetProperty("components").GetProperty("schemas");
+
+        schemas.GetProperty(nameof(ProblemError)).TryGetProperty("description", out _).Should().BeTrue();
+        schemas.GetProperty(nameof(PlatformProblemDetails)).GetProperty("properties").GetProperty("errorCode")
+            .TryGetProperty("description", out _).Should().BeTrue();
+    }
+
+    [Test]
     public void TheFrameworksOwnProblem_ShouldNotBeAmongTheSchemas()
     {
         _document.GetProperty("components").GetProperty("schemas").TryGetProperty("ProblemDetails", out _)
@@ -161,6 +200,15 @@ public sealed class ApiDocumentTests
                 ? reference.GetString()!.Split('/')[^1]
                 : media.GetProperty("schema").GetRawText()
             : $"no {mediaType} content";
+
+    /// <summary>A route of the sample host whose handler is described as a process describes its own.</summary>
+    internal static class DescribedEndpoints
+    {
+        /// <summary>Read one described item</summary>
+        /// <remarks>An item that does not exist is answered 404.</remarks>
+        /// <param name="id">The item's id.</param>
+        internal static Ok<DescribedItem> GetDescribedItem(Guid id) => TypedResults.Ok(new DescribedItem(id, "sample"));
+    }
 
     /// <summary>An authentication scheme that never finds credentials.</summary>
     private sealed class NoCredentialsHandler(

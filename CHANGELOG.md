@@ -9,6 +9,23 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **The process registers its API document, so its own comments describe it** (`Platform.Shared.Web`, **breaking**):
+  `AddPlatformOpenApi()` gives way to `UsePlatformDocument()` on the options the process passes to its own
+  `builder.Services.AddOpenApi(options => options.UsePlatformDocument())`. ASP.NET Core's generator of XML comments
+  describes a document only from a call to `AddOpenApi` in the project it compiles; with the call inside the libraries,
+  no comment of a process — a handler's summary, remarks and parameters, a record's summary and members — ever reached
+  its document.
+
+### Upgrade notes
+
+- A process replaces `builder.Services.AddPlatformOpenApi()` with
+  `builder.Services.AddOpenApi(options => options.UsePlatformDocument())` and references `Microsoft.AspNetCore.OpenApi`
+  directly — the package carries the generator, which does not flow through a package's dependencies. The generator
+  reads only internal and public members: a handler that is to describe its operation is internal, not private. The
+  document's address and its content are otherwise the same.
+
 ## [1.36.0] - 2026-12-02
 
 A caller's account id is read by one rule wherever the libraries need it, the slow requests' threshold is checked by one

@@ -25,6 +25,8 @@
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- Its source generator, as in a process: the sample host's handlers and records describe the API document. -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <!-- To construct the exception types the GlobalExceptionHandler maps. -->
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

@@ -61,7 +61,11 @@ its field and the API document types a number `integer` alone.
 
 ### The API document
 
-`AddPlatformOpenApi` generates the process's OpenAPI document (ASP.NET Core's own) and names every answer of a route:
+The process generates its OpenAPI document with ASP.NET Core's own generator, made the platform's by one call —
+`builder.Services.AddOpenApi(options => options.UsePlatformDocument())`, made by the process itself: the framework's
+generator of XML comments describes the document only from a call in the project it compiles, and then a handler's
+`<summary>`, `<remarks>` and `<param>` describe its operation, a record's `<summary>` and `<param>` its schema and members
+(the process references `Microsoft.AspNetCore.OpenApi` directly, its handlers internal). The document names every answer of a route:
 its success by the type its typed result declares, and each error answer as the platform's problem —
 `PlatformProblemDetails`, its entries `ProblemError`, each a schema of its own a client's generated types name. A route
 declares the problems its domain may answer (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds those
