@@ -67,7 +67,7 @@ public static class HealthCheckExtensions
                 }
 
                 var problem = PlatformProblem.Create(
-                    StatusCodes.Status503ServiceUnavailable, "Not ready", "General.ServiceUnavailable", null, http);
+                    StatusCodes.Status503ServiceUnavailable, "Not ready", PlatformErrorCodes.ServiceUnavailable, null, http);
                 problem.Extensions["checks"] = readiness.Checks;
                 return TypedResults.Problem(problem);
             })

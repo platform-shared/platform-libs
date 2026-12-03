@@ -75,7 +75,9 @@ choice of null and that schema. The document names every answer of a route:
 its success by the type its typed result declares, and each error answer as the platform's problem —
 `PlatformProblemDetails`, its entries `ProblemError`, each a schema of its own a client's generated types name. A route
 declares the problems its domain may answer with the codes they carry
-(`.ProducesError(StatusCodes.Status404NotFound, OrderErrors.NotFoundCode)`), and every error answer lists its codes —
+(`.ProducesError(StatusCodes.Status404NotFound, OrderErrors.NotFoundCode)`) — and those of the platform's it may meet
+on the way, by their constants (`PlatformErrorCodes.ConcurrencyConflict` for a write a concurrent one overtook,
+`PlatformErrorCodes.UpstreamFailure` for a dependency outside the platform) — and every error answer lists its codes —
 `x-error-codes` and a line of its description, the platform's by status beside the route's own; the platform adds those
 it gives any route by what the route is, read from its metadata as the pipeline reads it:
 

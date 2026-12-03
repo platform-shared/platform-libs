@@ -26,7 +26,7 @@ public sealed class UserContext : IUserContext, ICurrentUserProvider
     public string? UserId => TokenSubject.Of(User);
 
     /// <summary>The error code of a caller refused by <see cref="RequireUserId"/> — the platform's code of a 401.</summary>
-    public const string UnauthenticatedErrorCode = "General.Unauthorized";
+    public const string UnauthenticatedErrorCode = PlatformErrorCodes.Unauthorized;
 
     /// <inheritdoc/>
     public Guid RequireUserId() =>

@@ -118,7 +118,7 @@ public sealed class ApiDocumentTests
             .Produces<Stream>(StatusCodes.Status200OK, PictureType);
         items.MapPost("/items", SampleEndpoints.AddSampleItem)
             .WithName(nameof(SampleEndpoints.AddSampleItem))
-            .ProducesError(StatusCodes.Status409Conflict, SampleEndpoints.NameTaken);
+            .ProducesError(StatusCodes.Status409Conflict, SampleEndpoints.NameTaken, PlatformErrorCodes.Conflict);
         items.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
             .WithName("CheckTheItems")
             .WithSummary("Check the items as an admin")
@@ -172,6 +172,7 @@ public sealed class ApiDocumentTests
     [TestCase("post", "/items", "413", new[] { "General.PayloadTooLarge" })]
     [TestCase("post", "/items", "415", new[] { "General.UnsupportedMediaType" })]
     [TestCase("get", "/items/{id}", "404", new[] { "Sample.NotFound" })]
+    [TestCase("post", "/items", "409", new[] { "Sample.NameTaken", PlatformErrorCodes.Conflict })]
     [TestCase("get", "/admin/items", "403", new[] { "Sample.Protected", "General.Forbidden" })]
     [TestCase("get", "/api/items", "429", new[] { "General.TooManyRequests" })]
     public void AnErrorAnswer_ShouldNameTheCodesItCarries(string method, string path, string status, string[] codes)

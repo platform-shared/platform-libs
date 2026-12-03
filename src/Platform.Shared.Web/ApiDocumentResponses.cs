@@ -70,7 +70,7 @@ internal static class ApiDocumentResponses
     // The codes of a status the platform gives any route by what it is: a validator's refusal or a value the binding could
     // not read for 400, the status's own code otherwise.
     private static IEnumerable<string> PlatformCodesOf(int status) => status == StatusCodes.Status400BadRequest
-        ? [PlatformProblem.ValidationCode, PlatformProblem.CodeForStatus(status)]
+        ? [PlatformErrorCodes.Validation, PlatformProblem.CodeForStatus(status)]
         : [PlatformProblem.CodeForStatus(status)];
 
     /// <summary>

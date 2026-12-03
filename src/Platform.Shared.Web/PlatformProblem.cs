@@ -26,9 +26,6 @@ internal static class PlatformProblem
         _ => StatusCodes.Status409Conflict
     };
 
-    /// <summary>The <c>errorCode</c> of a request whose values a validator refused, its fields' entries in <c>errors</c>.</summary>
-    public const string ValidationCode = "General.Validation";
-
     /// <summary>
     /// The platform <c>errorCode</c> for a bare HTTP status — used when the framework (authentication,
     /// authorization, routing, the rate limiter, request binding) produced the error rather than our code,
@@ -36,19 +33,19 @@ internal static class PlatformProblem
     /// </summary>
     public static string CodeForStatus(int statusCode) => statusCode switch
     {
-        StatusCodes.Status400BadRequest => "General.BadRequest",
-        StatusCodes.Status401Unauthorized => "General.Unauthorized",
-        StatusCodes.Status403Forbidden => "General.Forbidden",
-        StatusCodes.Status404NotFound => "General.NotFound",
-        StatusCodes.Status405MethodNotAllowed => "General.MethodNotAllowed",
-        StatusCodes.Status409Conflict => "General.Conflict",
-        StatusCodes.Status413PayloadTooLarge => "General.PayloadTooLarge",
-        StatusCodes.Status415UnsupportedMediaType => "General.UnsupportedMediaType",
-        StatusCodes.Status429TooManyRequests => "General.TooManyRequests",
-        StatusCodes.Status502BadGateway => "General.UpstreamFailure",
-        StatusCodes.Status503ServiceUnavailable => "General.ServiceUnavailable",
-        >= 500 => "General.Internal",
-        _ => "General.Error"
+        StatusCodes.Status400BadRequest => PlatformErrorCodes.BadRequest,
+        StatusCodes.Status401Unauthorized => PlatformErrorCodes.Unauthorized,
+        StatusCodes.Status403Forbidden => PlatformErrorCodes.Forbidden,
+        StatusCodes.Status404NotFound => PlatformErrorCodes.NotFound,
+        StatusCodes.Status405MethodNotAllowed => PlatformErrorCodes.MethodNotAllowed,
+        StatusCodes.Status409Conflict => PlatformErrorCodes.Conflict,
+        StatusCodes.Status413PayloadTooLarge => PlatformErrorCodes.PayloadTooLarge,
+        StatusCodes.Status415UnsupportedMediaType => PlatformErrorCodes.UnsupportedMediaType,
+        StatusCodes.Status429TooManyRequests => PlatformErrorCodes.TooManyRequests,
+        StatusCodes.Status502BadGateway => PlatformErrorCodes.UpstreamFailure,
+        StatusCodes.Status503ServiceUnavailable => PlatformErrorCodes.ServiceUnavailable,
+        >= 500 => PlatformErrorCodes.Internal,
+        _ => PlatformErrorCodes.Error
     };
 
     /// <summary>Attaches the <c>errors</c> list (the single <see cref="ProblemError"/> shape) when there is one.</summary>

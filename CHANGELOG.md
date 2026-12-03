@@ -9,6 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **The platform's error codes are constants** (`Platform.Shared.Kernel`, `PlatformErrorCodes`): every `errorCode` the
+  platform answers by itself — `General.Validation`, `General.ConcurrencyConflict`, `General.Conflict`,
+  `General.UpstreamFailure` and the rest — each described by when it comes. A route names those it may answer beside its
+  own in its API document (`ProducesError(StatusCodes.Status409Conflict, OrderErrors.Taken,
+  PlatformErrorCodes.ConcurrencyConflict)`), and a test asserts an answer by them; the codes lived as literals inside the
+  libraries, which a process could not name. The platform's own answers take them from there; the values are the same.
+
 ## [1.37.1] - 2026-12-03
 
 The API document fixed in two places: a member that may be null is described where every member is, and a

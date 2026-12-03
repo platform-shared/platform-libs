@@ -49,11 +49,11 @@ public sealed class GlobalExceptionHandler(
         switch (exception)
         {
             case FluentValidation.ValidationException fvex:
-                statusCode = 400; title = "Validation Error"; errorCode = PlatformProblem.ValidationCode;
+                statusCode = 400; title = "Validation Error"; errorCode = PlatformErrorCodes.Validation;
                 errors = ValidationErrors.From(fvex.Errors);
                 break;
             case ValidationException vex:
-                statusCode = 400; title = "Validation Error"; errorCode = PlatformProblem.ValidationCode;
+                statusCode = 400; title = "Validation Error"; errorCode = PlatformErrorCodes.Validation;
                 errors = ValidationErrors.From(vex.ValidationResult);
                 break;
             case BadHttpRequestException bhex:
@@ -66,31 +66,31 @@ public sealed class GlobalExceptionHandler(
                     bhex, endpoint?.Metadata.GetMetadata<Microsoft.AspNetCore.Http.Metadata.IAcceptsMetadata>()?.RequestType);
                 break;
             case Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException:
-                statusCode = 409; title = "Conflict"; errorCode = "General.ConcurrencyConflict";
+                statusCode = 409; title = "Conflict"; errorCode = PlatformErrorCodes.ConcurrencyConflict;
                 break;
             // Two writes raced for one unique key: the state the client wanted exists already (or is taken), and
             // reading again shows it — a conflict, not a failure of ours.
             case Exception when UniqueViolations.IsUniqueViolation(exception):
-                statusCode = 409; title = "Conflict"; errorCode = "General.Conflict";
+                statusCode = 409; title = "Conflict"; errorCode = PlatformErrorCodes.Conflict;
                 break;
             case DomainException dex:
                 statusCode = PlatformProblem.StatusFor(dex.Kind);
                 title = dex.Message; errorCode = dex.ErrorCode; parameters = dex.Parameters;
                 break;
             case UnauthorizedAccessException:
-                statusCode = 403; title = "Forbidden"; errorCode = "General.Forbidden";
+                statusCode = 403; title = "Forbidden"; errorCode = PlatformErrorCodes.Forbidden;
                 break;
             case UpstreamException uex:
-                statusCode = 502; title = "Bad Gateway"; errorCode = "General.UpstreamFailure";
+                statusCode = 502; title = "Bad Gateway"; errorCode = PlatformErrorCodes.UpstreamFailure;
                 parameters = new Dictionary<string, object> { ["dependency"] = uex.Dependency };
                 break;
             // A dependency of our own (the database, Redis) is temporarily unavailable: the request may succeed
             // when retried, so the client is told when to come back instead of "internal error".
             case Exception when TransientFailures.IsTransient(exception, transientFailureClassifiers):
-                statusCode = 503; title = "Service Unavailable"; errorCode = "General.ServiceUnavailable";
+                statusCode = 503; title = "Service Unavailable"; errorCode = PlatformErrorCodes.ServiceUnavailable;
                 break;
             default:
-                statusCode = 500; title = "Internal Server Error"; errorCode = "General.Internal";
+                statusCode = 500; title = "Internal Server Error"; errorCode = PlatformErrorCodes.Internal;
                 break;
         }
 
