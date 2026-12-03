@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-03
+
+The platform's own error codes are constants, so a route names in its API document the platform's codes it may answer
+beside its own. Not breaking: a process takes the version as it is.
+
 ### Added
 
 - **The platform's error codes are constants** (`Platform.Shared.Kernel`, `PlatformErrorCodes`): every `errorCode` the
@@ -1142,7 +1147,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...HEAD
+[1.38.0]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...v1.38.0
 [1.37.1]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...v1.37.1
 [1.37.0]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...v1.37.0
 [1.36.0]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...v1.36.0
