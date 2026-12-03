@@ -17,7 +17,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
 | `Platform.Shared.Validation` | The list rules for an application layer's validators, without ASP.NET | Kernel, FluentValidation |
 | `Platform.Shared.Infrastructure` | EF Core interceptors (audit, soft delete, state history, the domain events' dispatch to the outbox), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, MediatR, FluentValidation, Quartz, OpenTelemetry |
-| `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, OpenAPI, `/version` | Kernel, ASP.NET Core, FluentValidation, EF Core, Serilog, Swashbuckle |
+| `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, OpenAPI, `/version` | Kernel, ASP.NET Core, FluentValidation, EF Core, Serilog, Scalar |
 | `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, Contracts, Infrastructure, MassTransit, OpenTelemetry |
 | `Platform.Shared.Storage` | S3-compatible object storage: the service's buckets made at start, objects read with their type and ETag, removed by prefix | Kernel, AWSSDK.S3 |
