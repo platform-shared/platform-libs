@@ -88,7 +88,9 @@ The platform's own routes are typed: `/health` (`LivenessReport`), `/ready` (`Re
 `Platform`; a BFF's sign-in routes are tagged `Sign-in` (`PlatformApiTags`, both tags described in the document). Who
 may call an operation is in the document: a bearer token where the process registers the `Bearer` scheme, a BFF's
 session cookie and `X-CSRF` header (`PlatformApiSecurity` — a package's own way of proof), asked of every operation that
-requires a caller. `MapPlatformOpenApi` publishes the document (`/openapi/v1.json`) and the page that
+requires a caller. A list's parameters (`limit`, `before`, `after`, `sort`, `page`, `pageSize`, `q`) are described and
+bounded by `ListLimits` on every route that takes them — a handler declares them as plain parameters (on .NET 10 an
+`[AsParameters]` record's comments reach no parameter, and a validation attribute on one fails the document). `MapPlatformOpenApi` publishes the document (`/openapi/v1.json`) and the page that
 reads it — Scalar, `/scalar/v1`, its assets the process's own and nothing sent outward (its telemetry, AI agent, MCP
 integration and hosted client off) — anonymous, where the deployment says so — `Diagnostics:ApiDocument`, whatever its environment's name.
 

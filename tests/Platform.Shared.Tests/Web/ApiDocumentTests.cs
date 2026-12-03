@@ -106,6 +106,10 @@ public sealed class ApiDocumentTests
         _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
             TypedResults.Ok(new CursorPage<SampleThingDto>([], null, false)));
         _app.MapGet("/registry", () => TypedResults.Ok(PageResult<SampleItem>.Create([], 0, 1, 25)));
+        _app.MapGet("/feed", (int limit = ListLimits.DefaultLimit, string? before = null, string? after = null, string? sort = null) =>
+            TypedResults.Ok(new CursorPage<SampleItem>([], null, false)));
+        _app.MapGet("/table", (int page = 1, int pageSize = ListLimits.DefaultPageSize, string? sort = null) =>
+            TypedResults.Ok(PageResult<SampleItem>.Create([], 0, page, pageSize)));
 
         await _app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -263,6 +267,30 @@ public sealed class ApiDocumentTests
         {
             asked.Should().BeEmpty();
         }
+    }
+
+    [TestCase("/feed", new[] { "limit", "before", "after", "sort" })]
+    [TestCase("/table", new[] { "page", "pageSize", "sort" })]
+    public void AListsQuery_ShouldBeItsValues_EachDescribed(string path, string[] names)
+    {
+        var parameters = _document.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("parameters")
+            .EnumerateArray().ToList();
+
+        parameters.Select(parameter => Text(parameter, "name")).Should().Equal(names);
+        parameters.Where(parameter => string.IsNullOrEmpty(Text(parameter, "description")))
+            .Select(parameter => Text(parameter, "name") ?? "a parameter without a name").ShouldBeNone();
+    }
+
+    [TestCase("/feed", "limit", 1, ListLimits.MaxLimit, ListLimits.DefaultLimit)]
+    [TestCase("/table", "pageSize", 1, ListLimits.MaxLimit, ListLimits.DefaultPageSize)]
+    public void AListsSize_ShouldNameItsBounds_AndItsDefault(string path, string name, int minimum, int maximum, int fallback)
+    {
+        var schema = _document.GetProperty("paths").GetProperty(path).GetProperty("get").GetProperty("parameters")
+            .EnumerateArray().Single(parameter => Text(parameter, "name") == name).GetProperty("schema");
+
+        schema.GetProperty("minimum").GetInt32().Should().Be(minimum);
+        schema.GetProperty("maximum").GetInt32().Should().Be(maximum);
+        schema.GetProperty("default").GetInt32().Should().Be(fallback);
     }
 
     [Test]

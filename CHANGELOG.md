@@ -38,6 +38,11 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A registry's page names every member required** (`Platform.Shared.Web`): `PageResult<T>` is a positional record —
   the page's counts and flags members of its own, not computed properties — so the document lists each as required, as
   the platform always writes it; a client's type took every one as optional. The JSON is the same.
+- **A list's parameters described once** (`Platform.Shared.Web`): `limit`, `before`, `after`, `sort`, `page`, `pageSize`
+  and `q`, on whichever route takes them, are described in the API document and bounded by `ListLimits` (`limit` and
+  `pageSize` 1 to 100, `page` from 1, `q` 3 to 100 characters) — the platform's contract of lists; a handler's own
+  `param` comment stays. On .NET 10 a record taken `[AsParameters]` could not say it: its members' comments reach no
+  parameter, and a validation attribute on one fails the whole document.
 - **Who may call an operation, in the API document** (`Platform.Shared.Web`, `Platform.Shared.Bff`): every way a caller
   proves itself is a security scheme of the document — a bearer token wherever the process registers ASP.NET Core's
   `Bearer` scheme, a BFF's session cookie and its `X-CSRF` header (`PlatformApiSecurity`, which a package registers for
