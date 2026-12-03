@@ -11,6 +11,21 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ### Added
 
+- **A BFF's API document names what its app calls** (`Platform.Shared.Bff`): beside the BFF's own routes, every
+  operation its proxy carries, read from the document of the service behind it whenever the BFF's is generated, under
+  the path the app calls (`/api/orders/{id}` for the service's `/orders/{id}`) — a catch-all route with a prefix removed
+  carries every operation under the rest of its path, a route whose path a pattern sets the operation of that pattern
+  alone. Each asks for the session's cookie, under `/api` the CSRF header too — never the service's bearer token, which
+  the browser never holds — and names the answers the BFF gives on the way: 401; under `/api` 403
+  `Bff.CsrfHeaderMissing`; an admin app's 403; 429 where a limiter counts it; 502; 503. The schemas and the tags it uses
+  come with it. The document's page, on the BFF's own host, so calls every operation as the app does, with the browser's
+  session. A service whose document cannot be read, an operation id the document holds already, a schema or a tag of
+  one name and another content fail it, naming them.
+- **An error answer and the API limiter's reach for operations a package adds** (`Platform.Shared.Web`):
+  `ApiDocumentErrors.AddErrorAnswer(operation, document, status, codes…)` — the platform's problem naming its codes, as
+  every error answer of the document; `CountsAnApiRequest(method, path)` — whether the API's limiter counts a request;
+  `OpenApiExtensions.DocumentPath` — where a process publishes its document.
+
 - **The platform's types described in a process's API document** (`Platform.Shared.Build`): where ASP.NET Core's
   generator of XML comments runs, the shared checks give it the documentation of the `Platform.Shared.*` packages — the
   generator reads its project references' by itself, never a package's — so the platform's problem, its pages and the
@@ -113,6 +128,11 @@ All packages in this repository are versioned in lockstep (same version number).
   comment names written `<c>`, not `<see cref>`.
 - `MissingAnswers` takes `IReadOnlyDictionary<string, (int Status, string Code)[]>`: a process's expected refusals name
   their codes' constants.
+- A BFF's document reads the documents of the services its proxy carries whenever it is generated: a BFF's test that
+  reads its document serves one from each proxied service's stand-in (an empty `paths` where it proxies nothing a
+  document names), or the document fails; a deployment that publishes a BFF's document publishes its services' too.
+- A BFF's document holds each proxied operation under the path the app calls: a check that compares the documents of
+  several processes sees it under its service's path and the BFF's.
 
 ## [1.36.0] - 2026-12-02
 

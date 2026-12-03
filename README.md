@@ -160,6 +160,15 @@ token — refreshed within `Bff:RefreshWindow` of its expiry, one refresh per se
 browser's `Cookie`, the session's secret among them. `BffAccountSessions.EndAllAsync` ends every session of an account
 at once.
 
+The BFF's API document says what its app calls: beside its own routes, every operation its proxy carries, read from the
+services' documents whenever its own is generated, under the path the app calls — a catch-all route with a prefix
+removed (`PathRemovePrefix`) carries every operation under the rest of its path, a route whose path a pattern sets
+(`PathPattern`) that pattern's operation, named there only. Each asks for the session's cookie and on `/api` the CSRF
+header, and names the BFF's answers on the way (no session, no CSRF header, its limit, an admin's refusal, a service it
+cannot reach, its store down). A service whose document cannot be read fails the BFF's, as do an operation id held twice
+and a schema or a tag of one name and two contents. Its page — Scalar, on the BFF's own host — calls them with the
+browser's session, as the app does.
+
 ### Logging
 
 `UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); a Seq sink so named needs an absolute http or https `Serilog:WriteTo:Seq:Args:serverUrl` — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning, a refusal through the `Result` it returns a Warning naming its codes; a request that throws ends there with a Debug line, as what hosts it writes the failure once (the HTTP error handler: a rejection as a Warning naming its code, a fault as an Error with its stack) — EF Core's own lines of a failed command and a failed save come at Debug for the same reason (`UsePlatformNpgsql`), so a write a unique index refuses, answered as a conflict, writes no Error. The request log (`UsePlatformRequestLogging`) writes a request at Information, a slow one as a Warning, a 5xx as an Error and a probe that answers (`/health`, `/ready`) at Debug — each only at a level `Logging:LogLevel` lets through for its category, `LoggingExtensions.RequestLogCategory` (`Serilog.AspNetCore.RequestLoggingMiddleware`), as for any other: at the default of Information no probe that answers is written, and the category at Warning keeps only the slow and the failed.

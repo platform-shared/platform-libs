@@ -87,6 +87,14 @@ public static class RateLimitingExtensions
         return services;
     }
 
+    /// <summary>
+    /// Whether the API's limiter (<see cref="AddPlatformRateLimiting"/>) counts a request of <paramref name="method"/> to
+    /// <paramref name="path"/> in the process whose services these are — never where the process registers none. What the
+    /// API document says of a route: it may answer 429.
+    /// </summary>
+    public static bool CountsAnApiRequest(this IServiceProvider services, string method, PathString path) =>
+        services.GetService<ApiRateLimit>() is not null && ApiRateLimit.Counts(method, path);
+
     private static string MustBePositive(string key) => $"{RateLimitingOptions.SectionName}:{key} must be positive.";
 
     /// <summary>

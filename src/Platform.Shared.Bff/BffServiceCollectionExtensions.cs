@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,7 +32,8 @@ public static class BffServiceCollectionExtensions
     /// sessions live there) with the session store and the Data Protection key ring; the token service; the session as
     /// the default authentication scheme and a session required everywhere — with the admin scope when
     /// <see cref="BffApplication.RequiresAdmin"/>; the OpenIddict client (Authorization Code + PKCE, the refresh grant);
-    /// the reverse proxy with the session's token attached to every request. Returns the proxy's builder.
+    /// the reverse proxy with the session's token attached to every request; the API document naming, beside the BFF's
+    /// own routes, every operation the proxy carries by the path the app calls it. Returns the proxy's builder.
     /// </summary>
     public static IReverseProxyBuilder AddPlatformBff(
         this IServiceCollection services,
@@ -66,6 +68,12 @@ public static class BffServiceCollectionExtensions
 
         AddSessionAccess(services, application);
         AddIdentityProviderClient(services, application);
+
+        // The API document says what the app calls: beside the BFF's own routes, the operations its proxy carries, read
+        // from the services' documents whenever its own is — after the platform's transformers, whatever the order of the
+        // registrations.
+        services.AddHttpClient(BffApiDocument.ClientName, client => client.Timeout = BffApiDocument.ReadTimeout);
+        services.PostConfigureAll<OpenApiOptions>(options => options.AddDocumentTransformer<BffApiDocument>());
 
         return services.AddReverseProxy()
             .AddTransforms(context => context.RequestTransforms.Add(new TokenPropagationTransform()));

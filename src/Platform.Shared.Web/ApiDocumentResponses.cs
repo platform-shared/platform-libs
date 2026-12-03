@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.Mime;
-using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -28,9 +27,6 @@ internal static class ApiDocumentResponses
 
     // The JSON name of PlatformProblemDetails.Errors under the platform's policy.
     private const string ErrorsProperty = "errors";
-
-    /// <summary>The extension of an error answer listing the <c>errorCode</c> values it may carry.</summary>
-    public const string ErrorCodesExtension = "x-error-codes";
 
     public static async Task DescribeAsync(
         OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
@@ -63,18 +59,12 @@ internal static class ApiDocumentResponses
                     .ToList();
                 if (codes.Count > 0)
                 {
-                    NameTheCodes(described, code, codes);
+                    ApiDocumentErrors.Name(described, code, codes);
                 }
             }
         }
 
-        // In the order of their codes, as a reader looks them up.
-        var ordered = operation.Responses.OrderBy(response => response.Key, StringComparer.Ordinal).ToList();
-        operation.Responses.Clear();
-        foreach (var (status, response) in ordered)
-        {
-            operation.Responses.Add(status, response);
-        }
+        ApiDocumentErrors.InStatusOrder(operation.Responses);
     }
 
     // The codes of a status the platform gives any route by what it is: a validator's refusal or a value the binding could
@@ -82,14 +72,6 @@ internal static class ApiDocumentResponses
     private static IEnumerable<string> PlatformCodesOf(int status) => status == StatusCodes.Status400BadRequest
         ? [PlatformProblem.ValidationCode, PlatformProblem.CodeForStatus(status)]
         : [PlatformProblem.CodeForStatus(status)];
-
-    // The codes an answer carries, for a client's generator (the extension) and its reader (the description).
-    private static void NameTheCodes(OpenApiResponse response, int status, IReadOnlyList<string> codes)
-    {
-        response.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-        response.Extensions[ErrorCodesExtension] = new JsonNodeExtension(new JsonArray([.. codes.Select(code => (JsonNode)code)]));
-        response.Description = $"{ReasonPhrases.GetReasonPhrase(status)}: {string.Join(", ", codes.Select(code => $"`{code}`"))}.";
-    }
 
     /// <summary>
     /// Drops the framework's own problem schema, which a route's <c>ProducesProblem</c> brings and no answer refers to once
@@ -168,8 +150,8 @@ internal static class ApiDocumentResponses
         }
 
         return metadata.OfType<EnableRateLimitingAttribute>().Any()
-            || (context.ApplicationServices.GetService<ApiRateLimit>() is not null
-                && ApiRateLimit.Counts(context.Description.HttpMethod ?? string.Empty, new PathString("/" + context.Description.RelativePath)));
+            || context.ApplicationServices.CountsAnApiRequest(
+                context.Description.HttpMethod ?? string.Empty, new PathString("/" + context.Description.RelativePath));
     }
 
     // The platform's problem and its entries among the document's components, every error answer referring to them — a

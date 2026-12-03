@@ -34,6 +34,9 @@ internal sealed record BffTestHostOptions
 
     /// <summary>Registrations over the BFF's own (a clock).</summary>
     public Action<IServiceCollection>? Services { get; init; }
+
+    /// <summary>The proxy's routes and clusters in place of the one service that echoes what it received.</summary>
+    public (IReadOnlyList<RouteConfig> Routes, IReadOnlyList<ClusterConfig> Clusters)? Proxy { get; init; }
 }
 
 /// <summary>
@@ -160,19 +163,13 @@ internal sealed class BffTestHost : IAsyncDisposable
         builder.Services.AddPlatformJson();
         builder.Services.AddPlatformWeb();
         builder.Services.AddOpenApi(options => options.UsePlatformDocument("Sample app's BFF", "An app's backend."));
-        builder.Services.AddPlatformBff(builder.Configuration, options.Application).LoadFromMemory(
+        var (routes, clusters) = options.Proxy ?? (
             [
                 new RouteConfig { RouteId = "api", ClusterId = "service", Match = new RouteMatch { Path = "/api/{**rest}" } },
                 new RouteConfig { RouteId = "hub", ClusterId = "service", Match = new RouteMatch { Path = "/hubs/{**rest}" } }
             ],
-            [new ClusterConfig
-            {
-                ClusterId = "service",
-                Destinations = new Dictionary<string, DestinationConfig>
-                {
-                    ["service"] = new() { Address = serviceAddress }
-                }
-            }]);
+            [Cluster("service", serviceAddress)]);
+        builder.Services.AddPlatformBff(builder.Configuration, options.Application).LoadFromMemory(routes, clusters);
         options.Services?.Invoke(builder.Services);
 
         var bff = builder.Build();
@@ -184,6 +181,13 @@ internal sealed class BffTestHost : IAsyncDisposable
         bff.MapPlatformBffProxy();
         return bff;
     }
+
+    /// <summary>A cluster of the proxy: one service at <paramref name="address"/>.</summary>
+    public static ClusterConfig Cluster(string id, string address) => new()
+    {
+        ClusterId = id,
+        Destinations = new Dictionary<string, DestinationConfig> { [id] = new() { Address = address } }
+    };
 
     /// <summary>A browser of this BFF; with <paramref name="sessionSecret"/>, one that holds that session's cookie.</summary>
     public BffBrowser Browser(string? sessionSecret = null) => new(Address, App.SessionCookieName, sessionSecret);

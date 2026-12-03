@@ -13,6 +13,12 @@ namespace Platform.Shared.Web;
 public static class OpenApiExtensions
 {
     /// <summary>
+    /// Where <see cref="MapPlatformOpenApi"/> publishes the process's document — the framework's place of the one document
+    /// a process registers, <c>v1</c>; a backend-for-frontend reads its services' there.
+    /// </summary>
+    public const string DocumentPath = "/openapi/v1.json";
+
+    /// <summary>
     /// Makes the process's OpenAPI document the platform's: its schemas named in one form (a type's name without the
     /// <c>Dto</c> suffix; two types of one name fail the document), an <c>EnumName&lt;T&gt;</c> referring to <c>T</c>'s schema, every error
     /// answer by the platform's problem (<see cref="PlatformProblemDetails"/>) — the route's own and those the platform
