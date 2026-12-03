@@ -9,6 +9,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.37.1] - 2026-12-03
+
+The API document fixed in two places: a member that may be null is described where every member is, and a
+backend-for-frontend reads a service's document under the service's address, its path included. A process takes the
+version as it is.
+
 ### Fixed
 
 - **A member that may be null keeps its description in the API document** (`Platform.Shared.Web`): a member of another
@@ -17,8 +23,8 @@ All packages in this repository are versioned in lockstep (same version number).
   document's checks refuse and a client's generator leaves out. The platform describes it at the member, as every other.
 - **A BFF reads a service's document under its address's path** (`Platform.Shared.Bff`): the document of a service
   whose address has a path (`http://gateway/catalog`) was read from the host's root (`http://gateway/openapi/v1.json`),
-  where the proxy sends its requests under that path — another document, or none, and the BFF's failed. It is read
-  where the proxy calls the service: `http://gateway/catalog/openapi/v1.json`.
+  while the proxy sends the service's requests under that path: it read another document, or none, and the BFF's failed.
+  It is read where the proxy calls the service: `http://gateway/catalog/openapi/v1.json`.
 
 ## [1.37.0] - 2026-12-03
 
@@ -1127,7 +1133,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...HEAD
+[1.37.1]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...v1.37.1
 [1.37.0]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...v1.37.0
 [1.36.0]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...v1.35.0
