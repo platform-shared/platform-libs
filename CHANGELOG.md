@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.38.1] - 2026-12-03
+
+The API document fixed in two more places: a type met only where it may be null keeps its description, and a JSON value
+of any shape stays where its member is. A process takes the version as it is.
+
 ### Fixed
 
 - **A type met only where it may be null keeps its description in the API document** (`Platform.Shared.Web`): an
@@ -1156,7 +1161,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...HEAD
+[1.38.1]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...v1.38.1
 [1.38.0]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...v1.38.0
 [1.37.1]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...v1.37.1
 [1.37.0]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...v1.37.0
