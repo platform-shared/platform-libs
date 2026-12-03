@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 
 namespace Platform.Shared.Web;
 
@@ -96,7 +97,7 @@ public static class OpenApiExtensions
     }
 
     /// <summary>
-    /// Maps the OpenAPI document (<c>/openapi/v1.json</c>) and the page that reads it — where the deployment publishes them
+    /// Maps the OpenAPI document (<c>/openapi/v1.json</c>) and the page that reads it (Scalar, <c>/scalar/v1</c>) — where the deployment publishes them
     /// (<see cref="DiagnosticsOptions.ApiDocument"/>; off without it), whatever its environment's name. Both are anonymous,
     /// even where a default policy requires a user.
     /// </summary>
@@ -105,7 +106,11 @@ public static class OpenApiExtensions
         if (app.Services.GetRequiredService<IOptions<DiagnosticsOptions>>().Value.ApiDocument)
         {
             app.MapOpenApi().AllowAnonymous();
-            app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "API v1"));
+
+            // The page is served by the process itself and sends nothing outward: Scalar's telemetry is on by default, its
+            // AI agent and MCP integration call its own service, its client button opens its hosted client.
+            app.MapScalarApiReference(options => options.DisableTelemetry().DisableAgent().DisableMcp().HideClientButton())
+                .AllowAnonymous();
         }
 
         return app;

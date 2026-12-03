@@ -7,7 +7,8 @@
   <ItemGroup>
     <!-- ASP.NET Core -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
-    <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.0" />
+    <!-- The page that reads the API document (MIT; its assets served by the process itself) -->
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.15" />

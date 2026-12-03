@@ -71,6 +71,7 @@ public sealed class ProcessEndpointsTests
     [TestCase("/ready")]
     [TestCase("/version")]
     [TestCase("/openapi/v1.json")]
+    [TestCase("/scalar/v1")]
     public async Task ProcessEndpoint_UnderADefaultPolicyRequiringAUser_ShouldStayAnonymous(string path)
     {
         var response = await _client.GetAsync(path);
@@ -95,9 +96,33 @@ public sealed class ProcessEndpointsTests
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
 
         var response = await client.GetAsync("/openapi/v1.json");
+        var page = await client.GetAsync("/scalar/v1");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        page.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Test]
+    public async Task TheDocumentsPage_ShouldLoadNothingFromElsewhere()
+    {
+        var page = await _client.GetStringAsync("/scalar/v1");
+
+        // Every script, style and link the page loads is the process's own: a relative address, no host of its own.
+        AddressesIn(page).Where(address => address.Contains("://", StringComparison.Ordinal)).ShouldBeNone();
+        page.Should().Contain("\"telemetry\":false", "the vendor counts its client's requests by default");
+    }
+
+    [Test]
+    public async Task TheSwaggerPage_ShouldBeGone()
+    {
+        var response = await _client.GetAsync("/swagger");
+
+        // No route there: the default policy answers an anonymous caller as it answers any path it does not know.
+        response.StatusCode.Should().NotBe(HttpStatusCode.OK);
+    }
+
+    private static IEnumerable<string> AddressesIn(string page) =>
+        System.Text.RegularExpressions.Regex.Matches(page, "(?:src|href)=\"([^\"]*)\"").Select(match => match.Groups[1].Value);
 
     [Test]
     public async Task OrdinaryEndpoint_UnderTheSamePolicy_ShouldRequireAUser()

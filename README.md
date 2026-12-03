@@ -86,7 +86,8 @@ it gives any route by what the route is, read from its metadata as the pipeline 
 The platform's own routes are typed: `/health` (`LivenessReport`), `/ready` (`ReadinessReport`, or its 503 problem),
 `/version` (`PlatformVersionInfo`) — named (`GetLiveness`, `GetReadiness`, `GetVersion`), described and tagged
 `Platform`; a BFF's sign-in routes are tagged `Sign-in` (`PlatformApiTags`, both tags described in the document). `MapPlatformOpenApi` publishes the document (`/openapi/v1.json`) and the page that
-reads it, anonymous, where the deployment says so — `Diagnostics:ApiDocument`, whatever its environment's name.
+reads it — Scalar, `/scalar/v1`, its assets the process's own and nothing sent outward (its telemetry, AI agent, MCP
+integration and hosted client off) — anonymous, where the deployment says so — `Diagnostics:ApiDocument`, whatever its environment's name.
 
 ### Lists
 

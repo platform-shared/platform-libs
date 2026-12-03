@@ -38,6 +38,10 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A registry's page names every member required** (`Platform.Shared.Web`): `PageResult<T>` is a positional record —
   the page's counts and flags members of its own, not computed properties — so the document lists each as required, as
   the platform always writes it; a client's type took every one as optional. The JSON is the same.
+- **Scalar reads the API document, not Swagger UI** (`Platform.Shared.Web`): `MapPlatformOpenApi` maps Scalar's page at
+  `/scalar/v1` (anonymous, where the deployment publishes the document), its assets served by the process and nothing
+  sent outward — its telemetry, on by default, its AI agent, its MCP integration and its button to the vendor's hosted
+  client are off. `Swashbuckle.AspNetCore`, used for the page alone, is gone with what it brought (its generator too).
 
 ### Upgrade notes
 
@@ -54,6 +58,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - A client's generated types change names with the schemas (`OrderDto` → `Order`); a process whose two
   answered types share a name once the suffix is off (`Item` and `ItemDto`) renames one — its document fails until then.
 - `PageResult<T>` is made by `PageResult<T>.Create` as before; an object initializer of its members no longer compiles.
+- The document's page moves from `/swagger` to `/scalar/v1`: a process's list of its anonymous routes names
+  `/scalar/{documentName}` where it named the document only.
 
 ## [1.36.0] - 2026-12-02
 
