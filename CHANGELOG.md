@@ -69,6 +69,16 @@ All packages in this repository are versioned in lockstep (same version number).
   where a member was named in its type's text and the document wrote it as a C# signature (`string?
   CursorPage<T>.NextCursor`); `ReadinessCheck.Status` is `ReadinessCheckStatus` (`Healthy`, `Degraded`, `Unhealthy`), not
   the framework's `HealthStatus`, whose type no document could describe. The JSON is the same.
+- **The API document's checks hold every document to one form** (`Platform.Shared.Testing`):
+  `ApiDocumentChecks.ProblemsOf` names, beside the answers' shape, a document whose `info` lacks its title, version or
+  description; a tag not described; an operation not under one tag, without an operation id of its own in PascalCase or
+  without a summary — a phrase of one line, at most 80 characters, a capital first, no final period — or with a
+  parameter or a request body not described; an error answer naming no code, or a code not `Area.Reason`; an operation
+  answering 401 that names no security requirement; a schema not named as a type in PascalCase without `Dto`, or it or a
+  member of it not described; a description only repeating its name, or naming a member by the C# signature a comment's
+  `see cref` becomes in the document. A process's test of its document holds it to them with the version it moves to.
+- **`MissingAnswers` names the codes a route may answer** (`Platform.Shared.Testing`, **breaking**): an operation's
+  expected refusals are its codes under their statuses (`(404, OrderErrors.NotFound)`), where they were statuses alone.
 
 ### Upgrade notes
 
@@ -92,6 +102,14 @@ All packages in this repository are versioned in lockstep (same version number).
   `/scalar/{documentName}` where it named the document only.
 - Code that makes or reads a `ReadinessCheck` — an operations overview's checks, a test's expected report — names
   `ReadinessCheckStatus` where it named `HealthStatus`; what a probe writes is the same.
+- A process's test of its document (`ProblemsOf(document).ShouldBeNone()`) fails until the document keeps the platform's
+  form: each handler internal and described (`<summary>` its operation's summary, `<remarks>` its description, `<param>`
+  each value of a route, a query or the body), each route named (`WithName(nameof(handler))`) and under one tag the
+  process describes, each refusal declared with its codes (`ProducesError`), each record it answers or takes described
+  (`<summary>`, a `<param>` of each member of a positional record, a `<summary>` of each property of another), a member a
+  comment names written `<c>`, not `<see cref>`.
+- `MissingAnswers` takes `IReadOnlyDictionary<string, (int Status, string Code)[]>`: a process's expected refusals name
+  their codes' constants.
 
 ## [1.36.0] - 2026-12-02
 

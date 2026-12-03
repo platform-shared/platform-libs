@@ -3,6 +3,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
 namespace Platform.Shared.IntegrationTests.Bff;
@@ -10,7 +11,7 @@ namespace Platform.Shared.IntegrationTests.Bff;
 /// <summary>
 /// The sign-in's routes in a BFF's API document: each a navigation of the browser answered by a redirect — and by the
 /// platform's problem when the session store cannot be reached — never a 200 it does not give; each named, described and
-/// under the sign-in's tag, which the document describes.
+/// under the sign-in's tag, which the document describes; the document passes every check a BFF's test runs.
 /// </summary>
 [TestFixture]
 public sealed class BffApiDocumentTests
@@ -63,6 +64,9 @@ public sealed class BffApiDocumentTests
             .Where(tag => Text(tag, "name") == PlatformApiTags.SignIn)
             .Select(tag => Text(tag, "description"))
             .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
+
+    [Test]
+    public void TheDocument_ShouldPassTheChecksABffRunsOnItsOwn() => ApiDocumentChecks.ProblemsOf(_document).ShouldBeNone();
 
     [Test]
     public void ACaller_ShouldProveItselfByTheSessionsCookie_AndTheCsrfHeader()

@@ -23,13 +23,19 @@ namespace Platform.Shared.Tests.Web;
 /// <summary>
 /// The API document names every answer of a route: the success's type, and each error answer as the platform's problem —
 /// those the route declares and those the platform gives a route by what it is (it binds a value, requires a caller, more
-/// than a caller, takes a body, is counted by the limiter, reaches a dependency). The platform's own routes are typed.
+/// than a caller, takes a body, is counted by the limiter, reaches a dependency). The platform's own routes are typed. A
+/// sample host's document, described as a process describes its own, passes every check a process's test runs.
 /// </summary>
 [TestFixture]
 public sealed class ApiDocumentTests
 {
+    /// <summary>An item of the sample host.</summary>
+    /// <param name="Id">The item's id.</param>
+    /// <param name="Name">The item's name, as its owner gave it.</param>
     public sealed record SampleItem(Guid Id, string Name);
 
+    /// <summary>An item to add to the sample host.</summary>
+    /// <param name="Name">The name it is to have; a taken one is refused.</param>
     public sealed record NewSampleItem(string Name);
 
     /// <summary>An item of the sample host, described as a process describes the records it answers.</summary>
@@ -95,22 +101,38 @@ public sealed class ApiDocumentTests
         _app.UseAuthorization();
         _app.MapPlatformVersion("sample");
 
-        _app.MapGet("/items/{id:guid}", (Guid id, HttpContext http) =>
-                Result<SampleItem>.Success(new SampleItem(id, "sample")).ToResponse(http))
+        // A handler's comments describe its operation, as a process's do; a lambda's route says it by its metadata.
+        var items = _app.MapGroup(string.Empty).WithTags(SampleTag);
+        items.MapGet("/items/{id:guid}", SampleEndpoints.GetSampleItem)
+            .WithName(nameof(SampleEndpoints.GetSampleItem))
             .ProducesError(StatusCodes.Status404NotFound, "Sample.NotFound");
-        _app.MapPost("/items", (NewSampleItem item, HttpContext http) => Result.Success().ToResponse(http));
-        _app.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
+        items.MapPost("/items", SampleEndpoints.AddSampleItem)
+            .WithName(nameof(SampleEndpoints.AddSampleItem))
+            .ProducesError(StatusCodes.Status409Conflict, SampleEndpoints.NameTaken);
+        items.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
+            .WithName("CheckTheItems")
+            .WithSummary("Check the items as an admin")
             .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"))
             .ProducesError(StatusCodes.Status403Forbidden, "Sample.Protected");
-        _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
-        _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem).WithTags(SampleTag);
-        _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
-            TypedResults.Ok(new CursorPage<SampleThingDto>([], null, false)));
-        _app.MapGet("/registry", () => TypedResults.Ok(PageResult<SampleItem>.Create([], 0, 1, 25)));
-        _app.MapGet("/feed", (int limit = ListLimits.DefaultLimit, string? before = null, string? after = null, string? sort = null) =>
-            TypedResults.Ok(new CursorPage<SampleItem>([], null, false)));
-        _app.MapGet("/table", (int page = 1, int pageSize = ListLimits.DefaultPageSize, string? sort = null) =>
-            TypedResults.Ok(PageResult<SampleItem>.Create([], 0, page, pageSize)));
+        items.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http))
+            .WithName("CountItems")
+            .WithSummary("Count the items through the API")
+            .AllowAnonymous();
+        items.MapGet("/described/{id:guid}", SampleEndpoints.GetDescribedItem)
+            .WithName(nameof(SampleEndpoints.GetDescribedItem));
+        items.MapGet("/things", SampleEndpoints.ListThings)
+            .WithName(nameof(SampleEndpoints.ListThings));
+        items.MapGet("/registry", () => TypedResults.Ok(PageResult<SampleItem>.Create([], 0, 1, 25)))
+            .WithName("ReadTheRegistry")
+            .WithSummary("Read the first page of the registry");
+        items.MapGet("/feed", (int limit = ListLimits.DefaultLimit, string? before = null, string? after = null, string? sort = null) =>
+                TypedResults.Ok(new CursorPage<SampleItem>([], null, false)))
+            .WithName("ReadTheFeed")
+            .WithSummary("Read a page of the feed");
+        items.MapGet("/table", (int page = 1, int pageSize = ListLimits.DefaultPageSize, string? sort = null) =>
+                TypedResults.Ok(PageResult<SampleItem>.Create([], 0, page, pageSize)))
+            .WithName("ReadTheTable")
+            .WithSummary("Read a page of the table");
 
         await _app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -121,7 +143,7 @@ public sealed class ApiDocumentTests
     public async Task OneTimeTearDown() => await _app.DisposeAsync();
 
     [TestCase("get", "/items/{id}", new[] { "200", "401", "404", "503" })]
-    [TestCase("post", "/items", new[] { "204", "400", "401", "413", "415", "503" })]
+    [TestCase("post", "/items", new[] { "204", "400", "401", "409", "413", "415", "503" })]
     [TestCase("get", "/admin/items", new[] { "204", "401", "403", "503" })]
     [TestCase("get", "/api/items", new[] { "204", "400", "429", "503" })]
     [TestCase("get", "/health", new[] { "200" })]
@@ -419,13 +441,35 @@ public sealed class ApiDocumentTests
         public sealed record SampleThing(string Label);
     }
 
-    /// <summary>A route of the sample host whose handler is described as a process describes its own.</summary>
-    internal static class DescribedEndpoints
+    /// <summary>The routes of the sample host whose handlers are described as a process describes its own.</summary>
+    internal static class SampleEndpoints
     {
+        /// <summary>The code of a name another item holds.</summary>
+        internal const string NameTaken = "Sample.NameTaken";
+
+        private const string TakenName = "taken";
+
+        /// <summary>Read one item</summary>
+        /// <param name="id">The id of the item to read.</param>
+        internal static Results<Ok<SampleItem>, ProblemHttpResult> GetSampleItem(Guid id, HttpContext http) =>
+            Result<SampleItem>.Success(new SampleItem(id, "sample")).ToResponse(http);
+
+        /// <summary>Add an item</summary>
+        /// <param name="item">The item to add.</param>
+        internal static Results<NoContent, ProblemHttpResult> AddSampleItem(NewSampleItem item, HttpContext http) =>
+            (item.Name == TakenName ? Result.Failure(new Error(NameTaken, "The name is taken.")) : Result.Success())
+                .ToResponse(http);
+
         /// <summary>Read one described item</summary>
         /// <remarks>An item that does not exist is answered 404.</remarks>
         /// <param name="id">The item's id.</param>
         internal static Ok<DescribedItem> GetDescribedItem(Guid id) => TypedResults.Ok(new DescribedItem(id, "sample"));
+
+        /// <summary>List the things of a shape</summary>
+        /// <param name="shape">The shape of the things to list; things of every shape without it.</param>
+        internal static Ok<CursorPage<SampleThingDto>> ListThings([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
+            TypedResults.Ok(new CursorPage<SampleThingDto>(
+                shape is { } wanted ? [new SampleThingDto(Guid.Empty, wanted.Value)] : [], null, false));
     }
 
     /// <summary>An authentication scheme that never finds credentials.</summary>
