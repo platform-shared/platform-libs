@@ -28,6 +28,10 @@ All packages in this repository are versioned in lockstep (same version number).
   describes a document only from a call to `AddOpenApi` in the project it compiles; with the call inside the libraries,
   no comment of a process — a handler's summary, remarks and parameters, a record's summary and members — ever reached
   its document.
+- **A schema's name in one form** (`Platform.Shared.Web`): a type's own name without the `Dto` suffix a service's
+  answers carry (`Order`, `CursorPageOfOrder`), where the documents named `…Dto` beside bare names; a query's
+  `EnumName<T>` refers to `T`'s schema, where it was a copy of its own (`EnumNameOfOrderStatus` beside
+  `OrderStatus`). Two types of one name would merge into one schema: the document fails instead, naming both.
 
 ### Upgrade notes
 
@@ -40,6 +44,8 @@ All packages in this repository are versioned in lockstep (same version number).
   untagged), and each has an operation id: a process's own route takes none of `GetLiveness`, `GetReadiness`,
   `GetVersion`, `SignIn`, `CompleteSignIn`, `SignOut`, `CompleteSignOut` — an endpoint's name is unique in a process,
   and ASP.NET Core refuses a second at start.
+- A client's generated types change names with the schemas (`OrderDto` → `Order`); a process whose two
+  answered types share a name once the suffix is off (`Item` and `ItemDto`) renames one — its document fails until then.
 
 ## [1.36.0] - 2026-12-02
 

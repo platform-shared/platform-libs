@@ -11,7 +11,8 @@ namespace Platform.Shared.Web;
 public static class OpenApiExtensions
 {
     /// <summary>
-    /// Makes the process's OpenAPI document the platform's: an <c>EnumName&lt;T&gt;</c> described by its names, every error
+    /// Makes the process's OpenAPI document the platform's: its schemas named in one form (a type's name without the
+    /// <c>Dto</c> suffix; two types of one name fail the document), an <c>EnumName&lt;T&gt;</c> referring to <c>T</c>'s schema, every error
     /// answer by the platform's problem (<see cref="PlatformProblemDetails"/>) — the route's own and those the platform
     /// gives any route by what it is (400, 401, 403, 413, 415, 429, 503); <see cref="MapPlatformOpenApi"/> publishes the
     /// document and the page that reads it. The process calls it inside its own
@@ -23,8 +24,10 @@ public static class OpenApiExtensions
     /// </summary>
     public static OpenApiOptions UsePlatformDocument(this OpenApiOptions options)
     {
+        options.CreateSchemaReferenceId = new ApiDocumentNames().SchemaIdOf;
         options.AddSchemaTransformer(DescribeEnumName);
         options.AddOperationTransformer(ApiDocumentResponses.DescribeAsync);
+        options.AddOperationTransformer(ApiDocumentNames.ReferToTheEnumAsync);
         options.AddDocumentTransformer((document, _, _) =>
         {
             ApiDocumentResponses.DropTheFrameworksProblem(document);

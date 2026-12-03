@@ -124,8 +124,8 @@ public sealed class ProcessEndpointsTests
         var parameter = document.GetProperty("paths").GetProperty("/filtered").GetProperty("get")
             .GetProperty("parameters").EnumerateArray().Single();
         var schemaName = parameter.GetProperty("schema").GetProperty("$ref").GetString()!.Split('/')[^1];
+        schemaName.Should().Be(nameof(SampleKind), "the enum's own schema, not one of its wrapper");
         var schema = document.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
-        schema.GetProperty("type").GetString().Should().Be("string");
         schema.GetProperty("enum").EnumerateArray().Select(name => name.GetString()).Should().Equal("Alpha", "Beta");
     }
 

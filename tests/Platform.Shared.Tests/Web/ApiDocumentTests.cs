@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
+using Platform.Shared.Kernel.Paging;
 using Platform.Shared.Security;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
@@ -34,6 +35,21 @@ public sealed class ApiDocumentTests
     /// <param name="Id">The item's id.</param>
     /// <param name="Name">The item's name, as its owner gave it.</param>
     public sealed record DescribedItem(Guid Id, string Name);
+
+    /// <summary>A shape of a sample thing.</summary>
+    public enum SampleShape
+    {
+        /// <summary>A round one.</summary>
+        Round,
+
+        /// <summary>A square one.</summary>
+        Square
+    }
+
+    /// <summary>A thing, named as a service names the records it answers.</summary>
+    /// <param name="Id">The thing's id.</param>
+    /// <param name="Shape">Its shape.</param>
+    public sealed record SampleThingDto(Guid Id, SampleShape Shape);
 
     private WebApplication _app = null!;
     private JsonElement _document;
@@ -75,6 +91,8 @@ public sealed class ApiDocumentTests
             .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"));
         _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
         _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem);
+        _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
+            TypedResults.Ok(new CursorPage<SampleThingDto>([], null, false)));
 
         await _app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(_app.Urls.First()) };
@@ -204,6 +222,53 @@ public sealed class ApiDocumentTests
             .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
 
     [Test]
+    public void ASchemasName_ShouldBeItsTypes_WithoutTheDtoSuffix()
+    {
+        var names = _document.GetProperty("components").GetProperty("schemas").EnumerateObject()
+            .Select(schema => schema.Name).ToList();
+
+        names.Should().Contain("SampleThing").And.Contain("CursorPageOfSampleThing");
+        names.Where(name => name.Contains("Dto", StringComparison.Ordinal)).ShouldBeNone();
+    }
+
+    [Test]
+    public void AnEnumInAQuery_ShouldReferToItsEnumsOwnSchema()
+    {
+        var parameter = _document.GetProperty("paths").GetProperty("/things").GetProperty("get")
+            .GetProperty("parameters")[0];
+
+        parameter.GetProperty("schema").GetProperty("$ref").GetString().Should().EndWith($"/{nameof(SampleShape)}");
+        _document.GetProperty("components").GetProperty("schemas").EnumerateObject()
+            .Select(schema => schema.Name).Where(name => name.StartsWith("EnumName", StringComparison.Ordinal)).ShouldBeNone();
+    }
+
+    [Test]
+    public async Task TwoTypesOfOneName_ShouldFailTheDocument()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.AddPlatformTestLogging();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [$"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.ApiDocument)}"] = "true"
+        });
+        builder.Services.AddPlatformJson();
+        builder.Services.AddPlatformWeb();
+        builder.Services.AddOpenApi(options => options.UsePlatformDocument());
+        await using var app = builder.Build();
+        app.UsePlatformWeb();
+        app.MapPlatformOpenApi();
+        app.MapGet("/one", () => TypedResults.Ok(new SampleThingDto(Guid.Empty, SampleShape.Round)));
+        app.MapGet("/other", () => TypedResults.Ok(new Other.SampleThing("other")));
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.InternalServerError, "the document would merge two types");
+    }
+
+    [Test]
     public void TheFrameworksOwnProblem_ShouldNotBeAmongTheSchemas()
     {
         _document.GetProperty("components").GetProperty("schemas").TryGetProperty("ProblemDetails", out _)
@@ -223,6 +288,14 @@ public sealed class ApiDocumentTests
                 ? reference.GetString()!.Split('/')[^1]
                 : media.GetProperty("schema").GetRawText()
             : $"no {mediaType} content";
+
+    /// <summary>A type whose name, its Dto suffix taken off, is another's.</summary>
+    internal static class Other
+    {
+        /// <summary>Another thing of the same name.</summary>
+        /// <param name="Label">Its label.</param>
+        public sealed record SampleThing(string Label);
+    }
 
     /// <summary>A route of the sample host whose handler is described as a process describes its own.</summary>
     internal static class DescribedEndpoints

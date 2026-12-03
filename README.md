@@ -65,7 +65,9 @@ The process generates its OpenAPI document with ASP.NET Core's own generator, ma
 `builder.Services.AddOpenApi(options => options.UsePlatformDocument())`, made by the process itself: the framework's
 generator of XML comments describes the document only from a call in the project it compiles, and then a handler's
 `<summary>`, `<remarks>` and `<param>` describe its operation, a record's `<summary>` and `<param>` its schema and members
-(the process references `Microsoft.AspNetCore.OpenApi` directly, its handlers internal). The document names every answer of a route:
+(the process references `Microsoft.AspNetCore.OpenApi` directly, its handlers internal). A schema is named by its
+type without the `Dto` suffix (`CursorPageOfMessage`), a query's `EnumName<T>` refers to `T`'s schema, and two types of
+one name fail the document. The document names every answer of a route:
 its success by the type its typed result declares, and each error answer as the platform's problem —
 `PlatformProblemDetails`, its entries `ProblemError`, each a schema of its own a client's generated types name. A route
 declares the problems its domain may answer (`.ProducesProblem(StatusCodes.Status404NotFound)`); the platform adds those
