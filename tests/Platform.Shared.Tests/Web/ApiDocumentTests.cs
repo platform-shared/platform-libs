@@ -183,12 +183,35 @@ public sealed class ApiDocumentTests
             .TryGetProperty("description", out _).Should().BeTrue();
     }
 
+    [TestCase("/health", "GetLiveness")]
+    [TestCase("/ready", "GetReadiness")]
+    [TestCase("/version", "GetVersion")]
+    public void APlatformsRoute_ShouldBeNamedAndDescribed_UnderThePlatformsTag(string path, string name)
+    {
+        var operation = _document.GetProperty("paths").GetProperty(path).GetProperty("get");
+
+        Text(operation, "operationId").Should().Be(name);
+        Text(operation, "summary").Should().NotBeNullOrEmpty();
+        Text(operation, "description").Should().NotBeNullOrEmpty();
+        operation.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).Should().Equal(PlatformApiTags.Platform);
+    }
+
+    [Test]
+    public void ThePlatformsTag_ShouldBeDescribed() =>
+        _document.GetProperty("tags").EnumerateArray()
+            .Where(tag => Text(tag, "name") == PlatformApiTags.Platform)
+            .Select(tag => Text(tag, "description"))
+            .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
+
     [Test]
     public void TheFrameworksOwnProblem_ShouldNotBeAmongTheSchemas()
     {
         _document.GetProperty("components").GetProperty("schemas").TryGetProperty("ProblemDetails", out _)
             .Should().BeFalse("every error answer is the platform's problem");
     }
+
+    private static string? Text(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.GetString() : null;
 
     private JsonElement Responses(string method, string path) =>
         _document.GetProperty("paths").GetProperty(path).GetProperty(method).GetProperty("responses");

@@ -28,9 +28,29 @@ public static class OpenApiExtensions
         options.AddDocumentTransformer((document, _, _) =>
         {
             ApiDocumentResponses.DropTheFrameworksProblem(document);
+            DescribeThePlatformsTags(document);
             return Task.CompletedTask;
         });
         return options;
+    }
+
+    private static readonly Dictionary<string, string> PlatformTags = new()
+    {
+        [PlatformApiTags.Platform] = "The process's probes and its build — an orchestrator's and an operator's.",
+        [PlatformApiTags.SignIn] =
+            "A person's sign-in to the app and sign-out: the browser's navigations, each answered by a redirect."
+    };
+
+    // The framework lists a document's tags by name; the platform's own say what they hold.
+    private static void DescribeThePlatformsTags(OpenApiDocument document)
+    {
+        foreach (var tag in document.Tags ?? Enumerable.Empty<OpenApiTag>())
+        {
+            if (tag.Name is { } name && PlatformTags.TryGetValue(name, out var description))
+            {
+                tag.Description = description;
+            }
+        }
     }
 
     // An EnumName<T> travels as one of T's names; left alone, the document would describe the struct.

@@ -77,7 +77,10 @@ public static class VersionExtensions
         app.MapGet("/version", () => TypedResults.Ok(info))
             .AllowAnonymous()
             .WithMetadata(NoDependencyEndpoint.Marker)
-            .WithTags("Version");
+            .WithName("GetVersion")
+            .WithSummary("Tell the process's build")
+            .WithDescription("The process's name, its version, the commit it was built from, its build time and its environment.")
+            .WithTags(PlatformApiTags.Platform);
         return app;
     }
 

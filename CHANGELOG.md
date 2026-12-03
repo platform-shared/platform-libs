@@ -15,6 +15,10 @@ All packages in this repository are versioned in lockstep (same version number).
   generator of XML comments runs, the shared checks give it the documentation of the `Platform.Shared.*` packages — the
   generator reads its project references' by itself, never a package's — so the platform's problem, its pages and the
   probes' reports keep their descriptions once the process registers its document.
+- **The platform's routes named and described in the API document** (`Platform.Shared.Web`, `Platform.Shared.Bff`):
+  `/health`, `/ready` and `/version` are `GetLiveness`, `GetReadiness` and `GetVersion` under the tag `Platform`; a
+  BFF's sign-in routes are `SignIn`, `CompleteSignIn`, `SignOut` and `CompleteSignOut` under `Sign-in`; each with a
+  summary and a description, and both tags described in the document (`PlatformApiTags`).
 
 ### Changed
 
@@ -32,6 +36,10 @@ All packages in this repository are versioned in lockstep (same version number).
   directly — the package carries the generator, which does not flow through a package's dependencies. The generator
   reads only internal and public members: a handler that is to describe its operation is internal, not private. The
   document's address and its content are otherwise the same.
+- The probes and the version are tagged `Platform` (were `Health` and `Version`), a BFF's sign-in routes `Sign-in` (were
+  untagged), and each has an operation id: a process's own route takes none of `GetLiveness`, `GetReadiness`,
+  `GetVersion`, `SignIn`, `CompleteSignIn`, `SignOut`, `CompleteSignOut` — an endpoint's name is unique in a process,
+  and ASP.NET Core refuses a second at start.
 
 ## [1.36.0] - 2026-12-02
 

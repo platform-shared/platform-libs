@@ -12,6 +12,7 @@ using OpenIddict.Client.AspNetCore;
 using Platform.Shared.Kernel.Abstractions;
 using Platform.Shared.Kernel.Primitives;
 using Platform.Shared.Security;
+using Platform.Shared.Web;
 
 namespace Platform.Shared.Bff;
 
@@ -67,15 +68,34 @@ public static class BffEndpoints
     /// </summary>
     public static IEndpointRouteBuilder MapPlatformBffSignIn(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/login", Login).AllowAnonymous().Produces(StatusCodes.Status302Found);
-        app.MapGet(SignInCallbackPath, SignInOidc).AllowAnonymous().Produces(StatusCodes.Status302Found);
-        app.MapPost("/logout", Logout).AllowAnonymous().Produces(StatusCodes.Status302Found);
+        app.MapGet("/login", Login).AsANavigation(
+            "SignIn", "Start a sign-in",
+            "Leads the browser to the identity provider's sign-in, which returns it to the sign-in's callback.");
+        app.MapGet(SignInCallbackPath, SignInOidc).AsANavigation(
+            "CompleteSignIn", "Complete a sign-in",
+            "The identity provider's return: the session made and its cookie set, then the app; a sign-in refused leads " +
+            "to the app with `signInError`.");
+        app.MapPost("/logout", Logout).AsANavigation(
+            "SignOut", "Sign out",
+            "Ends the session, revokes its refresh token and leads the browser to the identity provider's sign-out, which " +
+            "returns it to the sign-out's callback; to the app with `signOutError` when the provider cannot be reached.");
 
         // As a delegate, not a request delegate: the same handler, answering by itself, but described like the others.
-        app.MapGet(SignOutCallbackPath, (Delegate)SignedOut).AllowAnonymous().Produces(StatusCodes.Status302Found);
+        app.MapGet(SignOutCallbackPath, (Delegate)SignedOut).AsANavigation(
+            "CompleteSignOut", "Complete a sign-out", "The identity provider's return once its own sign-in ended: the app.");
 
         return app;
     }
+
+    // A browser's navigation of the sign-in: anyone's, answered by a redirect, named and described in the API document.
+    private static RouteHandlerBuilder AsANavigation(
+        this RouteHandlerBuilder route, string name, string summary, string description) =>
+        route.AllowAnonymous()
+            .Produces(StatusCodes.Status302Found)
+            .WithName(name)
+            .WithSummary(summary)
+            .WithDescription(description)
+            .WithTags(PlatformApiTags.SignIn);
 
     /// <summary>
     /// Starts the Authorization Code + PKCE flow: the OpenIddict client's challenge sends the browser to the identity

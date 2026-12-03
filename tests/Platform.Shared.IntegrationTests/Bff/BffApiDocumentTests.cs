@@ -8,29 +8,64 @@ namespace Platform.Shared.IntegrationTests.Bff;
 
 /// <summary>
 /// The sign-in's routes in a BFF's API document: each a navigation of the browser answered by a redirect — and by the
-/// platform's problem when the session store cannot be reached — never a 200 it does not give.
+/// platform's problem when the session store cannot be reached — never a 200 it does not give; each named, described and
+/// under the sign-in's tag, which the document describes.
 /// </summary>
 [TestFixture]
 public sealed class BffApiDocumentTests
 {
-    [TestCase("get", "/login")]
-    [TestCase("get", "/signin-oidc")]
-    [TestCase("post", "/logout")]
-    [TestCase("get", "/signout-callback-oidc")]
-    public async Task ASignInRoute_ShouldBeARedirect(string method, string path)
+    private BffTestHost _host = null!;
+    private JsonElement _document;
+
+    [OneTimeSetUp]
+    public async Task OneTimeSetUp()
     {
-        await using var host = await BffTestHost.StartAsync(new BffTestHostOptions
+        _host = await BffTestHost.StartAsync(new BffTestHostOptions
         {
             Settings = new Dictionary<string, string?>
             {
                 [$"{DiagnosticsOptions.SectionName}:{nameof(DiagnosticsOptions.ApiDocument)}"] = "true"
             }
         });
-        using var client = new HttpClient { BaseAddress = host.Address };
-
-        var document = await client.GetFromJsonAsync<JsonElement>("openapi/v1.json");
-
-        document.GetProperty("paths").GetProperty(path).GetProperty(method).GetProperty("responses").EnumerateObject()
-            .Select(response => response.Name).Should().Equal("302", "503");
+        using var client = new HttpClient { BaseAddress = _host.Address };
+        _document = await client.GetFromJsonAsync<JsonElement>("openapi/v1.json");
     }
+
+    [OneTimeTearDown]
+    public async Task OneTimeTearDown() => await _host.DisposeAsync();
+
+    [TestCase("get", "/login")]
+    [TestCase("get", "/signin-oidc")]
+    [TestCase("post", "/logout")]
+    [TestCase("get", "/signout-callback-oidc")]
+    public void ASignInRoute_ShouldBeARedirect(string method, string path) =>
+        Operation(method, path).GetProperty("responses").EnumerateObject()
+            .Select(response => response.Name).Should().Equal("302", "503");
+
+    [TestCase("get", "/login", "SignIn")]
+    [TestCase("get", "/signin-oidc", "CompleteSignIn")]
+    [TestCase("post", "/logout", "SignOut")]
+    [TestCase("get", "/signout-callback-oidc", "CompleteSignOut")]
+    public void ASignInRoute_ShouldBeNamedAndDescribed_UnderTheSignInTag(string method, string path, string name)
+    {
+        var operation = Operation(method, path);
+
+        Text(operation, "operationId").Should().Be(name);
+        Text(operation, "summary").Should().NotBeNullOrEmpty();
+        Text(operation, "description").Should().NotBeNullOrEmpty();
+        operation.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()).Should().Equal(PlatformApiTags.SignIn);
+    }
+
+    [Test]
+    public void TheSignInsTag_ShouldBeDescribed() =>
+        _document.GetProperty("tags").EnumerateArray()
+            .Where(tag => Text(tag, "name") == PlatformApiTags.SignIn)
+            .Select(tag => Text(tag, "description"))
+            .Should().ContainSingle().Which.Should().NotBeNullOrEmpty();
+
+    private JsonElement Operation(string method, string path) =>
+        _document.GetProperty("paths").GetProperty(path).GetProperty(method);
+
+    private static string? Text(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.GetString() : null;
 }

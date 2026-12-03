@@ -52,7 +52,10 @@ public static class HealthCheckExtensions
         app.MapGet("/health", () => TypedResults.Ok(LivenessReport.Alive))
             .AllowAnonymous()
             .WithMetadata(ProbeEndpoint.Marker, NoDependencyEndpoint.Marker)
-            .WithTags("Health");
+            .WithName("GetLiveness")
+            .WithSummary("Tell that the process is alive")
+            .WithDescription("Answers while the process runs, reading no dependency: an orchestrator's liveness probe.")
+            .WithTags(PlatformApiTags.Platform);
 
         app.MapGet("/ready", async Task<Results<Ok<ReadinessReport>, ProblemHttpResult>> (
                 [FromServices] HealthCheckService health, HttpContext http) =>
@@ -71,7 +74,12 @@ public static class HealthCheckExtensions
             .AllowAnonymous()
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithMetadata(ProbeEndpoint.Marker)
-            .WithTags("Health");
+            .WithName("GetReadiness")
+            .WithSummary("Tell whether the process is ready")
+            .WithDescription(
+                "Checks the process's dependencies: 200 while each holds — `ready`, or `degraded` while a soft one fails; " +
+                "503 with every check in its problem when a hard one fails. An orchestrator's readiness probe.")
+            .WithTags(PlatformApiTags.Platform);
 
         return app;
     }
