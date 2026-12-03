@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-03
+
+A process's API document is described from its own comments and held to one form — every operation named, tagged,
+summed up, its values described and its error answers naming their codes; who may call it, its lists' bounds and every
+schema stated — and read on a page the process serves itself, sending nothing outward. A backend-for-frontend's
+document names what its app calls, so its page calls it as the app does. **Breaking**: the upgrade notes say what a
+process changes.
+
 ### Added
 
 - **A BFF's API document names what its app calls** (`Platform.Shared.Bff`): beside the BFF's own routes, every
@@ -18,14 +26,13 @@ All packages in this repository are versioned in lockstep (same version number).
   alone. Each asks for the session's cookie, under `/api` the CSRF header too — never the service's bearer token, which
   the browser never holds — and names the answers the BFF gives on the way: 401; under `/api` 403
   `Bff.CsrfHeaderMissing`; an admin app's 403; 429 where a limiter counts it; 502; 503. The schemas and the tags it uses
-  come with it. The document's page, on the BFF's own host, so calls every operation as the app does, with the browser's
-  session. A service whose document cannot be read, an operation id the document holds already, a schema or a tag of
+  come with it. From the document's page, on the BFF's own host, every operation is called as the app calls it, with the
+  browser's session. A service whose document cannot be read, an operation id the document holds already, a schema or a tag of
   one name and another content fail it, naming them.
 - **An error answer and the API limiter's reach for operations a package adds** (`Platform.Shared.Web`):
   `ApiDocumentErrors.AddErrorAnswer(operation, document, status, codes…)` — the platform's problem naming its codes, as
   every error answer of the document; `CountsAnApiRequest(method, path)` — whether the API's limiter counts a request;
   `OpenApiExtensions.DocumentPath` — where a process publishes its document.
-
 - **The platform's types described in a process's API document** (`Platform.Shared.Build`): where ASP.NET Core's
   generator of XML comments runs, the shared checks give it the documentation of the `Platform.Shared.*` packages — the
   generator reads its project references' by itself, never a package's — so the platform's problem, its pages and the
@@ -1108,7 +1115,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...HEAD
+[1.37.0]: https://github.com/platform-shared/platform-libs/compare/v1.36.0...v1.37.0
 [1.36.0]: https://github.com/platform-shared/platform-libs/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/platform-shared/platform-libs/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/platform-shared/platform-libs/compare/v1.33.1...v1.34.0
