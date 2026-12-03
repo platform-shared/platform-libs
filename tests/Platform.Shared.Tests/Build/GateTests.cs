@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using NUnit.Framework;
@@ -91,6 +92,21 @@ public sealed partial class GateTests
     }
 
     [Test]
+    public async Task APlatformPackagesComments_ShouldReachTheApiDocumentsGenerator()
+    {
+        // The kernel's assembly beside this test, its documentation next to it, stands for the package's.
+        var kernel = Path.Combine(TestContext.CurrentContext.TestDirectory, "Platform.Shared.Kernel.dll");
+
+        var output = await DotnetAsync(
+            "msbuild", Path.Combine(_fixtures, "ApiDocument", "ApiDocument.csproj"), "-restore", "-t:ResolveReferences",
+            "-getItem:AdditionalFiles", $"-p:PlatformPackageAssembly={kernel}");
+
+        var files = AdditionalFiles(output).Select(Path.GetFileName).ToList();
+        files.Should().Contain("Platform.Shared.Kernel.xml", "the generator describes the platform's types from it");
+        files.Should().NotContain("Microsoft.Extensions.Logging.Abstractions.xml", "only the platform's packages describe a document");
+    }
+
+    [Test]
     public async Task VulnerablePackage_ShouldFailTheRestore()
     {
         // Restored alone: a failed restore stops every project of a build.
@@ -106,6 +122,14 @@ public sealed partial class GateTests
     private string[] CodesOf(string project) => LinesOf(project).Select(Code).ToArray();
 
     private static string Code(string line) => ErrorCode().Match(line).Groups["code"].Value;
+
+    // The items MSBuild prints for -getItem, as JSON after whatever the restore wrote.
+    private static IEnumerable<string> AdditionalFiles(string output)
+    {
+        using var json = JsonDocument.Parse(output[output.IndexOf('{', StringComparison.Ordinal)..]);
+        return json.RootElement.GetProperty("Items").GetProperty("AdditionalFiles").EnumerateArray()
+            .Select(item => item.GetProperty("Identity").GetString()!).ToList();
+    }
 
     private static string[] ErrorLines(string output) =>
         output.Split('\n').Select(l => l.Trim()).Where(l => ErrorCode().IsMatch(l)).Distinct().ToArray();

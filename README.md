@@ -168,7 +168,9 @@ check of its references (`PSB0001` a package the platform does not use, `PSB0002
 rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
 included. A project that ships as a package says so — `<PlatformPublicApi>true</PlatformPublicApi>` — and every public
 type and member of it is then described: an undescribed one is an error (CS1591); in any other project a missing
-description is none. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
+description is none. A project with ASP.NET Core's generator of the API document's comments gives it the platform's
+packages' XML documentation too — the generator reads only its project references' by itself — so the platform's types
+(the problem, a page, the probes' reports) are described in the process's document. A test project (`IsTestProject`) may take a random id and the current time and names its tests with
 underscores. The secret scanner's rules are `gitleaks/platform.toml` of the package (its path — the property
 `PlatformGitleaksConfig`): gitleaks runs once from the repository's root with it, and it extends the repository's own
 `.gitleaks.toml` (gitleaks' defaults and the repository's exceptions); a line holding such text on purpose ends with

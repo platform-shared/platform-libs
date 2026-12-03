@@ -35,6 +35,20 @@
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)Platform.Shared.Build.Tests.globalconfig" />
   </ItemGroup>
 
+  <!-- The platform's packages describe a process's API document as its own projects do: ASP.NET Core's generator of XML
+       comments reads a reference's documentation from AdditionalFiles, and its package puts there only the project
+       references'. Only where the generator runs (its interceptors' namespace) and only the platform's packages. -->
+  <Target Name="PlatformApiDocumentComments" AfterTargets="ResolveReferences"
+          Condition="$(InterceptorsNamespaces.Contains('Microsoft.AspNetCore.OpenApi.Generated'))">
+    <ItemGroup>
+      <AdditionalFiles Include="@(ReferencePath->'%(RootDir)%(Directory)%(Filename).xml')"
+                       Condition="'%(ReferencePath.Extension)' == '.dll'
+                                  and $([System.String]::Copy('%(ReferencePath.NuGetPackageId)').StartsWith('Platform.Shared.'))
+                                  and Exists('%(ReferencePath.RootDir)%(ReferencePath.Directory)%(ReferencePath.Filename).xml')"
+                       KeepMetadata="Identity" />
+    </ItemGroup>
+  </Target>
+
   <!-- The references of a project: a package the platform does not use, a layer reaching past the dependency rule
        (Domain - the kernel alone; Application - its domain and abstractions; Infrastructure - never the API), a
        license-pinned package at another version. Each is an error naming the reference and the rule. -->

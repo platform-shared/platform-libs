@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **The platform's types described in a process's API document** (`Platform.Shared.Build`): where ASP.NET Core's
+  generator of XML comments runs, the shared checks give it the documentation of the `Platform.Shared.*` packages — the
+  generator reads its project references' by itself, never a package's — so the platform's problem, its pages and the
+  probes' reports keep their descriptions once the process registers its document.
+
 ### Changed
 
 - **The process registers its API document, so its own comments describe it** (`Platform.Shared.Web`, **breaking**):
