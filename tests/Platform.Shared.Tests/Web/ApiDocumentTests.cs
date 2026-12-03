@@ -97,10 +97,11 @@ public sealed class ApiDocumentTests
 
         _app.MapGet("/items/{id:guid}", (Guid id, HttpContext http) =>
                 Result<SampleItem>.Success(new SampleItem(id, "sample")).ToResponse(http))
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesError(StatusCodes.Status404NotFound, "Sample.NotFound");
         _app.MapPost("/items", (NewSampleItem item, HttpContext http) => Result.Success().ToResponse(http));
         _app.MapGet("/admin/items", (HttpContext http) => Result.Success().ToResponse(http))
-            .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"));
+            .RequireAuthorization(policy => policy.RequireClaim("scope", "sample.admin"))
+            .ProducesError(StatusCodes.Status403Forbidden, "Sample.Protected");
         _app.MapGet("/api/items", (int? limit, HttpContext http) => Result.Success().ToResponse(http)).AllowAnonymous();
         _app.MapGet("/described/{id:guid}", DescribedEndpoints.GetDescribedItem).WithTags(SampleTag);
         _app.MapGet("/things", ([Microsoft.AspNetCore.Mvc.FromQuery] EnumName<SampleShape>? shape) =>
@@ -129,6 +130,23 @@ public sealed class ApiDocumentTests
     public void AnOperation_ShouldNameEveryAnswerItMayGive(string method, string path, string[] statuses)
     {
         Responses(method, path).EnumerateObject().Select(response => response.Name).Should().Equal(statuses);
+    }
+
+    [TestCase("get", "/items/{id}", "401", new[] { "General.Unauthorized" })]
+    [TestCase("get", "/items/{id}", "503", new[] { "General.ServiceUnavailable" })]
+    [TestCase("post", "/items", "400", new[] { "General.Validation", "General.BadRequest" })]
+    [TestCase("post", "/items", "413", new[] { "General.PayloadTooLarge" })]
+    [TestCase("post", "/items", "415", new[] { "General.UnsupportedMediaType" })]
+    [TestCase("get", "/items/{id}", "404", new[] { "Sample.NotFound" })]
+    [TestCase("get", "/admin/items", "403", new[] { "Sample.Protected", "General.Forbidden" })]
+    [TestCase("get", "/api/items", "429", new[] { "General.TooManyRequests" })]
+    public void AnErrorAnswer_ShouldNameTheCodesItCarries(string method, string path, string status, string[] codes)
+    {
+        var answer = Responses(method, path).GetProperty(status);
+
+        answer.TryGetProperty("x-error-codes", out var named).Should().BeTrue("a client branches on the code, not the status");
+        named.EnumerateArray().Select(code => code.GetString()).Should().Equal(codes);
+        Text(answer, "description").Should().Contain($"`{codes[0]}`");
     }
 
     [TestCase("get", "/items/{id}", nameof(SampleItem))]

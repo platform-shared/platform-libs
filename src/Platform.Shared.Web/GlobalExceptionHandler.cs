@@ -49,11 +49,11 @@ public sealed class GlobalExceptionHandler(
         switch (exception)
         {
             case FluentValidation.ValidationException fvex:
-                statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
+                statusCode = 400; title = "Validation Error"; errorCode = PlatformProblem.ValidationCode;
                 errors = ValidationErrors.From(fvex.Errors);
                 break;
             case ValidationException vex:
-                statusCode = 400; title = "Validation Error"; errorCode = "General.Validation";
+                statusCode = 400; title = "Validation Error"; errorCode = PlatformProblem.ValidationCode;
                 errors = ValidationErrors.From(vex.ValidationResult);
                 break;
             case BadHttpRequestException bhex:

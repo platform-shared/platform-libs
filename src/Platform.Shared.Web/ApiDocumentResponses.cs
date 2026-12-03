@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Mime;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Http;
@@ -28,17 +29,22 @@ internal static class ApiDocumentResponses
     // The JSON name of PlatformProblemDetails.Errors under the platform's policy.
     private const string ErrorsProperty = "errors";
 
+    /// <summary>The extension of an error answer listing the <c>errorCode</c> values it may carry.</summary>
+    public const string ErrorCodesExtension = "x-error-codes";
+
     public static async Task DescribeAsync(
         OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
         operation.Responses ??= [];
-        foreach (var status in await CommonStatusesAsync(context))
+        var common = await CommonStatusesAsync(context);
+        foreach (var status in common)
         {
             operation.Responses.TryAdd(
                 status.ToString(CultureInfo.InvariantCulture),
                 new OpenApiResponse { Description = ReasonPhrases.GetReasonPhrase(status) });
         }
 
+        var declared = context.Description.ActionDescriptor.EndpointMetadata.OfType<ErrorAnswerCodes>().ToList();
         var problem = await ProblemSchemaAsync(context, cancellationToken);
         foreach (var (status, response) in operation.Responses)
         {
@@ -50,6 +56,15 @@ internal static class ApiDocumentResponses
                 {
                     [MediaTypeNames.Application.ProblemJson] = new() { Schema = problem }
                 };
+
+                var codes = declared.Where(answer => answer.StatusCode == code).SelectMany(answer => answer.Codes)
+                    .Concat(common.Contains(code) ? PlatformCodesOf(code) : [])
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                if (codes.Count > 0)
+                {
+                    NameTheCodes(described, code, codes);
+                }
             }
         }
 
@@ -60,6 +75,20 @@ internal static class ApiDocumentResponses
         {
             operation.Responses.Add(status, response);
         }
+    }
+
+    // The codes of a status the platform gives any route by what it is: a validator's refusal or a value the binding could
+    // not read for 400, the status's own code otherwise.
+    private static IEnumerable<string> PlatformCodesOf(int status) => status == StatusCodes.Status400BadRequest
+        ? [PlatformProblem.ValidationCode, PlatformProblem.CodeForStatus(status)]
+        : [PlatformProblem.CodeForStatus(status)];
+
+    // The codes an answer carries, for a client's generator (the extension) and its reader (the description).
+    private static void NameTheCodes(OpenApiResponse response, int status, IReadOnlyList<string> codes)
+    {
+        response.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+        response.Extensions[ErrorCodesExtension] = new JsonNodeExtension(new JsonArray([.. codes.Select(code => (JsonNode)code)]));
+        response.Description = $"{ReasonPhrases.GetReasonPhrase(status)}: {string.Join(", ", codes.Select(code => $"`{code}`"))}.";
     }
 
     /// <summary>

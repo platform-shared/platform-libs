@@ -38,6 +38,11 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A registry's page names every member required** (`Platform.Shared.Web`): `PageResult<T>` is a positional record —
   the page's counts and flags members of its own, not computed properties — so the document lists each as required, as
   the platform always writes it; a client's type took every one as optional. The JSON is the same.
+- **An error answer names its codes** (`Platform.Shared.Web`): `ProducesError(status, codes…)` declares a route's
+  refusal with the `errorCode` values it carries, and the API document lists them on that answer — an `x-error-codes`
+  extension for a client's generator and a line of its description — beside the codes the platform gives any route by
+  its status (400 `General.Validation` and `General.BadRequest`, 401 `General.Unauthorized`, 403 `General.Forbidden`, 413,
+  415, 429, 503 theirs). A client branches on a code where it can happen; the documents named statuses only.
 - **A list's parameters described once** (`Platform.Shared.Web`): `limit`, `before`, `after`, `sort`, `page`, `pageSize`
   and `q`, on whichever route takes them, are described in the API document and bounded by `ListLimits` (`limit` and
   `pageSize` 1 to 100, `page` from 1, `q` 3 to 100 characters) — the platform's contract of lists; a handler's own
@@ -69,6 +74,9 @@ All packages in this repository are versioned in lockstep (same version number).
 - A client's generated types change names with the schemas (`OrderDto` → `Order`); a process whose two
   answered types share a name once the suffix is off (`Item` and `ItemDto`) renames one — its document fails until then.
 - `PageResult<T>` is made by `PageResult<T>.Create` as before; an object initializer of its members no longer compiles.
+- A route declares its domain's refusals with `ProducesError(status, codes…)` — the codes its handler and domain may
+  answer, as constants — where it declared `ProducesProblem(status)`; `ProducesProblem` still declares a status without
+  naming its codes.
 - The document's page moves from `/swagger` to `/scalar/v1`: a process's list of its anonymous routes names
   `/scalar/{documentName}` where it named the document only.
 

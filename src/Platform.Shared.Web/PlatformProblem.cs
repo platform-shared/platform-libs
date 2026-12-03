@@ -26,6 +26,9 @@ internal static class PlatformProblem
         _ => StatusCodes.Status409Conflict
     };
 
+    /// <summary>The <c>errorCode</c> of a request whose values a validator refused, its fields' entries in <c>errors</c>.</summary>
+    public const string ValidationCode = "General.Validation";
+
     /// <summary>
     /// The platform <c>errorCode</c> for a bare HTTP status — used when the framework (authentication,
     /// authorization, routing, the rate limiter, request binding) produced the error rather than our code,
