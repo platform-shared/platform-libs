@@ -168,6 +168,22 @@ public sealed class BffApiDocumentTests
         response.StatusCode.Should().Be(HttpStatusCode.InternalServerError, "a partial document would leave the app's types short");
     }
 
+    [TestCase("/shop")]
+    [TestCase("/shop/")]
+    public async Task AServiceWhoseAddressHasAPath_ShouldBeReadUnderIt_AsTheProxyCallsIt(string path)
+    {
+        await using var shop = await CatalogService.StartAsync(pathBase: "/shop");
+        await using var host = await StartBffAsync(
+            ([CatalogRoute()], [BffTestHost.Cluster("catalog", shop.Urls.Single() + path)]), withLimits: false);
+        using var client = new HttpClient { BaseAddress = host.Address };
+
+        var response = await client.GetAsync(new Uri(OpenApiExtensions.DocumentPath.TrimStart('/'), UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "the service's document is where the proxy sends its requests: under the address's path");
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>();
+        document.GetProperty("paths").TryGetProperty(ItemPath, out _).Should().BeTrue();
+    }
+
     [Test]
     public async Task AnOperationIdTheDocumentHoldsAlready_ShouldFailIt()
     {

@@ -25,7 +25,8 @@ internal static class CatalogService
     public const string AdminTag = "Catalog admin";
     public const string NotFound = "Catalog.NotFound";
 
-    public static async Task<WebApplication> StartAsync()
+    /// <summary>Starts the service; with <paramref name="pathBase"/>, under that path alone, as behind a gateway that routes by it.</summary>
+    public static async Task<WebApplication> StartAsync(string? pathBase = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -44,6 +45,21 @@ internal static class CatalogService
         builder.Services.AddPlatformAuthorization();
 
         var service = builder.Build();
+        if (pathBase is not null)
+        {
+            service.UsePathBase(pathBase);
+            service.Use((http, next) =>
+            {
+                if (http.Request.PathBase.HasValue)
+                {
+                    return next(http);
+                }
+
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+                return Task.CompletedTask;
+            });
+        }
+
         service.UsePlatformWeb();
         service.MapPlatformOpenApi();
         service.UseAuthentication();

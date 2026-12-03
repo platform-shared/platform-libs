@@ -162,10 +162,11 @@ token — refreshed within `Bff:RefreshWindow` of its expiry, one refresh per se
 browser's `Cookie`, the session's secret among them. `BffAccountSessions.EndAllAsync` ends every session of an account
 at once.
 
-The BFF's API document says what its app calls: beside its own routes, every operation its proxy carries, read from the
-services' documents whenever its own is generated, under the path the app calls — a catch-all route with a prefix
-removed (`PathRemovePrefix`) carries every operation under the rest of its path, a route whose path a pattern sets
-(`PathPattern`) that pattern's operation, named there only. Each asks for the session's cookie and on `/api` the CSRF
+The BFF's API document says what its app calls: beside its own routes, every operation its proxy carries, under the path
+the app calls — a catch-all route with a prefix removed (`PathRemovePrefix`) carries every operation under the rest of
+its path, a route whose path a pattern sets (`PathPattern`) that pattern's operation, named there only. The services'
+documents are read whenever the BFF's is generated, each where the proxy sends that service's requests: under its
+address, its path included. Each operation asks for the session's cookie and on `/api` the CSRF
 header, and names the BFF's answers on the way (no session, no CSRF header, its limit, an admin's refusal, a service it
 cannot reach, its store down). A service whose document cannot be read fails the BFF's, as do an operation id held twice
 and a schema or a tag of one name and two contents. Its page — Scalar, on the BFF's own host — calls them with the

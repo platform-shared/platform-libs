@@ -15,6 +15,10 @@ All packages in this repository are versioned in lockstep (same version number).
   schema — a record, an enum — that may be null the framework writes as a choice of null and a reference to that schema,
   and puts the member's comment beside the reference inside the choice; the member itself stood undescribed, which the
   document's checks refuse and a client's generator leaves out. The platform describes it at the member, as every other.
+- **A BFF reads a service's document under its address's path** (`Platform.Shared.Bff`): the document of a service
+  whose address has a path (`http://gateway/catalog`) was read from the host's root (`http://gateway/openapi/v1.json`),
+  where the proxy sends its requests under that path — another document, or none, and the BFF's failed. It is read
+  where the proxy calls the service: `http://gateway/catalog/openapi/v1.json`.
 
 ## [1.37.0] - 2026-12-03
 

@@ -95,7 +95,8 @@ internal sealed partial class BffApiDocument(
 
     private async Task<OpenApiDocument> ReadAsync(string cluster, string address, CancellationToken cancellationToken)
     {
-        var location = new Uri(new Uri(address, UriKind.Absolute), OpenApiExtensions.DocumentPath);
+        // Under the address's own path, as the proxy appends a request's path to it.
+        var location = new Uri(address.TrimEnd('/') + OpenApiExtensions.DocumentPath, UriKind.Absolute);
         string json;
         try
         {
