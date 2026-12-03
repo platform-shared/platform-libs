@@ -123,8 +123,9 @@ process changes.
 - A route declares its domain's refusals with `ProducesError(status, codes…)` — the codes its handler and domain may
   answer, as constants — where it declared `ProducesProblem(status)`; `ProducesProblem` still declares a status without
   naming its codes.
-- The document's page moves from `/swagger` to `/scalar/v1`: a process's list of its anonymous routes names
-  `/scalar/{documentName}` where it named the document only.
+- The document's page moves from `/swagger` to `/scalar/v1`: a process's list of its anonymous routes names the page,
+  `/scalar/{documentName?}`, and its files — `/scalar/scalar.js`, `/scalar/scalar.aspnetcore.js`,
+  `/scalar/favicon.svg` — where it named the document only.
 - Code that makes or reads a `ReadinessCheck` — an operations overview's checks, a test's expected report — names
   `ReadinessCheckStatus` where it named `HealthStatus`; what a probe writes is the same.
 - A process's test of its document (`ProblemsOf(document).ShouldBeNone()`) fails until the document keeps the platform's
