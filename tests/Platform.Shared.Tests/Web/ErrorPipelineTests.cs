@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NUnit.Framework;
+using OpenTelemetry;
 using Platform.Shared.Testing;
 using Platform.Shared.Web;
 
@@ -76,8 +77,16 @@ public class ErrorPipelineTests
     {
         await using var app = BuildApp(environment);
         await app.StartAsync();
+
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
-        var response = await client.SendAsync(request);
+
+        // The test's call is no part of the process's telemetry: its tracing listens across this test process, and its
+        // HttpClient instrumentation would put a trace context of its own in place of a traceparent the test sets.
+        HttpResponseMessage response;
+        using (SuppressInstrumentationScope.Begin())
+        {
+            response = await client.SendAsync(request);
+        }
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         return (response, body);
     }

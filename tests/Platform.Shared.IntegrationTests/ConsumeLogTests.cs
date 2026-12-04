@@ -50,8 +50,8 @@ public sealed class ConsumeLogTests
     [Test]
     public async Task AConsumedMessage_ShouldLeaveOneLine_UnderThePublishersTrace()
     {
-        TestLog.Arrange("a request's activity, as ASP.NET starts one");
-        using var request = new Activity("incoming-request").SetIdFormat(ActivityIdFormat.W3C).Start();
+        TestLog.Arrange("a request, recorded as the process's web tracing records one");
+        using var request = RecordedRequests.Start();
         var messageId = NewId.NextGuid();
 
         TestLog.Act("publish a message inside it");
@@ -89,6 +89,7 @@ public sealed class ConsumeLogTests
         builder.Services.AddDbContext<TestDbContext>(o => o.UsePlatformNpgsql(IntegrationTestFixture.ConnectionString));
         builder.Services.AddPlatformMassTransitConsumers<TestDbContext>(builder.Configuration, consumers);
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
+        builder.Services.AddRecordedRequests();
 
         var host = builder.Build();
         await host.StartAsync();

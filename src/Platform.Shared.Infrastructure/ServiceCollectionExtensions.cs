@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 using Platform.Shared.Infrastructure.Behaviors;
 using Platform.Shared.Infrastructure.Persistence;
 using Platform.Shared.Kernel.Diagnostics;
@@ -53,8 +54,9 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// A service's context on the database <c>ConnectionStrings:Default</c> names, configured as
     /// <see cref="PlatformNpgsqlExtensions.UsePlatformNpgsql(DbContextOptionsBuilder, string)"/> says, with the platform's
-    /// interceptors — the domain events' dispatcher too where the bus is registered — and the database's readiness check.
-    /// The service's design-time factory applies the same configuration, so its migrations match.
+    /// interceptors — the domain events' dispatcher too where the bus is registered —, the database's readiness check and
+    /// its spans and metrics (Npgsql's). The service's design-time factory applies the same configuration, so its
+    /// migrations match.
     /// </summary>
     /// <exception cref="InvalidOperationException">When <c>ConnectionStrings:Default</c> is missing or empty.</exception>
     public static IServiceCollection AddPlatformDbContext<TContext>(
@@ -88,6 +90,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<TContext>());
 
         services.AddHealthChecks().AddPlatformDatabaseCheck(connectionString);
+
+        // Npgsql's own instrumentation: each command a span of the work that ran it (a command outside any — a poll — is
+        // no trace, by the platform's sampler), the connections' and commands' metrics.
+        services.AddOpenTelemetry()
+            .WithTracing(tracing => tracing.AddNpgsql())
+            .WithMetrics(metrics => metrics.AddNpgsqlInstrumentation());
 
         return services;
     }

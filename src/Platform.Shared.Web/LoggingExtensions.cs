@@ -107,7 +107,8 @@ public static class LoggingExtensions
     private static readonly string[] ChattyCategories =
         ["Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "System.Net.Http.HttpClient"];
 
-    private static bool IsHttpAddress(string? value) =>
+    /// <summary>Whether a configured value is an absolute http or https address.</summary>
+    internal static bool IsHttpAddress(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var address)
         && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
 

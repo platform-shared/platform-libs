@@ -9,6 +9,37 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **A process's spans and metrics, shipped to the receiver its environment names** (`Platform.Shared.Web`,
+  `AddPlatformWeb`; `TelemetryOptions`): every request is a trace — a probe (`/health`, `/ready`) none —, with its
+  outgoing HTTP calls as spans of it; the database's commands (`Platform.Shared.Infrastructure`,
+  `AddPlatformDbContext`, Npgsql's own instrumentation) and the bus's sends and consumes are spans of the work that ran
+  them; a call or a command made outside any work — a background poll: the outbox's delivery, the scheduler's check-in,
+  a log sink's batch — is no trace. The meters: the runtime's (processor time, memory, the collector, the thread pool),
+  the requests', Kestrel's connections', the outgoing calls', the database's connections and commands, the bus's
+  messages. Both go over OTLP/HTTP to `Telemetry:Endpoint` — a base address, each signal's path appended
+  (`/v1/traces`, `/v1/metrics`) — the metrics as deltas once a minute; the spans name the process as its logs do
+  (`Application`). Without the key nothing is shipped; a value that is no absolute http or https address stops the
+  start, naming the key.
+
+### Changed
+
+- **The bus samples no send by itself** (`Platform.Shared.Messaging`): it recorded every send and consume, whatever
+  started it, because a request's activity was recorded by no one; a process's web tracing records the request now, and
+  the bus's spans follow the work that started them — so a probe's, or a poll's, are none. OpenTelemetry's packages
+  1.21.0, past 1.19.1.
+
+### Upgrade notes
+
+- **`Telemetry:Endpoint`**, the deployment's environment: the OTLP/HTTP receiver's base address (Seq's is
+  `http://<seq>/ingest/otlp`). A process without it ships nothing, as before.
+- **A process's own reference to `OpenTelemetry.Extensions.Hosting` goes:** the libraries bring it, at 1.21.0; a
+  process pinning an older version fails its restore with a downgrade.
+- **A trace across the broker continues from recorded work:** a request a process's web tracing records, a consumed
+  message, a job's run. A host without the web half that publishes inside an activity of its own records that activity
+  (its source registered with OpenTelemetry) — an unrecorded one no longer carries its trace to the consumer.
+
 ## [1.38.1] - 2026-12-03
 
 The API document fixed in two more places: a type met only where it may be null keeps its description, and a JSON value

@@ -49,7 +49,7 @@ public static class HealthCheckExtensions
     /// </summary>
     public static WebApplication MapPlatformHealthChecks(this WebApplication app)
     {
-        app.MapGet("/health", () => TypedResults.Ok(LivenessReport.Alive))
+        app.MapGet(ProbeEndpoint.LivenessPath, () => TypedResults.Ok(LivenessReport.Alive))
             .AllowAnonymous()
             .WithMetadata(ProbeEndpoint.Marker, NoDependencyEndpoint.Marker)
             .WithName("GetLiveness")
@@ -57,7 +57,7 @@ public static class HealthCheckExtensions
             .WithDescription("Answers while the process runs, reading no dependency: an orchestrator's liveness probe.")
             .WithTags(PlatformApiTags.Platform);
 
-        app.MapGet("/ready", async Task<Results<Ok<ReadinessReport>, ProblemHttpResult>> (
+        app.MapGet(ProbeEndpoint.ReadinessPath, async Task<Results<Ok<ReadinessReport>, ProblemHttpResult>> (
                 [FromServices] HealthCheckService health, HttpContext http) =>
             {
                 var readiness = (await health.CheckHealthAsync(http.RequestAborted)).ToReadinessReport();

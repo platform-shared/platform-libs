@@ -59,7 +59,7 @@ public static class SchedulingExtensions
 
         // Quartz starts a span around every run, a trace root of its own, on its activity source - but a source starts no
         // activity nobody listens to, and a run would then carry no trace id at all. Registering the source with
-        // OpenTelemetry is that listener (a root is sampled by the default sampler).
+        // OpenTelemetry is that listener (a run, a piece of work, is a trace by the platform's sampler).
         services.AddOpenTelemetry().WithTracing(tracing => tracing.AddSource(QuartzInstrumentation.ActivitySourceName));
 
         // The run history in the database: two weeks of runs, a month of failures, and a cap per job, so a job that runs

@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Infrastructure</RootNamespace>
     <AssemblyName>Platform.Shared.Infrastructure</AssemblyName>
-    <Description>EF Core and MediatR for a service: the database's registration and its check at start, migrations under a lock, the platform's mapping (snake_case names, xmin on every aggregate root, the audit columns), the interceptors (audit, soft delete, state history, domain events to the outbox), the pipeline behaviors (logging, validation, eviction after the commit, one save per command), lists read by cursor and by page, transaction locks, scheduled jobs on Quartz.NET.</Description>
+    <Description>EF Core and MediatR for a service: the database's registration, its check at start and its spans and metrics, migrations under a lock, the platform's mapping (snake_case names, xmin on every aggregate root, the audit columns), the interceptors (audit, soft delete, state history, domain events to the outbox), the pipeline behaviors (logging, validation, eviction after the commit, one save per command), lists read by cursor and by page, transaction locks, scheduled jobs on Quartz.NET.</Description>
     <PackageId>Platform.Shared.Infrastructure</PackageId>
   </PropertyGroup>
   <ItemGroup>
@@ -23,6 +23,8 @@
     <!-- Scheduled jobs (AddPlatformScheduler), each run a trace of its own: Quartz's activity source given a listener. -->
     <PackageReference Include="Quartz" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <!-- The database's commands as spans and its connections' metrics (AddPlatformDbContext). -->
+    <PackageReference Include="Npgsql.OpenTelemetry" />
     <!-- ValidationBehavior runs the services' FluentValidation validators in the MediatR pipeline. -->
     <PackageReference Include="FluentValidation" />
     <!-- [PersonalData] and the [LoggerMessage] generator that keeps a classified parameter apart for masking. Its

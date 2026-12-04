@@ -40,7 +40,7 @@ public static class ReadinessProbe
     public static Uri ReadyAddress(string? urls, string? httpPorts)
     {
         var port = FirstHttpPort(urls) ?? FirstPort(httpPorts) ?? 5000;
-        return new Uri($"http://127.0.0.1:{port}/ready");
+        return new Uri($"http://127.0.0.1:{port}{ProbeEndpoint.ReadinessPath}");
     }
 
     /// <summary>

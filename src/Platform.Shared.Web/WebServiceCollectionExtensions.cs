@@ -24,11 +24,14 @@ public static class WebServiceCollectionExtensions
     /// that cannot be bound thrown in every environment), the probes behind <c>/ready</c> (each platform registration adds
     /// its check), a request body of at most <see cref="RequestLimits.DefaultBodyBytes"/> unless a route declares more or
     /// <c>Kestrel:Limits</c> says otherwise, the client's address taken from the trusted proxies alone
-    /// (<see cref="TrustedProxiesOptions"/>), and the <c>SlowRequests</c> and <c>Diagnostics</c> sections.
+    /// (<see cref="TrustedProxiesOptions"/>), the process's spans and metrics — every request but a probe a trace, shipped
+    /// where <c>Telemetry:Endpoint</c> names a receiver (<see cref="TelemetryOptions"/>) — and the <c>SlowRequests</c> and
+    /// <c>Diagnostics</c> sections.
     /// </summary>
     public static IServiceCollection AddPlatformWeb(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
+        PlatformTelemetry.Register(services);
 
         services.AddOptions<SlowRequestOptions>()
             .BindConfiguration(SlowRequestOptions.SectionName)

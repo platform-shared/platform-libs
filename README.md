@@ -16,8 +16,8 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Kernel` | DDD building blocks: Entity, AggregateRoot, ValueObject, Result, typed domain errors, DomainEvent, UUIDv7; the platform JSON policy; the list contract (`Paging`); `ITransientFailureClassifier`, `UpstreamException`; `TokenSubject` — a caller's account id read from its token | None |
 | `Platform.Shared.Contracts` | The generic integration-event envelope (`IntegrationEvent`) | Kernel |
 | `Platform.Shared.Validation` | The list rules for an application layer's validators, without ASP.NET | Kernel, FluentValidation |
-| `Platform.Shared.Infrastructure` | EF Core interceptors (audit, soft delete, state history, the domain events' dispatch to the outbox), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration and check, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, MediatR, FluentValidation, Quartz, OpenTelemetry |
-| `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, JSON policy wiring, OpenAPI, `/version` | Kernel, ASP.NET Core, FluentValidation, EF Core, Serilog, Scalar |
+| `Platform.Shared.Infrastructure` | EF Core interceptors (audit, soft delete, state history, the domain events' dispatch to the outbox), the platform's own mapping (every aggregate's `xmin`), MediatR behaviors, the database's registration, check, spans and metrics, reading lists, scheduled jobs | Kernel, Contracts, Caching, EF Core, MassTransit, Npgsql, MediatR, FluentValidation, Quartz, OpenTelemetry |
+| `Platform.Shared.Web` | ASP.NET Core helpers: the error contract, health checks, rate limiting, forwarded headers, logging, spans and metrics, JSON policy wiring, OpenAPI, `/version` | Kernel, ASP.NET Core, FluentValidation, EF Core, Serilog, OpenTelemetry, Scalar |
 | `Platform.Shared.Security` | Local JWT validation, `IUserContext`, `ClaimsPrincipal.HasScope`, the admin requirement | Kernel, ASP.NET Core Auth |
 | `Platform.Shared.Messaging` | MassTransit/RabbitMQ entry points: outbox, inbox, retries, the trace across the broker | Kernel, Contracts, Infrastructure, MassTransit, OpenTelemetry |
 | `Platform.Shared.Storage` | S3-compatible object storage: the service's buckets made at start, objects read with their type and ETag, removed by prefix | Kernel, AWSSDK.S3 |
@@ -179,6 +179,20 @@ browser's session, as the app does.
 ### Logging
 
 `UsePlatformSerilog`: Serilog is the provider that writes, and the levels come only from `Logging:LogLevel`. A `[LoggerMessage]` parameter marked `[PersonalData]` is written masked. The sinks are Serilog's own configuration: `appsettings.json` names the console (`"WriteTo": { "Console": { "Name": "Console" } }`), and a deployment's environment adds Seq beside it (`"WriteTo": { "Seq": { "Name": "Seq", "Args": { "serverUrl": "…" } } }`); a Seq sink so named needs an absolute http or https `Serilog:WriteTo:Seq:Args:serverUrl` — without it the service does not start, naming the key. `LoggingBehavior`: a request's entry at Debug, a command's end at Information, a query's at Debug, slower than `SlowRequests:Threshold` a Warning, a refusal through the `Result` it returns a Warning naming its codes; a request that throws ends there with a Debug line, as what hosts it writes the failure once (the HTTP error handler: a rejection as a Warning naming its code, a fault as an Error with its stack) — EF Core's own lines of a failed command and a failed save come at Debug for the same reason (`UsePlatformNpgsql`), so a write a unique index refuses, answered as a conflict, writes no Error. The request log (`UsePlatformRequestLogging`) writes a request at Information, a slow one as a Warning, a 5xx as an Error and a probe that answers (`/health`, `/ready`) at Debug — each only at a level `Logging:LogLevel` lets through for its category, `LoggingExtensions.RequestLogCategory` (`Serilog.AspNetCore.RequestLoggingMiddleware`), as for any other: at the default of Information no probe that answers is written, and the category at Warning keeps only the slow and the failed.
+
+### Spans and metrics
+
+`AddPlatformWeb` traces the process (OpenTelemetry): every request is a trace — a probe none —, its outgoing HTTP calls
+spans of it; each platform registration adds the spans of what it wires — the database's commands
+(`AddPlatformDbContext`, Npgsql's own instrumentation), the bus's sends and consumes, a job's run. A trace begins at a
+piece of work — a request, a consumed message, a job's run —, never at a call made outside one (a background poll: the
+outbox's delivery, the scheduler's check-in, a log sink's batch), and under a parent the parent decides. The meters: the
+runtime's (processor time, memory, the collector, the thread pool), the requests', Kestrel's connections', the outgoing
+calls', the database's, the bus's. A deployment's environment names the receiver, `Telemetry:Endpoint`
+(`TelemetryOptions`): the base address of an OTLP/HTTP receiver, each signal's path appended (`/v1/traces`,
+`/v1/metrics`) — Seq's is `http://<seq>/ingest/otlp`; the metrics go as deltas once a minute, the spans name the process
+as its logs do (`Application`). Without it nothing is shipped; a value that is no absolute http or https address stops
+the start, naming the key.
 
 ### Scheduled jobs
 

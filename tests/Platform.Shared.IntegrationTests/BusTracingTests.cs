@@ -13,8 +13,8 @@ namespace Platform.Shared.IntegrationTests;
 
 /// <summary>
 /// Proves the trace of a publishing request continues in the consumer across a real RabbitMQ broker, the
-/// way services run: the parent is an unrecorded request activity (ASP.NET starts one for its logs) and
-/// nothing exports traces. Without the platform's tracing the consumer ran with no activity at all.
+/// way services run: the parent is a request the process's web tracing records, and nothing exports traces.
+/// Without the platform's tracing the consumer ran with no activity at all.
 /// </summary>
 [TestFixture]
 public sealed class BusTracingTests
@@ -32,6 +32,7 @@ public sealed class BusTracingTests
             builder.Configuration,
             bus => bus.AddConsumer<TracedConsumer>());
         builder.Services.Configure<MassTransitHostOptions>(o => o.WaitUntilStarted = true);
+        builder.Services.AddRecordedRequests();
 
         _host = builder.Build();
         await _host.StartAsync();
@@ -50,8 +51,8 @@ public sealed class BusTracingTests
     [Test]
     public async Task TraceOfThePublishingRequest_ShouldContinueInTheConsumer()
     {
-        TestLog.Arrange("an unrecorded request activity, like the one ASP.NET starts for its logs");
-        using var request = new Activity("incoming-request").SetIdFormat(ActivityIdFormat.W3C).Start();
+        TestLog.Arrange("a request, recorded as the process's web tracing records one");
+        using var request = RecordedRequests.Start();
         var id = Guid.NewGuid();
 
         TestLog.Act("publish a message inside it");

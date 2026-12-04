@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Platform.Shared.Web</RootNamespace>
     <AssemblyName>Platform.Shared.Web</AssemblyName>
-    <Description>ASP.NET Core for a service: the error contract (ProblemDetails with errorCode, params and traceId), an endpoint's typed answer (204, 200 with its value, or the problem), the OpenAPI document — described from the process's own comments, its operations, schemas and tags named in one form, every answer named and each error with the codes it carries, who may call each operation — and its page (Scalar, sending nothing outward), the request body's limit, health and readiness endpoints and a container's probe, rate limits per account or per client network (an IPv6 client by its /64), forwarded headers from trusted proxies only, request logging through Serilog with classified data masked, the JSON policy, an enum in a query bound by its name, the document and exception stacks shown by the deployment's setting, the version endpoint, the deployment's environment file.</Description>
+    <Description>ASP.NET Core for a service: the error contract (ProblemDetails with errorCode, params and traceId), an endpoint's typed answer (204, 200 with its value, or the problem), the OpenAPI document — described from the process's own comments, its operations, schemas and tags named in one form, every answer named and each error with the codes it carries, who may call each operation — and its page (Scalar, sending nothing outward), the request body's limit, health and readiness endpoints and a container's probe, rate limits per account or per client network (an IPv6 client by its /64), forwarded headers from trusted proxies only, request logging through Serilog with classified data masked, the process's spans and metrics shipped over OTLP (every request a trace, a probe none), the JSON policy, an enum in a query bound by its name, the document and exception stacks shown by the deployment's setting, the version endpoint, the deployment's environment file.</Description>
     <PackageId>Platform.Shared.Web</PackageId>
   </PropertyGroup>
 
@@ -26,6 +26,11 @@
     <!-- Classified data masked in the logs (UsePlatformSerilog): the redactor and the redacting logger factory. -->
     <PackageReference Include="Microsoft.Extensions.Compliance.Redaction" />
     <PackageReference Include="Microsoft.Extensions.Telemetry" />
+    <!-- The process's spans and metrics (AddPlatformWeb), shipped over OTLP where the deployment names a receiver. -->
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
   </ItemGroup>
 
   <!-- Framework reference for ASP.NET Core -->
