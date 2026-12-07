@@ -1,3 +1,4 @@
+using System.Text;
 using NUnit.Framework;
 using Platform.Shared.Testing;
 using Testcontainers.PostgreSql;
@@ -22,6 +23,7 @@ public sealed class IntegrationTestFixture
     public const string BrokerUser = "platform";
     public const string BrokerPassword = "platform";
     private const int BrokerManagementPort = 15672;
+    private const string BrokerPlugins = "[rabbitmq_management,rabbitmq_shovel,rabbitmq_shovel_management].\n";
 
     private static PostgreSqlContainer _postgres = null!;
     private static RedisContainer _redis = null!;
@@ -45,6 +47,9 @@ public sealed class IntegrationTestFixture
             .WithUsername(BrokerUser)
             .WithPassword(BrokerPassword)
             .WithPortBinding(BrokerManagementPort, true)
+            // The shovel's plugins beside the management's: an operator moves a failed message back from its _error
+            // queue with them (the management UI's "Move messages"), and a test does the same.
+            .WithResourceMapping(Encoding.ASCII.GetBytes(BrokerPlugins), "/etc/rabbitmq/enabled_plugins")
             .Build();
         await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _rabbitMq.StartAsync());
         ConnectionString = _postgres.GetConnectionString();
