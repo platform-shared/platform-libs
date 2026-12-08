@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.39.1] - 2026-12-08
+
+A client that goes away while a process answers it with an error is a closed request, not a failure of the process. A
+process takes the version as it is.
+
 ### Fixed
 
 - **A client gone while its error answer is written is a closed request, not a failure** (`Platform.Shared.Web`,
@@ -1208,7 +1213,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...HEAD
+[1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...v1.39.0
 [1.38.1]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...v1.38.1
 [1.38.0]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...v1.38.0
