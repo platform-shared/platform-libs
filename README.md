@@ -40,7 +40,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | A unique-index violation / a lost `xmin` update | 409 `General.Conflict` / `General.ConcurrencyConflict` |
 | `UpstreamException` | 502 `General.UpstreamFailure`, `params.dependency` naming it |
 | A temporarily unavailable database, Redis or a timeout | 503 `General.ServiceUnavailable` + `Retry-After`; a client's registration declares its own transient failures with `ITransientFailureClassifier` |
-| A request the client aborted | 499, no body, logged at Debug |
+| A request the client aborted — before its answer, or while an error answer was written | 499, no body, logged at Debug |
 
 A request's body is at most 64 KB (`RequestLimits.DefaultBodyBytes`, Kestrel's limit set by `AddPlatformWeb`); a larger
 one is a 413 `General.PayloadTooLarge` as it is read. A route that takes more declares it:
