@@ -30,7 +30,8 @@ public sealed class GlobalExceptionHandler(
     /// UnauthorizedAccessException→403, UpstreamException→502, a temporarily unavailable dependency (a transient
     /// database failure, a timeout, a failure a registered <see cref="ITransientFailureClassifier"/> recognises)→503
     /// with <c>Retry-After</c>, all others→500. A failure of ours (5xx) is logged as an Error with its stack, a refusal
-    /// (4xx) as a Warning naming its code; a request the client aborted gets no body and logs no error.
+    /// (4xx) as a Warning naming its code; a request the client aborted — before its answer or while it was written —
+    /// is a 499 that logs no error.
     /// </summary>
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -127,7 +128,22 @@ public sealed class GlobalExceptionHandler(
                 ((int)TransientFailureRetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
         }
 
-        await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, MediaTypeNames.Application.ProblemJson, ct);
+        try
+        {
+            await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, MediaTypeNames.Application.ProblemJson, ct);
+        }
+        // The client went away while it was answered — a proxy in front may stop at a limit of its own as this one
+        // refuses: nobody reads the answer, and nothing failed on our side; a throw here would be taken for a failure of
+        // the handler itself.
+        catch (OperationCanceledException) when (httpContext.RequestAborted.IsCancellationRequested)
+        {
+            ExceptionLog.ClientAborted(logger, httpContext.Request.Method, httpContext.Request.Path);
+            if (!httpContext.Response.HasStarted)
+            {
+                httpContext.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            }
+        }
+
         return true;
     }
 }

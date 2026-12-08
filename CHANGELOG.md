@@ -9,6 +9,15 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A client gone while its error answer is written is a closed request, not a failure** (`Platform.Shared.Web`,
+  `GlobalExceptionHandler`): the handler wrote the answer with the request's token, so a client that went away while
+  it was answered — a proxy in front stopping at a body limit of its own as this process refused the same body — made
+  the write throw, and the framework took that for the handler failing: two Errors with a stack and a request line
+  "responded 500" for a refusal the client had already been given by the proxy. It is a 499 now, its refusal the
+  Warning it always was, the client's going a Debug line.
+
 ## [1.39.0] - 2026-12-08
 
 A process's spans and metrics go to the receiver its environment names: a request shows as a trace of its steps — its

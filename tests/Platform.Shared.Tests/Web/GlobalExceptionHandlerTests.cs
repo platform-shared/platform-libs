@@ -150,6 +150,27 @@ public class GlobalExceptionHandlerTests
     }
 
     [Test]
+    public async Task AClientGoneWhileItsRefusalIsWritten_ShouldLeaveNoError_AndBeAClosedRequest()
+    {
+        TestLog.Arrange("a refusal whose client went away before its answer was written - a proxy stopping at its own limit");
+        var logger = new RecordingLogger<GlobalExceptionHandler>();
+        var handler = new GlobalExceptionHandler(Options.Create(new DiagnosticsOptions()), logger, []);
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+        var http = new DefaultHttpContext { RequestAborted = aborted.Token };
+        http.Response.Body = new MemoryStream();
+
+        TestLog.Act("the handler answers the refusal with the request's own token, as the framework calls it");
+        var handled = await handler.TryHandleAsync(
+            http, new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge), aborted.Token);
+
+        TestLog.Assert("handled - the framework logs no failure of the handler - as 499, its refusal a Warning, no Error");
+        handled.Should().BeTrue();
+        http.Response.StatusCode.Should().Be(StatusCodes.Status499ClientClosedRequest);
+        logger.Levels.Should().OnlyContain(level => level <= LogLevel.Warning);
+    }
+
+    [Test]
     public async Task UniqueViolation_ShouldReturn409_NotAnInternalError()
     {
         var (status, body) = await CallAsync("/unique-violation");
