@@ -9,6 +9,13 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-08
+
+A process's spans and metrics go to the receiver its environment names: a request shows as a trace of its steps — its
+outgoing calls, its database commands, the messages it sent and their consumption — and the process's load as its
+metrics; a probe and a background poll leave no trace. **Breaking**: a process drops its own reference to
+OpenTelemetry's hosting package; the upgrade notes say what else changes.
+
 ### Added
 
 - **A process's spans and metrics, shipped to the receiver its environment names** (`Platform.Shared.Web`,
@@ -1192,7 +1199,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...HEAD
+[1.39.0]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...v1.39.0
 [1.38.1]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...v1.38.1
 [1.38.0]: https://github.com/platform-shared/platform-libs/compare/v1.37.1...v1.38.0
 [1.37.1]: https://github.com/platform-shared/platform-libs/compare/v1.37.0...v1.37.1
