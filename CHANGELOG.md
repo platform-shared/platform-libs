@@ -9,6 +9,18 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.39.2] - 2026-12-19
+
+The .NET security servicing release 10.0.16. A process takes the version as it is.
+
+### Security
+
+- **The .NET packages on the security servicing release 10.0.16** (from 10.0.15; CVE-2026-128145, a denial of
+  service), and `Microsoft.Bcl.Cryptography` pinned at 10.0.16 (`Platform.Shared.Security`, `Platform.Shared.Bff`): the
+  JWT bearer authentication pulls it through `Microsoft.IdentityModel`, whose newest release still names the vulnerable
+  10.0.2. Both packages now depend on the patched version themselves, so a process that takes them gets it without a pin
+  of its own. The libraries build with the SDK 10.0.405 (its runtime 10.0.16). Nothing changes for a caller.
+
 ## [1.39.1] - 2026-12-08
 
 A client that goes away while a process answers it with an error is a closed request, not a failure of the process. A
@@ -1213,7 +1225,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...HEAD
+[1.39.2]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...v1.39.2
 [1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...v1.39.0
 [1.38.1]: https://github.com/platform-shared/platform-libs/compare/v1.38.0...v1.38.1
