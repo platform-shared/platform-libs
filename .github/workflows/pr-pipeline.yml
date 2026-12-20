@@ -2,10 +2,10 @@ name: PR Pipeline
 
 on:
   pull_request:
-    branches: [main]
-  # A change comes in by a pull request; its merge is a push to main, checked as well.
+    branches: [develop, main]
+  # A change comes in by a pull request; its merge is a push, checked as well.
   push:
-    branches: [main]
+    branches: [develop, main]
 
 # The checks read the repository and nothing else: the token gets no other right.
 permissions:
