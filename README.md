@@ -231,6 +231,9 @@ dotnet test
 
 ## Publish
 
-Git tag triggers CI to pack and publish all packages to GitHub Packages with the same version, then the version's
-release page on GitHub — its section of `CHANGELOG.md`, where the packages are, the changes since the version before.
-A tag without a changelog section publishes nothing.
+A change comes in from a feature branch by a pull request to `develop`; a release is a pull request from `develop` to
+`main` that raises the version — `<VersionPrefix>` in `src/Directory.Build.props`, one for every package — and carries
+its section of `CHANGELOG.md`. Its merge has CI pack and publish all packages to GitHub Packages with that version, tag
+the merge `vX.Y.Z` and make the version's release page on GitHub — its section of `CHANGELOG.md`, where the packages
+are, the changes since the version before. A version already released, one not above the last or one without a
+changelog section publishes nothing.
