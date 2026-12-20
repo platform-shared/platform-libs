@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       # The whole history: gitleaks below reads the commits this run checks.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -39,7 +39,7 @@ jobs:
             git --config src/Platform.Shared.Build/gitleaks/platform.toml --redact --no-banner --log-opts="$RANGE"
 
       # The SDK global.json names: the runner image carries newer ones, which would build with other analyzers.
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
