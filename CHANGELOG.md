@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Security
+
+- **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
+  a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+
 ## [1.39.2] - 2026-12-19
 
 The .NET security servicing release 10.0.16. A process takes the version as it is.
