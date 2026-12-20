@@ -43,6 +43,12 @@ jobs:
         with:
           global-json-file: global.json
 
+      # A pull request to main is a release: the version its merge would publish is checked now, as the main pipeline
+      # checks it - a merge to main cannot be taken back.
+      - name: The release's version
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/scripts/release-version.sh src/Platform.Shared.Kernel/Platform.Shared.Kernel.csproj
+
       - name: Restore
         run: dotnet restore
 

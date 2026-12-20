@@ -14,7 +14,8 @@ All packages in this repository are versioned in lockstep (same version number).
 - **A release is a merge to `main`:** the version is `<VersionPrefix>` in `src/Directory.Build.props`, one for every
   package, raised by the pull request from `develop` to `main` with its section here; its merge has the pipeline pack
   and publish the packages, tag the merge `vX.Y.Z` and make the release page. A version already released, one not above
-  the last or one without its section stops it before anything is published. Changes come from a feature branch to
+  the last or one without its section stops it before anything is published — and the pull request to `main` checks the
+  same before its merge (`.github/scripts/release-version.sh`, run by both). Changes come from a feature branch to
   `develop`.
 
 ### Security

@@ -31,25 +31,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # The version src/Directory.Build.props names: new, above the last release, with its changelog section.
       - name: Version
         id: version
-        run: |
-          version=$(dotnet msbuild src/Platform.Shared.Kernel/Platform.Shared.Kernel.csproj -getProperty:VersionPrefix)
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "::error::v$version is released already - raise <VersionPrefix> in src/Directory.Build.props"
-            exit 1
-          fi
-          last=$(git tag --list 'v*' --sort=-version:refname | sed -n 1p)
-          if [ -n "$last" ] && [ "$(printf '%s\n' "$last" "v$version" | sort -V | tail -n 1)" != "v$version" ]; then
-            echo "::error::$version is not above the last release, $last"
-            exit 1
-          fi
-          if ! grep -q "^## \[${version//./\\.}\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section for $version - the release's page is made of it"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "previous=$last" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/release-version.sh src/Platform.Shared.Kernel/Platform.Shared.Kernel.csproj
 
       - name: Restore
         run: dotnet restore
