@@ -72,7 +72,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable capabilities
 - C# code: PascalCase types/methods, camelCase locals/params, `_camelCase` private fields
 
 ## Versioning
-**Lockstep:** one version for all packages — `<VersionPrefix>` in `src/Directory.Build.props` — and its section of `CHANGELOG.md` (with its compare link), both in the release commit. Every merge to `main` releases it: so a pull request from `develop` to `main` always raises the version; the main pipeline packs, publishes and tags the merge `vX.Y.Z`. Changes gather under `## [Unreleased]` until then.
+**Lockstep:** one version for all packages — `<VersionPrefix>` in `src/Directory.Build.props` — and its section of `CHANGELOG.md` (with its compare link), both in the release commit. Every merge to `main` releases it: so a pull request from `develop` to `main` always raises the version; the main pipeline packs, tags the merge `vX.Y.Z` and publishes — the tag first, holding the version to that commit, so a run cut short is run again to finish and a later commit with the same version stops. Changes gather under `## [Unreleased]` until then.
 
 ## Commits
 Conventional Commits, single line: `type(scope): description`; the scope is the package or area (`kernel`, `web`, `caching`, `messaging`, `infrastructure`, …), `deps` for package bumps, `release` for a version cut. No body, no co-author trailer.
