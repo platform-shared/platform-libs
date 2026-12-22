@@ -3,7 +3,8 @@ name: Main Pipeline
 # A merge to main releases the libraries: every merge to main carries a new <VersionPrefix> (src/Directory.Build.props,
 # every package in lockstep) and its section in CHANGELOG.md. The gate runs again, the packages go to GitHub Packages,
 # the merge commit gets the annotated tag v<version> and the version its release page. A version already tagged, one
-# not above the last, or one without a changelog section stops the run before anything is published.
+# not above the last, one without a changelog section, or one whose release before never ran stops the run before
+# anything is published.
 
 on:
   push:

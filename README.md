@@ -238,5 +238,5 @@ A change comes in from a feature branch by a pull request to `develop`; a releas
 `main` that raises the version — `<VersionPrefix>` in `src/Directory.Build.props`, one for every package — and carries
 its section of `CHANGELOG.md`. Its merge has CI pack and publish all packages to GitHub Packages with that version, tag
 the merge `vX.Y.Z` and make the version's release page on GitHub — its section of `CHANGELOG.md`, where the packages
-are, the changes since the version before. A version already released, one not above the last or one without a
-changelog section publishes nothing.
+are, the changes since the version before. A version already released, one not above the last, one without a
+changelog section or one whose release before never ran publishes nothing.
