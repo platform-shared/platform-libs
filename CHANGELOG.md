@@ -9,6 +9,14 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Added
+
+- **The C# style in the shared checks** (`Platform.Shared.Build`): a namespace file-scoped and every statement's body in
+  braces are errors, in the build and in the format gate alike; `var` where the type is a keyword or plain to see and a
+  primary constructor where one can be are suggested; `CA2007` stays off. A repository's editor config held them so
+  far, a copy in each. **Breaking** for code that breaks them where no editor config of its repository allowed it.
+  Proven on a project that breaks both (`GateTests`).
+
 ### Changed
 
 - **A release is a merge to `main`:** the version is `<VersionPrefix>` in `src/Directory.Build.props`, one for every
@@ -23,6 +31,12 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
   a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+
+### Upgrade notes
+
+- The C# style comes with the shared checks: a repository's editor config may drop the same settings and keep the
+  editor's alone — the indent, the line ends, the charset, the whitespace. A value it still sets wins over the
+  package's, as an editor config's does over a global one's.
 
 ## [1.39.2] - 2026-12-19
 

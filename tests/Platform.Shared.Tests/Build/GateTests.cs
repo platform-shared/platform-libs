@@ -21,7 +21,7 @@ public sealed partial class GateTests
     private static readonly string[] Fixtures =
     [
         "Clean", "BannedApi", "Analyzers", "References", "Leaky.Domain", "Sample.Domain", "Sample.Application",
-        "Sample.Infrastructure", "Sample.Tests", "PublicApi",
+        "Sample.Infrastructure", "Sample.Tests", "PublicApi", "Style",
     ];
     private string _fixtures = null!;
     private string[] _errors = null!;
@@ -51,6 +51,11 @@ public sealed partial class GateTests
     [Test]
     public void AnalyzersRules_ShouldBeErrors() =>
         CodesOf("Analyzers").Should().BeEquivalentTo("CA1848", "CA2016", "CS0168", "IDE0005", "IDE0060", "IDE0060", "IDE0130");
+
+    [Test]
+    public void CodeStyleRules_ShouldBeErrors() =>
+        // The package's own: the fixtures' editor config is a root of its own, so the libraries' never reaches them.
+        CodesOf("Style").Should().BeEquivalentTo("IDE0011", "IDE0161");
 
     [Test]
     public void FixturesBuild_ShouldFailOnlyOnTheirRules() =>
