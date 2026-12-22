@@ -33,6 +33,9 @@ All packages in this repository are versioned in lockstep (same version number).
 
 - **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
   a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+- **Every package carries the attestation of its build** (`actions/attest`, a provenance the release signs with the
+  run's own identity, kept by GitHub): that the package is this workflow's build of this commit —
+  `gh attestation verify <the package's file> --owner platform-shared`.
 
 ### Upgrade notes
 

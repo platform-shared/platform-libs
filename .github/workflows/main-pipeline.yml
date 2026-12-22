@@ -1,10 +1,10 @@
 name: Main Pipeline
 
 # A merge to main releases the libraries: every merge to main carries a new <VersionPrefix> (src/Directory.Build.props,
-# every package in lockstep) and its section in CHANGELOG.md. The gate runs again, the packages go to GitHub Packages,
-# the merge commit gets the annotated tag v<version> and the version its release page. A version already tagged, one
-# not above the last, one without a changelog section, or one whose release before never ran stops the run before
-# anything is published.
+# every package in lockstep) and its section in CHANGELOG.md. The gate runs again, the packages go to GitHub Packages
+# with the attestation of their build, the merge commit gets the annotated tag v<version> and the version its release
+# page. A version already tagged, one not above the last, one without a changelog section, or one whose release before
+# never ran stops the run before anything is published.
 
 on:
   push:
@@ -15,8 +15,10 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write   # the version tag and its release page
+  contents: write       # the version tag and its release page
   packages: write
+  id-token: write       # the build's attestation: its signing certificate, issued to this run
+  attestations: write   # the attestation kept by GitHub
 
 jobs:
   release:
@@ -34,8 +36,8 @@ jobs:
         with:
           global-json-file: global.json
 
-      # The version src/Directory.Build.props names: new, above the last release, with its changelog section - or this
-      # very commit's, already tagged by a run cut short after its tag.
+      # The version src/Directory.Build.props names: new, above the last release, with its changelog section, the
+      # release before it run - or this very commit's, already tagged by a run cut short after its tag.
       - name: Version
         id: version
         env:
@@ -68,6 +70,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v$VERSION" -m "Platform.Shared $VERSION" "$GITHUB_SHA"
           git push origin "v$VERSION"
+
+      # That the packages are this workflow's build of this commit: kept by GitHub, read with `gh attestation verify`.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ./nupkgs/*.nupkg
 
       # A run again of a release cut short finds the packages it pushed already - this commit's own, under its tag.
       - name: Publish to GitHub Packages
