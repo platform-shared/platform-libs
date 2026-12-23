@@ -9,6 +9,35 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-23
+
+A vulnerable package fails a repository's restore, as the shared checks always meant; a repository's editor config is
+the platform's text. **Breaking**: a repository sets the restore's settings and keeps the editor config's text.
+
+### Fixed
+
+- **A vulnerable package fails a repository's restore** — in a repository that takes the shared checks as the package,
+  it never did: NuGet's restore reads no package's props, so the audit's settings in this package's props (its mode,
+  its level, a vulnerability as an error) never reached one — the restore warned and the build passed. The same held
+  `CentralPackageVersionOverrideEnabled`, read by the restore alone. They are the repository's now, in its
+  `Directory.Packages.props`, and the build checks they are there (`PSB0004`). The gate's test took the package's props
+  from the source, which a restore reads: its fixtures take them as a repository does now. **Breaking**: a repository
+  sets them.
+
+### Added
+
+- **A repository's `.editorconfig` is the platform's text**, the package's `build/editorconfig`: the build names a
+  project edited under another (`PSB0005`). An editor reads no package, so each repository keeps the copy, held equal.
+
+### Upgrade notes
+
+- `Directory.Packages.props` sets the restore's settings (the README's "Shared checks" gives the block): `NuGetAudit`
+  true, `NuGetAuditMode` all, `NuGetAuditLevel` low, `NU1901`–`NU1904` in `WarningsAsErrors`,
+  `CentralPackageVersionOverrideEnabled` false — or every project's build stops at `PSB0004`. A known vulnerability then
+  fails the restore, as it should have.
+- The repository's root `.editorconfig` is the text of the package's `build/editorconfig` (a nested one too, for the
+  projects under it) — or `PSB0005`.
+
 ## [1.40.0] - 2026-12-23
 
 The C# style comes with the shared checks; a release waits for the one before it and attests its packages.
@@ -1264,7 +1293,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...v1.40.0
 [1.39.2]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...v1.39.2
 [1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1

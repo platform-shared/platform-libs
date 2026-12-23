@@ -1,3 +1,5 @@
 <Project>
-  <Import Project="$(MSBuildThisFileDirectory)../../src/Platform.Shared.Build/build/Platform.Shared.Build.targets" />
+  <!-- As a package's targets reach a repository (its obj/*.nuget.g.targets): not in NuGet's restore. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../src/Platform.Shared.Build/build/Platform.Shared.Build.targets"
+          Condition="'$(ExcludeRestorePackageImports)' != 'true'" />
 </Project>

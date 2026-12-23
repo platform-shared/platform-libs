@@ -10,4 +10,5 @@
   <Project Path="Sample.Tests/Sample.Tests.csproj" />
   <Project Path="PublicApi/PublicApi.csproj" />
   <Project Path="Style/Style.csproj" />
+  <Project Path="Settings/Settings.csproj" />
 </Solution>

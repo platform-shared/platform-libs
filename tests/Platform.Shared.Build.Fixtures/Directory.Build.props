@@ -1,12 +1,17 @@
 <Project>
   <!-- Small projects that each break one rule of the platform's shared checks, built by GateTests as a repository
-       built with the package would be. Not part of the libraries' solution: they fail on purpose. -->
+       built with the package would be. Not part of the libraries' solution: they fail on purpose. Their .editorconfig
+       is the platform's text, a root of its own: the libraries' never reaches them, so the rules they meet are the
+       shared checks' alone. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <Import Project="$(MSBuildThisFileDirectory)../../src/Platform.Shared.Build/build/Platform.Shared.Build.props" />
+  <!-- As a package's props reach a repository (its obj/*.nuget.g.props): NuGet's restore evaluates the project with
+       ExcludeRestorePackageImports and reads none of them, the build reads them all. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../src/Platform.Shared.Build/build/Platform.Shared.Build.props"
+          Condition="'$(ExcludeRestorePackageImports)' != 'true'" />
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
   </ItemGroup>

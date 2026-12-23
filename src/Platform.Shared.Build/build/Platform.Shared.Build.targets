@@ -53,6 +53,35 @@
     </ItemGroup>
   </Target>
 
+  <!-- What a repository holds itself, since the package cannot give it. The restore's settings (NuGet's restore reads no
+       package's props): the audit of every package, transitive ones too, at any severity, a vulnerability an error, and
+       no project overriding a central version - set in the repository's Directory.Packages.props, PSB0004 otherwise.
+       The editor's settings (an editor reads no package): the repository's .editorconfig is the platform's text, this
+       package's editorconfig, PSB0005 otherwise. -->
+  <Target Name="PlatformCheckRepositorySettings" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_PlatformAuditAsErrors>true</_PlatformAuditAsErrors>
+      <_PlatformAuditAsErrors Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch(';$(WarningsAsErrors);', ';\s*NU1901\s*;'))
+                                         or !$([System.Text.RegularExpressions.Regex]::IsMatch(';$(WarningsAsErrors);', ';\s*NU1902\s*;'))
+                                         or !$([System.Text.RegularExpressions.Regex]::IsMatch(';$(WarningsAsErrors);', ';\s*NU1903\s*;'))
+                                         or !$([System.Text.RegularExpressions.Regex]::IsMatch(';$(WarningsAsErrors);', ';\s*NU1904\s*;'))">false</_PlatformAuditAsErrors>
+      <_PlatformEditorConfig>$([MSBuild]::GetPathOfFileAbove('.editorconfig', '$(MSBuildProjectDirectory)'))</_PlatformEditorConfig>
+    </PropertyGroup>
+    <Error Code="PSB0004" ContinueOnError="ErrorAndContinue"
+           Condition="'$(NuGetAudit)' != 'true' or '$(NuGetAuditMode)' != 'all' or '$(NuGetAuditLevel)' != 'low' or '$(_PlatformAuditAsErrors)' != 'true' or '$(CentralPackageVersionOverrideEnabled)' != 'false'"
+           Text="$(MSBuildProjectName) restores without the shared checks' settings: Directory.Packages.props sets NuGetAudit true, NuGetAuditMode all, NuGetAuditLevel low, NU1901-NU1904 in WarningsAsErrors and CentralPackageVersionOverrideEnabled false - a restore reads no package's props." />
+
+    <ReadLinesFromFile File="$(MSBuildThisFileDirectory)editorconfig">
+      <Output TaskParameter="Lines" ItemName="_PlatformEditorConfigLine" />
+    </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(_PlatformEditorConfig)" Condition="'$(_PlatformEditorConfig)' != ''">
+      <Output TaskParameter="Lines" ItemName="_PlatformRepositoryEditorConfigLine" />
+    </ReadLinesFromFile>
+    <Error Code="PSB0005" ContinueOnError="ErrorAndContinue"
+           Condition="'@(_PlatformEditorConfigLine)' != '@(_PlatformRepositoryEditorConfigLine)'"
+           Text="$(MSBuildProjectName) is edited under another .editorconfig than the platform's ('$(_PlatformEditorConfig)'): a repository's is the text of the shared checks' build/editorconfig, the same in every one." />
+  </Target>
+
   <!-- The references of a project: a package the platform does not use, a layer reaching past the dependency rule
        (Domain - the kernel alone; Application - its domain and abstractions; Infrastructure - never the API), a
        license-pinned package at another version. Each is an error naming the reference and the rule. -->
