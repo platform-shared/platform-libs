@@ -23,14 +23,19 @@ All packages in this repository are versioned in lockstep (same version number).
   package, raised by the pull request from `develop` to `main` with its section here; its merge has the pipeline pack
   the packages, tag the merge `vX.Y.Z`, publish them and make the release page — the tag first: no one moves it, so it
   holds the version to that commit, a run cut short is run again to finish, and a later commit with the same version
-  stops. A version tagged on another commit, one not above the last or one without its section stops it before
-  anything is published — and the pull request to `main` checks the same before its merge
-  (`.github/scripts/release-version.sh`, run by both). Changes come from a feature branch to `develop`.
+  stops. A version tagged on another commit, one not above the last, one without its section or one whose section
+  before is not the last release stops it before anything is published — GitHub keeps one pending run of a release and
+  drops the one before it for the next, so a release that never ran is run first; the pull request to `main` checks the
+  same before its merge (`.github/scripts/release-version.sh`, run by both). Changes come from a feature branch to
+  `develop`.
 
 ### Security
 
 - **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
   a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+- **Every package carries the attestation of its build** (`actions/attest`, a provenance the release signs with the
+  run's own identity, kept by GitHub): that the package is this workflow's build of this commit —
+  `gh attestation verify <the package's file> --owner platform-shared`.
 
 ### Upgrade notes
 
