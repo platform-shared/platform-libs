@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-23
+
+A vulnerable package fails a repository's restore, as the shared checks always meant; a repository's editor config is
+the platform's text. **Breaking**: a repository sets the restore's settings and keeps the editor config's text.
+
 ### Fixed
 
 - **A vulnerable package fails a repository's restore** — in a repository that takes the shared checks as the package,
@@ -1288,7 +1293,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.41.0...HEAD
+[1.41.0]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...v1.40.0
 [1.39.2]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...v1.39.2
 [1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1
