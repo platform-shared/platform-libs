@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A project away from its repository's settings: an audit of its direct packages alone (PSB0004) and, beside it, an
+       editor config that is not the platform's text (PSB0005). -->
+  <PropertyGroup>
+    <NuGetAuditMode>direct</NuGetAuditMode>
+  </PropertyGroup>
+</Project>

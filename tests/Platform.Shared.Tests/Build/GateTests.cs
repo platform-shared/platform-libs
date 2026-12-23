@@ -21,7 +21,7 @@ public sealed partial class GateTests
     private static readonly string[] Fixtures =
     [
         "Clean", "BannedApi", "Analyzers", "References", "Leaky.Domain", "Sample.Domain", "Sample.Application",
-        "Sample.Infrastructure", "Sample.Tests", "PublicApi", "Style",
+        "Sample.Infrastructure", "Sample.Tests", "PublicApi", "Style", "Settings",
     ];
     private string _fixtures = null!;
     private string[] _errors = null!;
@@ -120,9 +120,16 @@ public sealed partial class GateTests
     }
 
     [Test]
+    public void RepositorySettingsMissing_ShouldBeErrors() =>
+        // The restore's settings and the editor's: a repository's own files hold them, since no restore and no editor
+        // reads a package's — the build holds the files to them.
+        CodesOf("Settings").Should().BeEquivalentTo("PSB0004", "PSB0005");
+
+    [Test]
     public async Task VulnerablePackage_ShouldFailTheRestore()
     {
-        // Restored alone: a failed restore stops every project of a build.
+        // Restored alone: a failed restore stops every project of a build. The fixtures take the package's props as a
+        // repository does, the restore reading none of them: the audit's settings are the repository's own.
         var output = await DotnetAsync("restore", Path.Combine(_fixtures, "Audit", "Audit.csproj"));
 
         ErrorLines(output).Should().Contain(l => Code(l) == "NU1903" && l.Contains("Newtonsoft.Json"));
