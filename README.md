@@ -213,7 +213,22 @@ a value it still sets wins over the package's; the banned APIs
 (`BannedSymbols.txt` — code, not tests; `BannedSymbols.Layers.txt` — a project named `*.Domain` or `*.Application`); a
 check of its references (`PSB0001` a package the platform does not use, `PSB0002` a layer reaching past the dependency
 rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
-included. A project that ships as a package says so — `<PlatformPublicApi>true</PlatformPublicApi>` — and every public
+included, a vulnerability of any severity failing the restore. What a restore or an editor reads the repository holds
+itself, since neither reads a package, and the build checks it is there: its `Directory.Packages.props` sets the
+restore's settings (`PSB0004` otherwise) —
+
+```xml
+<PropertyGroup>
+  <NuGetAudit>true</NuGetAudit>
+  <NuGetAuditMode>all</NuGetAuditMode>
+  <NuGetAuditLevel>low</NuGetAuditLevel>
+  <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  <CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>
+</PropertyGroup>
+```
+
+— and its `.editorconfig` is the package's `build/editorconfig`, the same text in every repository (`PSB0005`
+otherwise). A project that ships as a package says so — `<PlatformPublicApi>true</PlatformPublicApi>` — and every public
 type and member of it is then described: an undescribed one is an error (CS1591), and so is a parameter its member's
 description leaves out (CS1573); in any other project neither is — a handler describes the values of its operation, not
 the services it takes. A project with ASP.NET Core's generator of the API document's comments gives it the platform's
