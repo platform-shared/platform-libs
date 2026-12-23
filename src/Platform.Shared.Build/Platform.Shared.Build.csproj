@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Platform.Shared.Build</RootNamespace>
     <AssemblyName>Platform.Shared.Build</AssemblyName>
-    <Description>The platform's shared checks for every project of a repository: the analyzers' rules as errors, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, and the text rules of the secret scanner. Referenced once per repository, for every project; nothing of it reaches a running service.</Description>
+    <Description>The platform's shared checks for every project of a repository: the analyzers' rules as errors, the C# style, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, and the text rules of the secret scanner. Referenced once per repository, for every project; nothing of it reaches a running service.</Description>
     <PackageId>Platform.Shared.Build</PackageId>
     <!-- A build package: no assembly, only the files MSBuild imports into the projects that reference it. -->
     <IncludeBuildOutput>false</IncludeBuildOutput>

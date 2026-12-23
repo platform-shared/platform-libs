@@ -1,37 +1,48 @@
 name: Main Pipeline
 
+# A merge to main releases the libraries: every merge to main carries a new <VersionPrefix> (src/Directory.Build.props,
+# every package in lockstep) and its section in CHANGELOG.md. The gate runs again, the packages go to GitHub Packages
+# with the attestation of their build, the merge commit gets the annotated tag v<version> and the version its release
+# page. A version already tagged, one not above the last, one without a changelog section, or one whose release before
+# never ran stops the run before anything is published.
+
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write       # the version tag and its release page
+  packages: write
+  id-token: write       # the build's attestation: its signing certificate, issued to this run
+  attestations: write   # the attestation kept by GitHub
 
 jobs:
-  build-test-publish:
+  release:
     # A fixed image, moved on deliberately (ubuntu-latest switches under us).
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write   # the release's page
-      packages: write
+    # A hung step ends here, not at GitHub's six hours, holding the release's group (a full run takes some 6 minutes).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0   # the tags: the version before, for the release's page
+          fetch-depth: 0   # the tags: is this version released already, which is the last, the version before
 
       # The SDK global.json names: the runner image carries newer ones, which would build with other analyzers.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
-      - name: Extract version from tag
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV
-
-      # The release's page is made of its changelog section: a version without one publishes nothing.
-      - name: Changelog section
-        run: |
-          if ! grep -q "^## \[${VERSION//./\\.}\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section for $VERSION"
-            exit 1
-          fi
+      # The version src/Directory.Build.props names: new, above the last release, with its changelog section, the
+      # release before it run - or this very commit's, already tagged by a run cut short after its tag.
+      - name: Version
+        id: version
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+        run: bash .github/scripts/release-version.sh src/Platform.Shared.Kernel/Platform.Shared.Kernel.csproj
 
       - name: Restore
         run: dotnet restore
@@ -39,12 +50,33 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      - name: Verify formatting (whitespace, style, analyzers)
+        run: dotnet format --verify-no-changes --no-restore
+
       - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal
 
       - name: Pack
-        run: dotnet pack --no-build --configuration Release -p:Version=${{ env.VERSION }} -o ./nupkgs
+        run: dotnet pack --no-build --configuration Release -o ./nupkgs
 
+      # The tag first: no one moves or deletes it (a ruleset), so it holds the version to this commit - a later commit
+      # with the same version stops at the Version step, and only this one's packages are ever published under it.
+      - name: Version tag
+        if: steps.version.outputs.tagged != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "Platform.Shared $VERSION" "$GITHUB_SHA"
+          git push origin "v$VERSION"
+
+      # That the packages are this workflow's build of this commit: kept by GitHub, read with `gh attestation verify`.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ./nupkgs/*.nupkg
+
+      # A run again of a release cut short finds the packages it pushed already - this commit's own, under its tag.
       - name: Publish to GitHub Packages
         run: dotnet nuget push "./nupkgs/*.nupkg" --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
 
@@ -53,16 +85,21 @@ jobs:
       - name: Release page
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
         run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "The page of v$VERSION stands already."
+            exit 0
+          fi
           notes="$RUNNER_TEMP/release-notes.md"
-          previous=$(git tag --list 'v*' --sort=-version:refname | { grep -vx "v$VERSION" || true; } | sed -n 1p)
           {
             awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {p = 1; next} /^## \[/ {p = 0} p' CHANGELOG.md
             echo
             echo "**Packages:** $GITHUB_SERVER_URL/orgs/$GITHUB_REPOSITORY_OWNER/packages?repo_name=${GITHUB_REPOSITORY#*/}"
-            if [ -n "$previous" ]; then
+            if [ -n "$PREVIOUS" ]; then
               echo
-              echo "**Changes:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...v$VERSION"
+              echo "**Changes:** $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...v$VERSION"
             fi
           } > "$notes"
           gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$notes"

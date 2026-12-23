@@ -7,6 +7,9 @@
   <PropertyGroup>
     <PlatformPublicApi>true</PlatformPublicApi>
     <PackageIcon>package-icon.png</PackageIcon>
+    <!-- The libraries' one version, every package in lockstep: a merge to main that raises it releases them (the main
+         pipeline packs, publishes and tags v<version>); CHANGELOG.md carries its section. -->
+    <VersionPrefix>1.40.0</VersionPrefix>
   </PropertyGroup>
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)package-icon.png" Pack="true" PackagePath="\" Visible="false" />

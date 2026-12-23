@@ -2,10 +2,10 @@ name: PR Pipeline
 
 on:
   pull_request:
-    branches: [main]
-  # A change comes in by a pull request; its merge is a push to main, checked as well.
+    branches: [develop, main]
+  # A change comes in by a pull request; its merge is a push, checked as well.
   push:
-    branches: [main]
+    branches: [develop, main]
 
 # The checks read the repository and nothing else: the token gets no other right.
 permissions:
@@ -21,6 +21,8 @@ jobs:
   build-test-format:
     # A fixed image, moved on deliberately (ubuntu-latest switches under us).
     runs-on: ubuntu-24.04
+    # A hung step ends here, not at GitHub's six hours (a full run takes some 6 minutes).
+    timeout-minutes: 30
     steps:
       # The whole history: gitleaks below reads the commits this run checks.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,6 +44,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+
+      # A pull request to main is a release: the version its merge would publish is checked now, as the main pipeline
+      # checks it - a merge to main cannot be taken back.
+      - name: The release's version
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: bash .github/scripts/release-version.sh src/Platform.Shared.Kernel/Platform.Shared.Kernel.csproj
 
       - name: Restore
         run: dotnet restore

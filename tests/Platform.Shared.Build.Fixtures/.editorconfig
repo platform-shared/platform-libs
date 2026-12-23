@@ -1,0 +1,3 @@
+# The fixtures stand for a repository of their own: the libraries' editor config above them is not theirs, so the
+# rules they meet are the shared checks' alone.
+root = true

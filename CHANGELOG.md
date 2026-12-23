@@ -9,10 +9,44 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-23
+
+The C# style comes with the shared checks; a release waits for the one before it and attests its packages.
+**Breaking** for code that breaks the style where no editor config of its repository allowed it.
+
+### Added
+
+- **The C# style in the shared checks** (`Platform.Shared.Build`): a namespace file-scoped and every statement's body in
+  braces are errors, in the build and in the format gate alike; `var` where the type is a keyword or plain to see and a
+  primary constructor where one can be are suggested; `CA2007` stays off. A repository's editor config held them so
+  far, a copy in each. **Breaking** for code that breaks them where no editor config of its repository allowed it.
+  Proven on a project that breaks both (`GateTests`).
+
+### Changed
+
+- **A release is a merge to `main`:** the version is `<VersionPrefix>` in `src/Directory.Build.props`, one for every
+  package, raised by the pull request from `develop` to `main` with its section here; its merge has the pipeline pack
+  the packages, tag the merge `vX.Y.Z`, publish them and make the release page — the tag first: no one moves it, so it
+  holds the version to that commit, a run cut short is run again to finish, and a later commit with the same version
+  stops. A version tagged on another commit, one not above the last, one without its section or one whose section
+  before is not the last release stops it before anything is published — GitHub keeps one pending run of a release and
+  drops the one before it for the next, so a release that never ran is run first; the pull request to `main` checks the
+  same before its merge (`.github/scripts/release-version.sh`, run by both). Changes come from a feature branch to
+  `develop`.
+
 ### Security
 
 - **The workflows call every action by its commit**, not by a tag its author could move to other code, its version in
   a comment; Dependabot proposes the next one by a pull request (`.github/dependabot.yml`).
+- **Every package carries the attestation of its build** (`actions/attest`, a provenance the release signs with the
+  run's own identity, kept by GitHub): that the package is this workflow's build of this commit —
+  `gh attestation verify <the package's file> --owner platform-shared`.
+
+### Upgrade notes
+
+- The C# style comes with the shared checks: a repository's editor config may drop the same settings and keep the
+  editor's alone — the indent, the line ends, the charset, the whitespace. A value it still sets wins over the
+  package's, as an editor config's does over a global one's.
 
 ## [1.39.2] - 2026-12-19
 
@@ -1230,7 +1264,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...v1.40.0
 [1.39.2]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...v1.39.2
 [1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...v1.39.0

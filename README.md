@@ -24,7 +24,7 @@ Cross-cutting platform libraries (`Platform.Shared.*`) — reusable building blo
 | `Platform.Shared.Caching` | Redis plumbing: typed cache-aside, namespaced keys, after-commit eviction | Kernel, StackExchange.Redis, Polly.Core |
 | `Platform.Shared.Bff` | A backend-for-frontend's mechanics: the sign-in (Authorization Code + PKCE; for an application that asks for it, a sign-in made anew each time, its identity token's time checked), a session in Redis behind a random secret in an HttpOnly cookie — its idle time renewed only by the person's requests, an optional cap from the sign-in — the access token refreshed in silence and attached to every proxied request, the CSRF header, sign-out with revocation that ends the identity provider's sign-in too, every session of an account ended at once, the key ring in Redis | Web, Security, Caching, OpenIddict client, YARP |
 | `Platform.Shared.Testing` | Test projects only, never a service: quiet step logs, protocol stand-ins, list and schema checks, the pinned test images, the start of a service's test host | Kernel, NUnit, EF Core Relational, Testcontainers |
-| `Platform.Shared.Build` | The build only, never a service: the shared checks of every project of a repository — the analyzers as errors, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, the secret scanner's text rules | BannedApiAnalyzers |
+| `Platform.Shared.Build` | The build only, never a service: the shared checks of every project of a repository — the analyzers as errors, the C# style, the banned APIs, the dependencies of a service's layers, the pinned packages, the audit of vulnerable packages, the secret scanner's text rules | BannedApiAnalyzers |
 
 ## What a service gets
 
@@ -206,7 +206,10 @@ the start, naming the key.
 
 A repository references `Platform.Shared.Build` once, in its `Directory.Packages.props`:
 `<GlobalPackageReference Include="Platform.Shared.Build" Version="…" />`. Every project then builds with the .NET
-analyzers at their recommended set and code style in the build, every warning an error; the banned APIs
+analyzers at their recommended set and code style in the build, every warning an error; the C# style (a namespace
+file-scoped and every statement's body in braces — errors; `var` and a primary constructor — suggested), so a
+repository's `.editorconfig` keeps the editor's settings alone (the indent, the line ends, the charset, the whitespace) and
+a value it still sets wins over the package's; the banned APIs
 (`BannedSymbols.txt` — code, not tests; `BannedSymbols.Layers.txt` — a project named `*.Domain` or `*.Application`); a
 check of its references (`PSB0001` a package the platform does not use, `PSB0002` a layer reaching past the dependency
 rule, `PSB0003` a license-pinned package at another version); NuGet's audit of vulnerable packages, transitive ones
@@ -231,6 +234,10 @@ dotnet test
 
 ## Publish
 
-Git tag triggers CI to pack and publish all packages to GitHub Packages with the same version, then the version's
-release page on GitHub — its section of `CHANGELOG.md`, where the packages are, the changes since the version before.
-A tag without a changelog section publishes nothing.
+A change comes in from a feature branch by a pull request to `develop`; a release is a pull request from `develop` to
+`main` that raises the version — `<VersionPrefix>` in `src/Directory.Build.props`, one for every package — and carries
+its section of `CHANGELOG.md`. Its merge has CI pack and publish all packages to GitHub Packages with that version and
+the attestation of their build (`gh attestation verify <the package's file> --owner platform-shared`), tag
+the merge `vX.Y.Z` and make the version's release page on GitHub — its section of `CHANGELOG.md`, where the packages
+are, the changes since the version before. A version already released, one not above the last, one without a
+changelog section or one whose release before never ran publishes nothing.
