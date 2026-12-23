@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-23
+
+The C# style comes with the shared checks; a release waits for the one before it and attests its packages.
+**Breaking** for code that breaks the style where no editor config of its repository allowed it.
+
 ### Added
 
 - **The C# style in the shared checks** (`Platform.Shared.Build`): a namespace file-scoped and every statement's body in
@@ -1259,7 +1264,8 @@ No changes: the same commit as 1.11.0. The release script ran a second time by a
 - Migrated to .NET 10 (`net10.0`).
 - Added unit tests for core building blocks.
 
-[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...HEAD
+[Unreleased]: https://github.com/platform-shared/platform-libs/compare/v1.40.0...HEAD
+[1.40.0]: https://github.com/platform-shared/platform-libs/compare/v1.39.2...v1.40.0
 [1.39.2]: https://github.com/platform-shared/platform-libs/compare/v1.39.1...v1.39.2
 [1.39.1]: https://github.com/platform-shared/platform-libs/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/platform-shared/platform-libs/compare/v1.38.1...v1.39.0
