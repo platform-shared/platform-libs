@@ -9,6 +9,11 @@ All packages in this repository are versioned in lockstep (same version number).
 
 ## [Unreleased]
 
+### Changed
+
+- **The checks read the workflows too** (actionlint, with shellcheck over their scripts): the release's runs only on a
+  merge to `main`, so a mistake in it showed at a release.
+
 ## [1.41.0] - 2026-12-23
 
 A vulnerable package fails a repository's restore, as the shared checks always meant; a repository's editor config is
